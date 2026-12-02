@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
+import '../analysis/z_indicator.dart';
+import '../models.dart';
+import '../state/app_state.dart';
+import '../theme.dart';
+
+/// آخر نتيجة لـ Z مع المفتاح (الرمز|الفريم) الذي حُسبت له.
+final ValueNotifier<(ZResult, String)?> _zState = ValueNotifier(null);
+bool _zBusy = false;
+
+Future<void> _runZ(BuildContext context, AppState st) async {
+  if (_zBusy) return;
+  HapticFeedback.mediumImpact();
+  _zBusy = true;
+  final key = '${st.symbol.code}|${st.tf}';
+  final prog = ValueNotifier<double>(0);
+  final nav = Navigator.of(context, rootNavigator: true);
+  showDialog(
+    context: nav.context,
+    barrierDismissible: false,
+    builder: (_) => AlertDialog(
+      backgroundColor: AppColors.surface,
+      title: const Text('Z يحلّل الشارت…',
+          style: TextStyle(color: AppColors.text, fontSize: 15)),
+      content: ValueListenableBuilder<double>(
+        valueListenable: prog,
+        builder: (_, v, __) => Column(mainAxisSize: MainAxisSize.min, children: [
+          LinearProgressIndicator(value: v == 0 ? null : v),
+          const SizedBox(height: 10),
+          Text('${(v * 100).toStringAsFixed(0)}%',
+              style: const TextStyle(color: AppColors.muted)),
+        ]),
+      ),
+    ),
+  );
+  ZResult r;
+  try {
+    var c = st.candles;
+    try {
+      final h = await st.fetchLong();
+      if (h.length > c.length) c = h;
+    } catch (_) {}
+    r = await runZ(c,
+        s: st.settings, sym: st.symbol, onProgress: (p) => prog.value = p);
+  } catch (e) {
+    r = ZResult(false, 0, 0, 0, 0, const [], 'تعذر التحليل: $e');
+  }
+  _zBusy = false;
+  nav.pop();
+  _zState.value = (r, key);
+  showModalBottomSheet(
+    context: nav.context,
+    backgroundColor: AppColors.surface,
+    isScrollControlled: true,
+    builder: (_) => SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Z — مختبَر على بيانات الشارت',
+                  style: TextStyle(
+                      color: AppColors.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              Text(r.report,
+                  style: const TextStyle(
+                      color: AppColors.text, fontSize: 12.5, height: 1.5)),
+            ]),
+      ),
+    ),
+  );
+}
+
+/// زر Z في الشريط العلوي.
+class ZButton extends StatelessWidget {
+  const ZButton({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final key = '${st.symbol.code}|${st.tf}';
+    return ValueListenableBuilder<(ZResult, String)?>(
+      valueListenable: _zState,
+      builder: (_, v, __) {
+        final on = v != null && v.$2 == key && v.$1.signal != 0;
+        return Tooltip(
+          message: 'Z',
+          child: InkWell(
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => _runZ(context, context.read<AppState>()),
+            child: Container(
+              width: 25,
+              height: 28,
+              margin: const EdgeInsets.symmetric(horizontal: 0.25),
+              decoration: BoxDecoration(
+                color: on ? AppColors.gold.withOpacity(0.18) : Colors.transparent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(Icons.bolt_rounded,
+                  size: 17,
+                  color: on ? AppColors.gold : AppColors.text.withOpacity(0.85)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// شريط إشارة Z أسفل الشارت (يظهر فقط إذا اجتاز Z الاختبار وكانت هناك إشارة).
+class ZBar extends StatelessWidget {
+  const ZBar({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final st = context.watch<AppState>();
+    final key = '${st.symbol.code}|${st.tf}';
+    final MarketSymbol sym = st.symbol;
+    return ValueListenableBuilder<(ZResult, String)?>(
+      valueListenable: _zState,
+      builder: (_, v, __) {
+        if (v == null || v.$2 != key || v.$1.signal == 0) {
+          return const SizedBox.shrink();
+        }
+        final z = v.$1;
+        final col = z.signal > 0 ? AppColors.up : AppColors.down;
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            border: Border(top: BorderSide(color: col.withOpacity(0.6))),
+          ),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                  color: col, borderRadius: BorderRadius.circular(7)),
+              child: Text('Z ${z.signal > 0 ? 'شراء' : 'بيع'}',
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                  'دخول ${sym.fmt(z.entry)} • وقف ${sym.fmt(z.sl)} • هدف ${sym.fmt(z.tp)}',
+                  style: const TextStyle(color: AppColors.text, fontSize: 11.5)),
+            ),
+          ]),
+        );
+      },
+    );
+  }
+}
