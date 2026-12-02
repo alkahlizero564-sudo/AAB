@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'analysis/ob_pro.dart';
+import 'analysis/ctx_pro.dart';
 import 'models.dart';
 import 'screens/home_shell.dart';
 import 'state/app_state.dart';
@@ -40,7 +40,7 @@ class App extends StatelessWidget {
         child: Stack(
           children: [
             child!,
-            const Positioned(left: 12, bottom: 90, child: _ObTestButton()),
+            const Positioned(left: 12, bottom: 90, child: _TestButton()),
           ],
         ),
       ),
@@ -49,9 +49,9 @@ class App extends StatelessWidget {
   }
 }
 
-/// زر اختبار مؤقت لمؤشر OB Pro (يُحذف بعد الانتهاء من الاختبار).
-class _ObTestButton extends StatelessWidget {
-  const _ObTestButton();
+/// زر اختبار مؤقت (يُحذف بعد الانتهاء).
+class _TestButton extends StatelessWidget {
+  const _TestButton();
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +65,7 @@ class _ObTestButton extends StatelessWidget {
           final ctx = navKey.currentContext;
           if (ctx == null) return;
           final st = ctx.read<AppState>();
-          showDialog(context: ctx, builder: (_) => _ObDialog(st));
+          showDialog(context: ctx, builder: (_) => _TestDialog(st));
         },
         child: const Padding(
           padding: EdgeInsets.all(12),
@@ -76,15 +76,15 @@ class _ObTestButton extends StatelessWidget {
   }
 }
 
-class _ObDialog extends StatefulWidget {
+class _TestDialog extends StatefulWidget {
   final AppState st;
-  const _ObDialog(this.st);
+  const _TestDialog(this.st);
 
   @override
-  State<_ObDialog> createState() => _ObDialogState();
+  State<_TestDialog> createState() => _TestDialogState();
 }
 
-class _ObDialogState extends State<_ObDialog> {
+class _TestDialogState extends State<_TestDialog> {
   late final Future<List<Candle>> _data;
 
   @override
@@ -97,7 +97,7 @@ class _ObDialogState extends State<_ObDialog> {
   Widget build(BuildContext context) {
     final st = widget.st;
     return AlertDialog(
-      title: const Text('اختبار OB Pro'),
+      title: const Text('Context Pro'),
       content: FutureBuilder<List<Candle>>(
         future: _data,
         builder: (context, snap) {
@@ -106,15 +106,15 @@ class _ObDialogState extends State<_ObDialog> {
                 height: 60, child: Center(child: CircularProgressIndicator()));
           }
           final c = snap.data ?? const <Candle>[];
-          if (c.length < 100) {
+          if (c.length < 300) {
             return const Text('الشموع قليلة. افتح الشارت وانتظر التحميل ثم أعد المحاولة.');
           }
           return SingleChildScrollView(
             child: Text(
-              'السوق: ${st.symbol.code} | الفريم: ${st.tf}\n'
-              'الشموع: ${c.length}\n\n'
-              '${obProSweep(c)}\n'
-              'التعادل مع 2R: 33.3%',
+              '${st.symbol.code} | ${st.tf} | ${c.length} شمعة\n\n'
+              '── الحالة الآن ──\n${ctxStateText(c)}\n'
+              '── الاختبار ──\n${ctxSweep(c)}',
+              style: const TextStyle(fontSize: 13),
             ),
           );
         },
