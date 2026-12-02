@@ -12,6 +12,7 @@ import '../analysis/forecast.dart';
 import '../analysis/health.dart';
 import '../analysis/trade_check.dart';
 import '../analysis/lt_indicator.dart';
+import '../widgets/z_widgets.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -1308,6 +1309,7 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               _iconTool(Icons.auto_graph_rounded, 'قراءة الشارت', () => _showReading(st), primary: true),
+                            const ZButton(),
               _iconTool(Icons.leaderboard_outlined, 'مقارنة المؤشرات', () => _showBench(st)),
               _iconTool(Icons.calculate_outlined, 'حاسبة اللوت', () => showLotCalc(context, st)),
               _iconTool(Icons.align_vertical_center_rounded, 'الدعم والمقاومة', () => setState(() => layers.sr = !layers.sr),
@@ -1410,6 +1412,7 @@ class _ChartScreenState extends State<ChartScreen> {
         if (hideZero && layers.zero) _hiddenNotice('0.1', st.zeroHealth!, '0.1|$mk'),
         if (hideAlka && layers.alka) _hiddenNotice('Alka', st.alkaHealthNow!, 'Alka|$mk'),
         if (hideAab && layers.sigs) _hiddenNotice('AAB', st.aabHealthNow!, 'AAB|$mk'),
+               const ZBar(),
         ..._bars(st, eff, showAab: !(hideAab && layers.sigs)),
       ] else if (!fs && st.forecast == null && s != null)
         _bottomBar(s, st.symbol),
