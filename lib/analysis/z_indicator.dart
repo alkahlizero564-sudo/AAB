@@ -240,7 +240,7 @@ Future<ZResult> runZ(
   // قاعدة البساطة: لا فلتر إلا إذا تفوق بوضوح على "بلا فلتر"
   final tb = _take(train, bk, 0, 0, 0, 0);
   final eTb = _expR(tb.$1, tb.$2, rr);
-  if (bestE < eTb + 0.10) {
+    if (bestE < eTb + 0.30) {
     bestS = 0;
     bestA = 0;
     bestMask = 0;
