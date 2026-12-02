@@ -1368,6 +1368,7 @@ class _ChartScreenState extends State<ChartScreen> {
               fastR: st.fastR,
               fzR: st.fzR,
               voteR: st.voteR,
+              zMarks: zChartMarks(st),
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,
