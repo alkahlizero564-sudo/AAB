@@ -67,7 +67,7 @@ List<ObStarSignal> obStarSignals(
       if (!e200[i].isNaN) {
         trend = buy ? k.close > e200[i] : k.close < e200[i];
       }
-      final prime = killzone(k.time).prime;
+      final prime = killzone(k.ts).prime;
 
       var stars = 1;
       if (z.imp >= 1.2 && z.fvg && confirm) {
