@@ -127,3 +127,34 @@ List<ObSignal> obProSignals(
   }
   return (total: total, wins: wins, winRate: total == 0 ? 0 : wins / total);
 }
+
+/// يجرب عدة إعدادات ويرجع نصاً جاهزاً للعرض.
+String obProSweep(List<Candle> c) {
+  final buf = StringBuffer();
+  const impulses = [1.0, 1.25, 1.5];
+  const looks = [10, 20];
+  for (final imp in impulses) {
+    for (final lk in looks) {
+      final sigs = obProSignals(c, impulse: imp, bosLook: lk);
+      var wins = 0, total = 0;
+      for (final s in sigs) {
+        for (var j = s.i + 1; j < c.length; j++) {
+          final hitSl = s.dir > 0 ? c[j].low <= s.sl : c[j].high >= s.sl;
+          final hitTp = s.dir > 0 ? c[j].high >= s.tp : c[j].low <= s.tp;
+          if (hitSl) {
+            total++;
+            break;
+          }
+          if (hitTp) {
+            total++;
+            wins++;
+            break;
+          }
+        }
+      }
+      final rate = total == 0 ? 0.0 : wins * 100 / total;
+      buf.writeln('اندفاع $imp | نظرة $lk → $total صفقة، ${rate.toStringAsFixed(0)}%');
+    }
+  }
+  return buf.toString();
+}
