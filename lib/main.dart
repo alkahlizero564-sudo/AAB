@@ -109,16 +109,13 @@ class _ObDialogState extends State<_ObDialog> {
           if (c.length < 100) {
             return const Text('الشموع قليلة. افتح الشارت وانتظر التحميل ثم أعد المحاولة.');
           }
-          final r = obProQuickTest(c);
-          final pct = (r.winRate * 100).toStringAsFixed(1);
-          return Text(
-            'السوق: ${st.symbol.code}\n'
-            'الفريم: ${st.tf}\n'
-            'عدد الشموع: ${c.length}\n\n'
-            'عدد الصفقات المغلقة: ${r.total}\n'
-            'الأرباح: ${r.wins}\n'
-            'نسبة النجاح: $pct%\n\n'
-            'نقطة التعادل مع هدف 2R: 33.3%',
+          return SingleChildScrollView(
+            child: Text(
+              'السوق: ${st.symbol.code} | الفريم: ${st.tf}\n'
+              'الشموع: ${c.length}\n\n'
+              '${obProSweep(c)}\n'
+              'التعادل مع 2R: 33.3%',
+            ),
           );
         },
       ),
