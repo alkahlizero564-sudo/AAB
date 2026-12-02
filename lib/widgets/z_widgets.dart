@@ -111,7 +111,7 @@ class ZButton extends StatelessWidget {
   }
 }
 
-/// شريط إشارة Z أسفل الشارت (يظهر فقط إذا اجتاز Z الاختبار وكانت هناك إشارة).
+/// شريط اتجاه Z أسفل الشارت: شراء/بيع دائماً مع شارة الجودة والدخول والوقف وTP1 وTP2.
 class ZBar extends StatelessWidget {
   const ZBar({super.key});
   @override
@@ -122,34 +122,59 @@ class ZBar extends StatelessWidget {
     return ValueListenableBuilder<(ZResult, String)?>(
       valueListenable: _zState,
       builder: (_, v, __) {
-        if (v == null || v.$2 != key || v.$1.signal == 0) {
+        if (v == null || v.$2 != key || v.$1.lean == 0) {
           return const SizedBox.shrink();
         }
         final z = v.$1;
-        final col = z.signal > 0 ? AppColors.up : AppColors.down;
+        final base = z.lean > 0 ? AppColors.up : AppColors.down;
+        final qTxt = z.quality == 2
+            ? 'موثوقة'
+            : z.quality == 1
+                ? 'متوسطة'
+                : 'ضعيفة';
+        final qCol = z.quality == 2
+            ? AppColors.up
+            : z.quality == 1
+                ? AppColors.gold
+                : AppColors.muted;
         return Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
           decoration: BoxDecoration(
             color: AppColors.surface,
-            border: Border(top: BorderSide(color: col.withOpacity(0.6))),
+            border: Border(
+                top: BorderSide(
+                    color: base.withOpacity(z.quality == 0 ? 0.3 : 0.7))),
           ),
           child: Row(children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                  color: col, borderRadius: BorderRadius.circular(7)),
-              child: Text('Z ${z.signal > 0 ? 'شراء' : 'بيع'}',
+                  color: z.quality == 0 ? base.withOpacity(0.45) : base,
+                  borderRadius: BorderRadius.circular(7)),
+              child: Text('Z ${z.lean > 0 ? 'شراء' : 'بيع'}',
                   style: const TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 12)),
             ),
+            const SizedBox(width: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                  color: qCol.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(6)),
+              child: Text(qTxt,
+                  style: TextStyle(
+                      color: qCol, fontSize: 10.5, fontWeight: FontWeight.w800)),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                  'دخول ${sym.fmt(z.entry)} • وقف ${sym.fmt(z.sl)} • هدف ${sym.fmt(z.tp)}',
-                  style: const TextStyle(color: AppColors.text, fontSize: 11.5)),
+                  'دخول ${sym.fmt(z.entry)} • وقف ${sym.fmt(z.sl)} • TP1 ${sym.fmt(z.tp1)} • TP2 ${sym.fmt(z.tp)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.text, fontSize: 10.5)),
             ),
           ]),
         );
