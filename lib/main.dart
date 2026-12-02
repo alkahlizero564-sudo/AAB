@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'analysis/ctx_pro.dart';
+import 'analysis/ob_stars.dart';
 import 'models.dart';
 import 'screens/home_shell.dart';
 import 'state/app_state.dart';
@@ -97,7 +97,7 @@ class _TestDialogState extends State<_TestDialog> {
   Widget build(BuildContext context) {
     final st = widget.st;
     return AlertDialog(
-      title: const Text('Context Pro'),
+      title: const Text('OB نجوم'),
       content: FutureBuilder<List<Candle>>(
         future: _data,
         builder: (context, snap) {
@@ -112,8 +112,7 @@ class _TestDialogState extends State<_TestDialog> {
           return SingleChildScrollView(
             child: Text(
               '${st.symbol.code} | ${st.tf} | ${c.length} شمعة\n\n'
-              '── الحالة الآن ──\n${ctxStateText(c)}\n'
-              '── الاختبار ──\n${ctxSweep(c)}',
+              '${obStarReport(c)}',
               style: const TextStyle(fontSize: 13),
             ),
           );
