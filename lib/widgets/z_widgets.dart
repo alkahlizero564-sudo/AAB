@@ -10,6 +10,14 @@ import '../theme.dart';
 final ValueNotifier<(ZResult, String)?> _zState = ValueNotifier(null);
 bool _zBusy = false;
 
+/// علامات Z للرسم على الشارت، تظهر فقط لنفس الرمز والفريم الذي حُسبت له
+List<ChartMark> zChartMarks(AppState st) {
+  final key = '${st.symbol.code}|${st.tf}';
+  final v = _zState.value;
+  if (v == null || v.$2 != key || v.$1.lean == 0) return const [];
+  return v.$1.marks;
+}
+
 Future<void> _runZ(BuildContext context, AppState st) async {
   if (_zBusy) return;
   HapticFeedback.mediumImpact();
