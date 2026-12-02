@@ -10,25 +10,27 @@ import 'smc.dart';
 class ZResult {
   final bool reliable;
   final int signal; // إشارة مؤكدة فقط: 1 شراء، -1 بيع، 0 لا شيء
-  final double entry, sl, tp;
+  final double entry, sl, tp; // tp = TP2
   final List<ChartMark> marks;
   final String report;
   final int lean; // اتجاه Z دائماً: 1 شراء، -1 بيع
   final int quality; // 2 موثوقة، 1 متوسطة، 0 ضعيفة
+  final double tp1;
   const ZResult(this.reliable, this.signal, this.entry, this.sl, this.tp,
       this.marks, this.report,
-      {this.lean = 0, this.quality = 0});
+      {this.lean = 0, this.quality = 0, this.tp1 = 0});
 }
 
-class _S {
-  final int idx, dir, aligned, exitIdx;
-  final double score;
-  final bool win, trend, prime;
-  final List<bool> vp; // [بدون, مع POC, ارتداد حافة, خروج من القيمة]
-  const _S(this.idx, this.dir, this.aligned, this.score, this.win, this.exitIdx,
-      this.trend, this.prime, this.vp);
-}
-
+// نماذج الخروج: k = a*3 + b  (a: وقف، b: هدف)
+const _slMs = [1.0, 1.5, 2.0];
+const _rrs = [1.5, 2.0, 3.0];
+const _fNames = [
+  'ترند EMA200',
+  'الجلسة الذهبية',
+  'الإطار الأعلى',
+  'ADX ≥ 20',
+  'شمعة تأكيد'
+];
 const _vpNames = [
   'بدون',
   'مع POC',
@@ -36,35 +38,85 @@ const _vpNames = [
   'خروج من منطقة القيمة'
 ];
 
-// يأخذ الصفقات المطابقة للشروط دون تداخل (لا صفقة جديدة قبل إغلاق السابقة)
+class _S {
+  final int idx, dir, aligned;
+  final double score;
+  final List<bool> win, f, vp;
+  final List<int> ex;
+  const _S(this.idx, this.dir, this.aligned, this.score, this.win, this.ex,
+      this.f, this.vp);
+}
+
+// صفقات مطابقة للشروط دون تداخل
 (int, int, List<_S>) _take(
-    List<_S> ss, double minScore, int minAl, bool rt, bool rp, int vm) {
+    List<_S> ss, int k, double ms, int ma, int mask, int vm) {
   var last = -1, n = 0, w = 0;
   final picked = <_S>[];
   for (final x in ss) {
-    if (x.idx <= last) continue;
-    if (x.score < minScore || x.aligned < minAl) continue;
-    if (rt && !x.trend) continue;
-    if (rp && !x.prime) continue;
-    if (!x.vp[vm]) continue;
+    if (x.idx <= last || x.ex[k] < 0) continue;
+    if (x.score < ms || x.aligned < ma || !x.vp[vm]) continue;
+    var ok = true;
+    for (var b = 0; b < 5; b++) {
+      if (((mask >> b) & 1) == 1 && !x.f[b]) {
+        ok = false;
+        break;
+      }
+    }
+    if (!ok) continue;
     picked.add(x);
     n++;
-    if (x.win) w++;
-    last = x.exitIdx;
+    if (x.win[k]) w++;
+    last = x.ex[k];
   }
   return (n, w, picked);
 }
 
-// هدف 2R ووقف 1R، مع خصم 0.05R تكلفة للصفقة
-double _expR(int n, int w) => n == 0 ? 0.0 : (w * 2.0 - (n - w)) / n - 0.05;
+// التوقع بوحدة R بعد خصم تكلفة 0.05R للصفقة
+double _expR(int n, int w, double rr) =>
+    n == 0 ? 0.0 : (w * rr - (n - w)) / n - 0.05;
 String _pc(int n, int w) => n == 0 ? '-' : '${(w * 100 / n).toStringAsFixed(0)}%';
+int _pop(int m) {
+  var c = 0;
+  while (m > 0) {
+    c += m & 1;
+    m >>= 1;
+  }
+  return c;
+}
 
-// هل الاتجاه مع EMA200؟
 bool _trendOk(List<Candle> w, int d) {
   final cl = [for (final k in w) k.close];
   final e = ema(cl, 200).last;
   if (e.isNaN) return false;
   return d > 0 ? cl.last > e : cl.last < e;
+}
+
+// اتجاه الإطار الأعلى: نجمّع كل 4 شموع ونقرأ EMA20/50
+bool _htfOk(List<Candle> w, int d) {
+  const f = 4;
+  final cl = <double>[];
+  for (var i = w.length - 1; i >= 0; i -= f) {
+    cl.add(w[i].close);
+  }
+  final h = cl.reversed.toList();
+  if (h.length < 55) return false;
+  final e20 = ema(h, 20).last, e50 = ema(h, 50).last;
+  if (e20.isNaN || e50.isNaN) return false;
+  return d > 0
+      ? (h.last > e20 && e20 > e50)
+      : (h.last < e20 && e20 < e50);
+}
+
+List<bool> _feats(List<Candle> w, int d, DateTime t) {
+  final adxV = adxCalc(w).adx.last;
+  final k = w.last;
+  return [
+    _trendOk(w, d),
+    killzone(t).prime,
+    _htfOk(w, d),
+    !adxV.isNaN && adxV >= 20,
+    d > 0 ? k.close > k.open : k.close < k.open,
+  ];
 }
 
 // أوضاع Volume Profile: [بدون، مع POC، ارتداد من حافة القيمة، خروج من القيمة]
@@ -93,7 +145,7 @@ Future<ZResult> runZ(
   }
   final cfg = EngineConfig.current.copy(
       mode: 'vote', minScore: 0, minAligned: 0, htfGate: false, prune: false);
-  const win = 300, hold = 60, step = 2;
+  const win = 300, hold = 80, step = 2;
   final first = math.max(win, n - 900);
   final total = ((n - 1 - first) / step).ceil();
   final samples = <_S>[];
@@ -103,30 +155,33 @@ Future<ZResult> runZ(
     final wnd = c.sublist(i - win + 1, i + 1);
     final sg = SignalEngine.analyze(wnd, s: s, sym: sym, cfg: cfg);
     final d = sg.score >= 0 ? 1 : -1;
-    final risk = 1.5 * sg.atr;
-    if (risk > 0) {
-      final e = c[i].close;
-      final sl = e - d * risk;
-      final tp = e + d * 2 * risk;
-      var res = 0, ex = -1;
-      for (var j = i + 1; j < n && j <= i + hold; j++) {
-        final hitSl = d > 0 ? c[j].low <= sl : c[j].high >= sl;
-        final hitTp = d > 0 ? c[j].high >= tp : c[j].low <= tp;
-        if (hitSl) {
-          res = -1;
-          ex = j;
-          break;
-        }
-        if (hitTp) {
-          res = 1;
-          ex = j;
-          break;
+    if (sg.atr > 0) {
+      final en = c[i].close;
+      final wins = List<bool>.filled(9, false);
+      final exs = List<int>.filled(9, -1);
+      for (var a = 0; a < 3; a++) {
+        for (var b = 0; b < 3; b++) {
+          final k = a * 3 + b;
+          final risk = _slMs[a] * sg.atr;
+          final sl = en - d * risk;
+          final tp = en + d * _rrs[b] * risk;
+          for (var j = i + 1; j < n && j <= i + hold; j++) {
+            final hitSl = d > 0 ? c[j].low <= sl : c[j].high >= sl;
+            final hitTp = d > 0 ? c[j].high >= tp : c[j].low <= tp;
+            if (hitSl) {
+              exs[k] = j;
+              break;
+            }
+            if (hitTp) {
+              wins[k] = true;
+              exs[k] = j;
+              break;
+            }
+          }
         }
       }
-      if (res != 0) {
-        samples.add(_S(i, d, sg.aligned, sg.score.abs(), res > 0, ex,
-            _trendOk(wnd, d), killzone(c[i].time).prime, _vpFlags(wnd, d)));
-      }
+      samples.add(_S(i, d, sg.aligned, sg.score.abs(), wins, exs,
+          _feats(wnd, d, c[i].time), _vpFlags(wnd, d)));
     }
     cnt++;
     if (cnt % 6 == 0) {
@@ -142,83 +197,114 @@ Future<ZResult> runZ(
   final train = samples.where((x) => x.idx < cut).toList();
   final hold2 = samples.where((x) => x.idx >= cut).toList();
 
-  // اختيار الحدود والفلاتر على التدريب فقط
-  var bestS = 0.0, bestA = 0, bestVm = 0;
-  var bestRt = false, bestRp = false;
+  // المرحلة 1: أفضل نموذج خروج (وقف + هدف) بلا فلاتر، على التدريب
+  var bk = 4; // 1.5 ATR / 2R افتراضياً
+  var bkE = -9.0;
+  for (var k = 0; k < 9; k++) {
+    final t = _take(train, k, 0, 0, 0, 0);
+    if (t.$1 < 20) continue;
+    final e = _expR(t.$1, t.$2, _rrs[k % 3]);
+    if (e > bkE) {
+      bkE = e;
+      bk = k;
+    }
+  }
+  final rr = _rrs[bk % 3];
+  final slM = _slMs[bk ~/ 3];
+
+  // المرحلة 2: أفضل فلاتر (بحد أقصى فلترين) على التدريب
+  final masks = [
+    for (var m = 0; m < 32; m++)
+      if (_pop(m) <= 2) m
+  ];
+  var bestS = 0.0, bestA = 0, bestMask = 0, bestVm = 0;
   var bestE = -9.0;
-  var found = false;
   for (final ms in const [0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0]) {
     for (final ma in const [0, 3, 5, 6, 7, 8]) {
-      for (final rt in const [false, true]) {
-        for (final rp in const [false, true]) {
-          for (var vm = 0; vm < 4; vm++) {
-            final t = _take(train, ms, ma, rt, rp, vm);
-            if (t.$1 < 12) continue;
-            final e = _expR(t.$1, t.$2);
-            if (e > bestE) {
-              bestE = e;
-              bestS = ms;
-              bestA = ma;
-              bestRt = rt;
-              bestRp = rp;
-              bestVm = vm;
-              found = true;
-            }
+      for (final mask in masks) {
+        for (var vm = 0; vm < 4; vm++) {
+          final t = _take(train, bk, ms, ma, mask, vm);
+          if (t.$1 < 20) continue;
+          final e = _expR(t.$1, t.$2, rr);
+          if (e > bestE) {
+            bestE = e;
+            bestS = ms;
+            bestA = ma;
+            bestMask = mask;
+            bestVm = vm;
           }
         }
       }
     }
   }
-  if (!found) {
-    return const ZResult(false, 0, 0, 0, 0, [], 'لم أجد إعداداً بعينة كافية.');
+  // قاعدة البساطة: لا فلتر إلا إذا تفوق بوضوح على "بلا فلتر"
+  final tb = _take(train, bk, 0, 0, 0, 0);
+  final eTb = _expR(tb.$1, tb.$2, rr);
+  if (bestE < eTb + 0.10) {
+    bestS = 0;
+    bestA = 0;
+    bestMask = 0;
+    bestVm = 0;
   }
 
-  final base = _take(hold2, 0, 0, false, false, 0);
-  final zh = _take(hold2, bestS, bestA, bestRt, bestRp, bestVm);
-  final eBase = _expR(base.$1, base.$2);
-  final eZ = _expR(zh.$1, zh.$2);
+  final base = _take(hold2, bk, 0, 0, 0, 0);
+  final zh = _take(hold2, bk, bestS, bestA, bestMask, bestVm);
+  final eBase = _expR(base.$1, base.$2, rr);
+  final eZ = _expR(zh.$1, zh.$2, rr);
   final reliable = zh.$1 >= 10 && eZ >= 0.15;
 
   // اللحظة الحالية
   final wNow = c.sublist(n - win);
   final now = SignalEngine.analyze(wNow, s: s, sym: sym, cfg: cfg);
   final dNow = now.score >= 0 ? 1 : -1;
-  final trNow = _trendOk(wNow, dNow);
-  final prNow = killzone(c.last.time).prime;
+  final fNow = _feats(wNow, dNow, c.last.time);
   final vpNow = _vpFlags(wNow, dNow);
+  var maskOk = true;
+  for (var b = 0; b < 5; b++) {
+    if (((bestMask >> b) & 1) == 1 && !fNow[b]) maskOk = false;
+  }
   final passes = now.score.abs() >= bestS &&
       now.aligned >= bestA &&
-      (!bestRt || trNow) &&
-      (!bestRp || prNow) &&
+      maskOk &&
       vpNow[bestVm];
   final quality = passes ? (reliable ? 2 : 1) : 0;
   final sigNow = quality == 2 ? dNow : 0;
-  final e = c.last.close;
-  final risk = 1.5 * now.atr;
-  final sl = e - dNow * risk;
-  final tp = e + dNow * 2 * risk;
+  final px = c.last.close;
+  final risk = slM * now.atr;
+  final sl = px - dNow * risk;
+  final tp1 = px + dNow * 1.0 * risk;
+  final tp2 = px + dNow * rr * risk;
 
-  final all = _take(samples, bestS, bestA, bestRt, bestRp, bestVm).$3;
+  final all = _take(samples, bk, bestS, bestA, bestMask, bestVm).$3;
   final marks = <ChartMark>[
     for (final x in all)
       ChartMark(c[x.idx].ts, x.dir, x.dir > 0 ? 'Z▲' : 'Z▼')
   ];
   final out = marks.length > 30 ? marks.sublist(marks.length - 30) : marks;
 
+  final used = <String>[
+    for (var b = 0; b < 5; b++)
+      if (((bestMask >> b) & 1) == 1) _fNames[b],
+    if (bestVm > 0) 'Volume Profile: ${_vpNames[bestVm]}',
+  ];
+  final be = (100 / (1 + rr)).toStringAsFixed(0);
   final b = StringBuffer()
     ..writeln('حُلّلت ${samples.length} لحظة تاريخية بمحركك الكامل.')
+    ..writeln('الخروج المختار: وقف ${slM}×ATR | هدف ${rr}R')
     ..writeln(
-        'فلاتر Z المختارة: قوة ≥ ${bestS.toStringAsFixed(0)} | توافق ≥ $bestA | مع ترند EMA200: ${bestRt ? "نعم" : "لا"} | الجلسة الذهبية: ${bestRp ? "نعم" : "لا"} | Volume Profile: ${_vpNames[bestVm]}')
+        'الفلاتر المختارة: قوة ≥ ${bestS.toStringAsFixed(0)} | توافق ≥ $bestA | ${used.isEmpty ? "بلا فلاتر إضافية" : used.join(" + ")}')
     ..writeln('— اختبار نهائي (بيانات لم تُستخدم في الاختيار) —')
     ..writeln(
         'المحرك بلا فلتر: ${base.$1} صفقة، نجاح ${_pc(base.$1, base.$2)}، توقع ${eBase.toStringAsFixed(2)}R')
     ..writeln(
         'Z: ${zh.$1} صفقة، نجاح ${_pc(zh.$1, zh.$2)}، توقع ${eZ.toStringAsFixed(2)}R')
-    ..writeln('(نقطة التعادل عند RR 2 هي 33%)')
+    ..writeln('(نقطة التعادل عند هذا الهدف هي $be%)')
     ..writeln(
         '\nاتجاه Z الآن: ${dNow > 0 ? "شراء" : "بيع"} — الجودة: ${quality == 2 ? "موثوقة" : quality == 1 ? "متوسطة" : "ضعيفة"}')
     ..writeln(
-        'دخول ${e.toStringAsFixed(2)} | وقف ${sl.toStringAsFixed(2)} | هدف ${tp.toStringAsFixed(2)}');
+        'دخول ${px.toStringAsFixed(2)} | وقف ${sl.toStringAsFixed(2)}')
+    ..writeln(
+        'TP1 ${tp1.toStringAsFixed(2)} | TP2 ${tp2.toStringAsFixed(2)}');
   if (quality == 2) {
     b.writeln('اجتاز الاختبار النهائي وتحققت شروطه الآن.');
   } else if (quality == 1) {
@@ -227,6 +313,6 @@ Future<ZResult> runZ(
     b.writeln('الشروط غير متحققة الآن: هذا اتجاه فقط وليس إشارة دخول.');
   }
   b.writeln('ليست توصية مالية ولا تضمن الربح.');
-  return ZResult(reliable, sigNow, e, sl, tp, out, b.toString(),
-      lean: dNow, quality: quality);
+  return ZResult(reliable, sigNow, px, sl, tp2, out, b.toString(),
+      lean: dNow, quality: quality, tp1: tp1);
 }
