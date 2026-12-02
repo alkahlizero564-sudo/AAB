@@ -280,7 +280,8 @@ Future<ZResult> runZ(
     for (final x in all)
       ChartMark(c[x.idx].ts, x.dir, x.dir > 0 ? 'Z▲' : 'Z▼')
   ];
-  final out = marks.length > 30 ? marks.sublist(marks.length - 30) : marks;
+  // نرسل كل العلامات، والرسم يقتصر على الشموع المرئية فقط
+  final out = marks;
 
   final used = <String>[
     for (var b = 0; b < 5; b++)
