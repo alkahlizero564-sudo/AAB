@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import '../models.dart';
 import 'indicators.dart';
-import 'levels.dart' show killzone;
+import 'smc.dart' show killzone;
 
 /// إشارة أوردر بلوك بنجوم (1 إلى 3). dir: 1 شراء، -1 بيع
 class ObStarSignal {
@@ -67,7 +67,7 @@ List<ObStarSignal> obStarSignals(
       if (!e200[i].isNaN) {
         trend = buy ? k.close > e200[i] : k.close < e200[i];
       }
-      final prime = killzone(k.ts).prime;
+      final prime = killzone(k.time).prime;
 
       var stars = 1;
       if (z.imp >= 1.2 && z.fvg && confirm) {
