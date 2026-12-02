@@ -172,7 +172,6 @@ List<double> vwapSeries(List<Candle> c, int anchorTs) {
   }
   return out;
 }
-
 // ───────────────────────── Day / session levels ─────────────────────────
 class DayLevels {
   final double pdh, pdl, pdc, dayOpen, asiaH, asiaL, ldnH, ldnL;
@@ -320,21 +319,10 @@ class KillZone {
   const KillZone(this.name, this.active, this.prime);
 }
 
-/// كيل زون بتوقيت نيويورك. [ts] بالثواني (Candle.ts).
-/// لندن 02:00–05:00 ونيويورك الصباحية 07:00–10:00 = وقت ذهبي (prime).
 KillZone killzone(int ts) {
   final h = _nyHour(ts);
   if (h >= 2 && h < 5) return const KillZone('London', true, true);
   if (h >= 7 && h < 10) return const KillZone('New York', true, true);
   if (h >= 20) return const KillZone('Asia', true, false);
   return const KillZone('Off', false, false);
-} 
-    if (k.ts >= openTs && k.ts < openTs + minutes * 60) {
-      any = true;
-      hi = math.max(hi, k.high);
-      lo = math.min(lo, k.low);
-    }
-  }
-  if (!any || c.isEmpty) return null;
-  return OpeningRange(hi, lo, c.last.ts >= openTs + minutes * 60);
 }
