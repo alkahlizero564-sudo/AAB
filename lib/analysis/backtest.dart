@@ -17,10 +17,11 @@ class BtRequest {
   final String tf;
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
-  final bool zaMode, zaFib, zaVolumeProfile;
+  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle;
   const BtRequest(this.candles, this.htf, this.sym, this.settings, this.cfg, this.tf,
       {this.maxHold = 100, this.costR = 0.05, this.zaMode = false,
-      this.zaFib = false, this.zaVolumeProfile = false});
+      this.zaFib = false, this.zaVolumeProfile = false,
+      this.zaStructure = false, this.zaCandle = false});
 }
 
 class ModelStats {
@@ -225,13 +226,13 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
   final test = _runZaCore(r, split, lastClosed - 1, lastClosed,
       (p) => progress(0.60 + p * 0.40));
   progress(1);
-  final label = r.zaFib && r.zaVolumeProfile
-      ? 'Fibonacci + Volume Profile'
-      : r.zaFib
-          ? 'Fibonacci'
-          : r.zaVolumeProfile
-              ? 'Volume Profile'
-              : 'ZA الأساسي';
+  final filters = [
+    if (r.zaFib) 'Fibonacci',
+    if (r.zaVolumeProfile) 'Volume Profile',
+    if (r.zaStructure) 'BOS',
+    if (r.zaCandle) 'تأكيد الشمعة',
+  ];
+  final label = filters.isEmpty ? 'ZA متوازن' : filters.join(' + ');
   return BtResult(
     full.bars,
     full.trades,
@@ -263,6 +264,8 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
         i,
         requireFib: r.zaFib,
         requireVolumeProfile: r.zaVolumeProfile,
+        requireStructure: r.zaStructure,
+        requireCandleConfirmation: r.zaCandle,
       );
       if (bias == 0 || i - lastMark < 3) continue;
       marks.add((i, bias));

@@ -32,11 +32,13 @@ class ZaResult {
 /// شمعة رفض تتفاعل مع FVG أو OB نشطة محسوبة من البيانات السابقة للإشارة.
 ZaResult analyzeZa(
   List<Candle> candles, {
-  int sweepLookback = 20,
+  int sweepLookback = 15,
   int scanBars = 240,
   int zoneLookback = 180,
   bool requireFib = false,
   bool requireVolumeProfile = false,
+  bool requireStructure = false,
+  bool requireCandleConfirmation = false,
 }) {
   const empty = ZaResult(
     marks: [],
@@ -65,11 +67,13 @@ ZaResult analyzeZa(
       zoneLookback: zoneLookback,
       requireFib: requireFib,
       requireVolumeProfile: requireVolumeProfile,
+      requireStructure: requireStructure,
+      requireCandleConfirmation: requireCandleConfirmation,
     );
     if (bias == 0) continue;
 
     // منع تكدس العلامات على تحركات متقاربة جداً.
-    if (i - lastMarkIndex < 3) continue;
+    if (i - lastMarkIndex < 2) continue;
     marks.add(ChartMark(candles[i].ts, bias, 'ZA'));
     lastMarkIndex = i;
   }
@@ -88,8 +92,10 @@ ZaResult analyzeZa(
   final filters = [
     if (requireFib) 'Fibonacci',
     if (requireVolumeProfile) 'Volume Profile',
+    if (requireStructure) 'BOS',
+    if (requireCandleConfirmation) 'تأكيد الشمعة',
   ];
-  final filterLabel = filters.isEmpty ? 'الأساسي' : filters.join(' + ');
+  final filterLabel = filters.isEmpty ? 'المتوازن' : filters.join(' + ');
 
   return ZaResult(
     marks: marks,
@@ -106,10 +112,12 @@ ZaResult analyzeZa(
 int zaSignalAt(
   List<Candle> candles,
   int i, {
-  int sweepLookback = 20,
+  int sweepLookback = 15,
   int zoneLookback = 180,
   bool requireFib = false,
   bool requireVolumeProfile = false,
+  bool requireStructure = false,
+  bool requireCandleConfirmation = false,
 }) {
   if (i < 40 || i >= candles.length) return 0;
   final bar = candles[i];
@@ -135,6 +143,7 @@ int zaSignalAt(
       (bias < 0 && bar.close >= bar.open)) {
     return 0;
   }
+  if (requireCandleConfirmation && !_strongDirectionalClose(bar, bias)) return 0;
 
   // FVG / OB ومرشحات Fibonacci وVP تحسب من السياق السابق للإشارة.
   final from = math.max(0, i - zoneLookback).toInt();
@@ -154,6 +163,7 @@ int zaSignalAt(
   final fvgTouched = fairValueGaps(history, atrSeries).any(rejected);
   final obTouched = orderBlocks(history).any(rejected);
   if (!fvgTouched && !obTouched) return 0;
+  if (requireStructure && !_brokeRecentSwing(candles, i, bias)) return 0;
 
   if (requireFib) {
     final fib = fibonacci(history, look: 120);
@@ -175,4 +185,32 @@ int zaSignalAt(
   }
 
   return bias;
+}
+
+/// جسم واضح وإغلاق قرب طرف الشمعة لتأكيد شمعة رفض ذات زخم.
+bool _strongDirectionalClose(Candle bar, int bias) {
+  final range = bar.high - bar.low;
+  if (!range.isFinite || range <= 0) return false;
+  final bodyRatio = (bar.close - bar.open).abs() / range;
+  final closePosition = (bar.close - bar.low) / range;
+  return bias > 0
+      ? bodyRatio >= 0.5 && closePosition >= 0.7
+      : bodyRatio >= 0.5 && closePosition <= 0.3;
+}
+
+/// يتطلب إغلاق الإشارة خارج آخر قمة/قاع محوري مؤكد قبلها، دون شموع مستقبلية.
+bool _brokeRecentSwing(List<Candle> candles, int i, int bias) {
+  final start = math.max(0, i - 80).toInt();
+  final history = candles.sublist(start, i);
+  if (history.length < 12) return false;
+  if (bias > 0) {
+    final pivots = pivotHighs(history, 2, 2);
+    if (pivots.isEmpty) return false;
+    final last = pivots.last;
+    return i - (start + last.i) <= 30 && candles[i].close > last.p;
+  }
+  final pivots = pivotLows(history, 2, 2);
+  if (pivots.isEmpty) return false;
+  final last = pivots.last;
+  return i - (start + last.i) <= 30 && candles[i].close < last.p;
 }

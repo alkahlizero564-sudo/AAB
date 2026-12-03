@@ -51,8 +51,10 @@ class ChartLayers {
   bool mtf = false; // King متعدد الفريمات (5m و15m و1h): علامات شراء/بيع فقط
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: سحب سيولة مع رفض FVG أو Order Block
-  bool zaFib = true; // تأكيد Fibonacci لعلامات ZA
-  bool zaVp = true; // تأكيد Volume Profile لعلامات ZA
+  bool zaFib = false; // تأكيد Fibonacci لعلامات ZA (اختياري لتصفية أقوى)
+  bool zaVp = false; // تأكيد Volume Profile لعلامات ZA (اختياري لتصفية أقوى)
+  bool zaStructure = false; // تأكيد كسر آخر قمة/قاع محوري
+  bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
 
@@ -62,7 +64,8 @@ class ChartLayers {
         'ema': ema, 'algo': algo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
-        'zaFib': zaFib, 'zaVp': zaVp, 'type': type, 'sub': sub,
+        'zaFib': zaFib, 'zaVp': zaVp, 'zaStructure': zaStructure,
+        'zaCandle': zaCandle, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
@@ -72,7 +75,8 @@ class ChartLayers {
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
-    zaFib = b('zaFib', zaFib); zaVp = b('zaVp', zaVp);
+    zaFib = b('zaFib', false); zaVp = b('zaVp', false);
+    zaStructure = b('zaStructure', zaStructure); zaCandle = b('zaCandle', zaCandle);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
   }
@@ -114,6 +118,8 @@ class ChartLayers {
     ..za = za
     ..zaFib = zaFib
     ..zaVp = zaVp
+    ..zaStructure = zaStructure
+    ..zaCandle = zaCandle
     ..tz = tz
     ..type = type
     ..sub = sub;
