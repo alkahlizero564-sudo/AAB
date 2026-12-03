@@ -733,7 +733,8 @@ class AppState extends ChangeNotifier {
 
   Future<List<Candle>> fetchLong({int count = 3000}) =>
       _market.fetch(symbol, tf, settings, count: count);
-
+  Future<List<Candle>> fetchFor(MarketSymbol s, String tf, {int count = 5000}) =>
+      _market.fetch(s, tf, settings, count: count);
   /// LT يعمل على الشموع اليومية: على فريم 1D من شموع الشارت، وفي غيره من الشموع اليومية المحمّلة.
   void _rebuildLt() {
     final d = tf == '1d' ? candles : daily;
