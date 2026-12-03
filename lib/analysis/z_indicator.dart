@@ -26,7 +26,7 @@ class ZResult {
 const bool fixedRules = true;
 // اختبار فلتر واحد إضافي فوق القواعد الثابتة:
 // -1 = بلا إضافة، 11 = تباعد RSI، 12 = PDH/PDL
-const int testFilter = -1;
+const int testFilter = 11; // تباعد RSI 
 const _slMs = [1.0, 1.5, 2.0];
 const _rrs = [1.5, 2.0, 3.0];
 const _fNames = [
