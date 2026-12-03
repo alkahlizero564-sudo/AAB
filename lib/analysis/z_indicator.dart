@@ -16,17 +16,18 @@ class ZResult {
   final int lean; // اتجاه Z دائماً: 1 شراء، -1 بيع
   final int quality; // 2 موثوقة، 1 متوسطة، 0 ضعيفة
   final double tp1;
+  final Map<String, double> stats; // أرقام الاختبار للتصدير الدفعي
   const ZResult(this.reliable, this.signal, this.entry, this.sl, this.tp,
       this.marks, this.report,
-      {this.lean = 0, this.quality = 0, this.tp1 = 0});
+      {this.lean = 0,
+      this.quality = 0,
+      this.tp1 = 0,
+      this.stats = const <String, double>{}});
 }
 
 // نماذج الخروج: k = a*3 + b  (a: وقف، b: هدف)
 // وضع القواعد الثابتة: true = قاعدة واحدة مكتوبة مسبقاً (لا بحث على البيانات)
 const bool fixedRules = true;
-// اختبار فلتر واحد إضافي فوق القواعد الثابتة:
-// -1 = بلا إضافة، 11 = تباعد RSI، 12 = PDH/PDL
-const int testFilter = 12; // تباعد RSI 
 const _slMs = [1.0, 1.5, 2.0];
 const _rrs = [1.5, 2.0, 3.0];
 const _fNames = [
@@ -283,6 +284,7 @@ Future<ZResult> runZ(
   Set<(int, int)> king = const {},
   Set<(int, int)> vote = const {},
   Set<(int, int)> star = const {},
+  int extra = -1, // -1 بلا إضافة، 11 تباعد RSI، 12 PDH/PDL
 }) async {
   final n = c.length;
   if (n < 700) {
@@ -396,11 +398,10 @@ Future<ZResult> runZ(
   }
 
   if (fixedRules) {
-    // ترند EMA200 + ADX ≥ 20، بلا Volume Profile،
-    // ومع فلتر إضافي واحد إن كان testFilter ≥ 0
+    // ترند EMA200 + ADX ≥ 20، بلا Volume Profile، ومعه فلتر إضافي واحد إن طُلب
     bestS = 0;
     bestA = 0;
-    bestMask = (1 << 0) | (1 << 3) | (testFilter >= 0 ? (1 << testFilter) : 0);
+    bestMask = (1 << 0) | (1 << 3) | (extra >= 0 ? (1 << extra) : 0);
     bestVm = 0;
   }
   final base = _take(hold2, bk, 0, 0, 0, 0);
@@ -475,5 +476,14 @@ Future<ZResult> runZ(
   }
   b.writeln('ليست توصية مالية ولا تضمن الربح.');
   return ZResult(reliable, sigNow, px, sl, tp2, out, b.toString(),
-      lean: dNow, quality: quality, tp1: tp1);
+      lean: dNow,
+      quality: quality,
+      tp1: tp1,
+      stats: {
+        'nZ': zh.$1.toDouble(),
+        'wZ': zh.$2.toDouble(),
+        'eZ': eZ,
+        'nB': base.$1.toDouble(),
+        'eB': eBase,
+      });
 }
