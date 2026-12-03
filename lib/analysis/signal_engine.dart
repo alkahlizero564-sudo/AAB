@@ -6,6 +6,7 @@ import 'levels.dart';
 import 'patterns.dart';
 import 'pro.dart';
 import 'smc.dart';
+import 'sweep_only.dart';
 
 class SignalEngine {
   static const _minCandles = 60;
@@ -53,6 +54,10 @@ class SignalEngine {
       EngineConfig? cfg}) {
     final cf = cfg ?? EngineConfig.current;
     final now = DateTime.now();
+    if (cf.mode == 'sweep') {
+      // وضع اختبار: سحب السيولة فقط
+      return SweepOnly.decide(c, s);
+    }
     if (cf.mode == 'pro') {
       // trader-style pipeline: compute overlays with the vote engine, then decide
       final base = analyze(c,
@@ -449,4 +454,4 @@ class SignalEngine {
       keyLevels: kl,
     );
   }
-}
+} 
