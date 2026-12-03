@@ -9,24 +9,43 @@ import '../state/app_state.dart';
 final ValueNotifier<(ZaResult, String)?> _zaState = ValueNotifier(null);
 final Set<String> _zaBusyKeys = <String>{};
 
-String _zaKey(AppState st, {required bool requireFib, required bool requireVolumeProfile}) {
+String _zaKey(AppState st, {
+  required bool requireFib,
+  required bool requireVolumeProfile,
+  required bool requireStructure,
+  required bool requireCandleConfirmation,
+}) {
   final c = st.candles;
-  if (c.length < 2) return '${st.symbol.code}|${st.tf}|empty|$requireFib|$requireVolumeProfile';
+  if (c.length < 2) {
+    return '${st.symbol.code}|${st.tf}|empty|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation';
+  }
   final closed = c[c.length - 2];
-  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}|$requireFib|$requireVolumeProfile';
+  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation';
 }
 
 /// يعيد علامات ZA المحسوبة للسوق والفريم والبيانات الحالية فقط.
-List<ChartMark> zaChartMarks(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) {
-  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
+List<ChartMark> zaChartMarks(AppState st, {
+  bool requireFib = false,
+  bool requireVolumeProfile = false,
+  bool requireStructure = false,
+  bool requireCandleConfirmation = false,
+}) {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return const [];
   return value.$1.marks;
 }
 
 /// نتيجة ZA الحالية، أو null إذا لم يكتمل الحساب بعد.
-ZaResult? zaResultFor(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) {
-  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
+ZaResult? zaResultFor(AppState st, {
+  bool requireFib = false,
+  bool requireVolumeProfile = false,
+  bool requireStructure = false,
+  bool requireCandleConfirmation = false,
+}) {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return null;
   return value.$1;
@@ -34,8 +53,14 @@ ZaResult? zaResultFor(AppState st, {bool requireFib = false, bool requireVolumeP
 
 /// حساب المؤشر في isolate حتى لا يوقف رسم الشارت أثناء معالجة المناطق.
 /// يعيد true فقط عندما تتوفر نتيجة جديدة تستدعي إعادة رسم الواجهة.
-Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) async {
-  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
+Future<bool> ensureZa(AppState st, {
+  bool requireFib = false,
+  bool requireVolumeProfile = false,
+  bool requireStructure = false,
+  bool requireCandleConfirmation = false,
+}) async {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
   if (_zaBusyKeys.contains(key) || _zaState.value?.$2 == key) return false;
   if (st.candles.length < 2) return false;
   _zaBusyKeys.add(key);
@@ -46,9 +71,12 @@ Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeP
           data,
           requireFib: requireFib,
           requireVolumeProfile: requireVolumeProfile,
+          requireStructure: requireStructure,
+          requireCandleConfirmation: requireCandleConfirmation,
         ));
     // لا نعرض نتيجة قديمة على رمز/فريم مختلف بعد تبديل المستخدم أثناء الحساب.
-    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile) == key) {
+    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
+        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation) == key) {
       _zaState.value = (result, key);
       changed = true;
     }
@@ -62,7 +90,8 @@ Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeP
       latestTs: 0,
       status: 'تعذر حساب ZA: $e',
     );
-    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile) == key) {
+    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
+        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation) == key) {
       _zaState.value = (fallback, key);
       changed = true;
     }
