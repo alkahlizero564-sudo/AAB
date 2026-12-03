@@ -56,6 +56,7 @@ class ChartLayers {
   bool zaStructure = false; // تأكيد كسر آخر قمة/قاع محوري
   bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
   bool zaZDirection = false; // محاذاة إشارة ZA مع حالة الدوائر المؤكدة
+  bool zaNearSwing = false; // دخول قريب من قمة/قاع آخر 5 شموع ضمن 0.75 ATR
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
@@ -67,7 +68,7 @@ class ChartLayers {
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib, 'zaVp': zaVp, 'zaStructure': zaStructure,
-        'zaCandle': zaCandle, 'zaZDirection': zaZDirection,
+        'zaCandle': zaCandle, 'zaZDirection': zaZDirection, 'zaNearSwing': zaNearSwing,
         'structureDots': structureDots, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
@@ -81,6 +82,7 @@ class ChartLayers {
     zaFib = b('zaFib', false); zaVp = b('zaVp', false);
     zaStructure = b('zaStructure', zaStructure); zaCandle = b('zaCandle', zaCandle);
     zaZDirection = b('zaZDirection', false);
+    zaNearSwing = b('zaNearSwing', false);
     structureDots = b('structureDots', structureDots);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
@@ -126,6 +128,7 @@ class ChartLayers {
     ..zaStructure = zaStructure
     ..zaCandle = zaCandle
     ..zaZDirection = zaZDirection
+    ..zaNearSwing = zaNearSwing
     ..structureDots = structureDots
     ..tz = tz
     ..type = type
