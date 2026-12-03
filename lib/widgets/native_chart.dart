@@ -55,6 +55,8 @@ class ChartLayers {
   bool zaVp = false; // تأكيد Volume Profile لعلامات ZA (اختياري لتصفية أقوى)
   bool zaStructure = false; // تأكيد كسر آخر قمة/قاع محوري
   bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
+  bool zaZDirection = false; // محاذاة إشارة ZA مع حالة الدوائر المؤكدة
+  bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
 
@@ -65,7 +67,8 @@ class ChartLayers {
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib, 'zaVp': zaVp, 'zaStructure': zaStructure,
-        'zaCandle': zaCandle, 'type': type, 'sub': sub,
+        'zaCandle': zaCandle, 'zaZDirection': zaZDirection,
+        'structureDots': structureDots, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
@@ -77,6 +80,8 @@ class ChartLayers {
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
     zaFib = b('zaFib', false); zaVp = b('zaVp', false);
     zaStructure = b('zaStructure', zaStructure); zaCandle = b('zaCandle', zaCandle);
+    zaZDirection = b('zaZDirection', false);
+    structureDots = b('structureDots', structureDots);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
   }
@@ -120,6 +125,8 @@ class ChartLayers {
     ..zaVp = zaVp
     ..zaStructure = zaStructure
     ..zaCandle = zaCandle
+    ..zaZDirection = zaZDirection
+    ..structureDots = structureDots
     ..tz = tz
     ..type = type
     ..sub = sub;
@@ -1322,7 +1329,11 @@ class _Painter extends CustomPainter {
     }
 
     // ── مستويات Z الحالية: دخول ووقف وTP1 وTP2 + سهم الاتجاه على آخر شمعة
-    paintZDots(canvas, zDots(c), xOf, yOf);
+    // اعرض نقاطاً مؤكدة على الشموع المغلقة فقط؛ لا تومض أثناء تكوّن الشمعة الحالية.
+    if (L.structureDots) {
+      final closedCandles = c.length > 1 ? c.sublist(0, c.length - 1) : c;
+      paintZDots(canvas, zDots(closedCandles), xOf, yOf);
+    }
     final zrz = zres;
     if (zrz != null && zrz.lean != 0 && c.isNotEmpty) {
       final alpha = zrz.quality == 0 ? 0.45 : 1.0;
