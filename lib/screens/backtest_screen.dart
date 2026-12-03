@@ -83,18 +83,19 @@ class _BacktestScreenState extends State<BacktestScreen> {
           minLoc: minLoc,
           sessionOnly: sessionOnly);
       if (mode == 'za') {
-        final variants = <(String, bool, bool, bool, bool, bool)>[
-          ('ZA متوازن', false, false, false, false, false),
-          ('ZA + Fibonacci', true, false, false, false, false),
-          ('ZA + Volume Profile', false, true, false, false, false),
-          ('ZA + Fibonacci + VP', true, true, false, false, false),
-          ('ZA + BOS', false, false, true, false, false),
-          ('ZA + تأكيد الشمعة', false, false, false, true, false),
-          ('ZA + BOS + شمعة', false, false, true, true, false),
-          ('ZA + اتجاه الدوائر', false, false, false, false, true),
+        final variants = <(String, bool, bool, bool, bool, bool, bool)>[
+          ('ZA متوازن', false, false, false, false, false, false),
+          ('ZA + Fibonacci', true, false, false, false, false, false),
+          ('ZA + Volume Profile', false, true, false, false, false, false),
+          ('ZA + Fibonacci + VP', true, true, false, false, false, false),
+          ('ZA + BOS', false, false, true, false, false, false),
+          ('ZA + تأكيد الشمعة', false, false, false, true, false, false),
+          ('ZA + BOS + شمعة', false, false, true, true, false, false),
+          ('ZA + اتجاه الدوائر', false, false, false, false, true, false),
+          ('ZA + دخول قريب 0.75 ATR', false, false, false, false, false, true),
         ];
         for (var i = 0; i < variants.length; i++) {
-          final (label, fib, vp, structure, candle, zDirection) = variants[i];
+          final (label, fib, vp, structure, candle, zDirection, nearSwing) = variants[i];
           if (mounted) setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
           final res = await BtRunner.run(
             BtRequest(c, h, symbol, s, cfg, tf,
@@ -104,6 +105,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 zaStructure: structure,
                 zaCandle: candle,
                 zaZDirection: zDirection,
+                zaNearSwing: nearSwing,
                 maxHold: 30,
                 costR: 0.05),
             (p) {

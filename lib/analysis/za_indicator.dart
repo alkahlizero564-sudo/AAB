@@ -6,6 +6,9 @@ import 'levels.dart';
 import 'smc.dart';
 import 'z_structure.dart';
 
+/// أقل مسافة موحدة بين إشارات ZA في الشارت والاختبار والتنبيهات.
+const int zaSignalGap = 3;
+
 /// نتيجة مؤشر ZA. لا يعتبر الاتجاه وحده إشارة دخول؛ الإشارة لا تظهر إلا بعد
 /// إغلاق الشمعة التي حققت سحب السيولة ورفضت منطقة FVG أو Order Block نشطة.
 class ZaResult {
@@ -41,6 +44,7 @@ ZaResult analyzeZa(
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
   bool requireZDirection = false,
+  bool requireNearSwing = false,
 }) {
   const empty = ZaResult(
     marks: [],
@@ -73,12 +77,13 @@ ZaResult analyzeZa(
       requireStructure: requireStructure,
       requireCandleConfirmation: requireCandleConfirmation,
       requireZDirection: requireZDirection,
+      requireNearSwing: requireNearSwing,
       zStates: zStates,
     );
     if (bias == 0) continue;
 
     // منع تكدس العلامات على تحركات متقاربة جداً.
-    if (i - lastMarkIndex < 2) continue;
+    if (i - lastMarkIndex < zaSignalGap) continue;
     marks.add(ChartMark(candles[i].ts, bias, 'ZA'));
     lastMarkIndex = i;
   }
@@ -100,6 +105,7 @@ ZaResult analyzeZa(
     if (requireStructure) 'BOS',
     if (requireCandleConfirmation) 'تأكيد الشمعة',
     if (requireZDirection) 'اتجاه الدوائر',
+    if (requireNearSwing) 'قرب الدخول من القمة/القاع',
   ];
   final filterLabel = filters.isEmpty ? 'المتوازن' : filters.join(' + ');
 
@@ -125,6 +131,7 @@ int zaSignalAt(
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
   bool requireZDirection = false,
+  bool requireNearSwing = false,
   List<int>? zStates,
 }) {
   if (i < 40 || i >= candles.length) return 0;
@@ -160,6 +167,19 @@ int zaSignalAt(
   final atrSeries = atr(history, 14);
   final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
   if (!atrNow.isFinite || atrNow <= 0) return 0;
+  if (requireNearSwing) {
+    // فكرة King عن قرب الدخول من قمة/قاع محلي: لا نمرر نموذج King نفسه
+    // لأنه مدرّب على Mp؛ نختبر هذا العامل الشفاف مستقلاً على ZA.
+    final nearFrom = math.max(0, i - 4).toInt();
+    var swingHigh = -double.infinity;
+    var swingLow = double.infinity;
+    for (var j = nearFrom; j <= i; j++) {
+      swingHigh = math.max(swingHigh, candles[j].high);
+      swingLow = math.min(swingLow, candles[j].low);
+    }
+    final distance = bias > 0 ? bar.close - swingLow : swingHigh - bar.close;
+    if (!distance.isFinite || distance < 0 || distance > 0.75 * atrNow) return 0;
+  }
 
   bool rejected(Zone z) {
     if (z.bias != bias || z.top <= z.bottom) return false;

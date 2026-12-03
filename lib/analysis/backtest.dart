@@ -18,11 +18,11 @@ class BtRequest {
   final String tf;
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
-  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle, zaZDirection;
+  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle, zaZDirection, zaNearSwing;
   const BtRequest(this.candles, this.htf, this.sym, this.settings, this.cfg, this.tf,
       {this.maxHold = 100, this.costR = 0.05, this.zaMode = false,
       this.zaFib = false, this.zaVolumeProfile = false,
-      this.zaStructure = false, this.zaCandle = false, this.zaZDirection = false});
+      this.zaStructure = false, this.zaCandle = false, this.zaZDirection = false, this.zaNearSwing = false});
 }
 
 class ModelStats {
@@ -233,6 +233,7 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
     if (r.zaStructure) 'BOS',
     if (r.zaCandle) 'تأكيد الشمعة',
     if (r.zaZDirection) 'اتجاه الدوائر',
+    if (r.zaNearSwing) 'دخول قريب (0.75 ATR)',
   ];
   final label = filters.isEmpty ? 'ZA متوازن' : filters.join(' + ');
   return BtResult(
@@ -270,9 +271,10 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
         requireStructure: r.zaStructure,
         requireCandleConfirmation: r.zaCandle,
         requireZDirection: r.zaZDirection,
+        requireNearSwing: r.zaNearSwing,
         zStates: zStates,
       );
-      if (bias == 0 || i - lastMark < 3) continue;
+      if (bias == 0 || i - lastMark < zaSignalGap) continue;
       marks.add((i, bias));
       lastMark = i;
     }

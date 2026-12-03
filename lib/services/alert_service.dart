@@ -96,7 +96,7 @@ class AlertService {
     if (syms.isEmpty) syms.add(symbolByCode('XAU/USD'));
     final tfl = p.getStringList(kTfs) ?? const ['15m', '1h'];
     final sent = (p.getStringList(kSent) ?? <String>[]).toList();
-    var zaFib = true, zaVp = true, zaStructure = false, zaCandle = false, zaZDirection = false;
+    var zaFib = true, zaVp = true, zaStructure = false, zaCandle = false, zaZDirection = false, zaNearSwing = false;
     try {
       final rawLayers = p.getString('chart_layers_v1');
       if (rawLayers != null) {
@@ -106,6 +106,7 @@ class AlertService {
         zaStructure = layers['zaStructure'] is bool ? layers['zaStructure'] as bool : false;
         zaCandle = layers['zaCandle'] is bool ? layers['zaCandle'] as bool : false;
         zaZDirection = layers['zaZDirection'] is bool ? layers['zaZDirection'] as bool : false;
+        zaNearSwing = layers['zaNearSwing'] is bool ? layers['zaNearSwing'] as bool : false;
       }
     } catch (_) {}
     final md = MarketDataService();
@@ -132,7 +133,7 @@ class AlertService {
           }
           final za = analyzeZa(c, requireFib: zaFib, requireVolumeProfile: zaVp,
               requireStructure: zaStructure, requireCandleConfirmation: zaCandle,
-              requireZDirection: zaZDirection);
+              requireZDirection: zaZDirection, requireNearSwing: zaNearSwing);
           if (za.signal != 0) {
             final key = '${sym.code}|$tf|ZA|${za.latestTs}';
             if (!sent.contains(key)) {
@@ -141,7 +142,7 @@ class AlertService {
               await _show(
                 key.hashCode & 0x7fffffff,
                 'ZA: $side ${sym.code} • ${tf.toUpperCase()}',
-                'إشارة بعد إغلاق الشمعة؛ تأكيدات: ${zaFib ? 'Fibonacci' : 'بدون Fibonacci'} و${zaVp ? 'Volume Profile' : 'بدون VP'} و${zaStructure ? 'BOS' : 'بدون BOS'} و${zaCandle ? 'شمعة قوية' : 'بدون فلتر شمعة'} و${zaZDirection ? 'اتجاه دوائر الهيكل' : 'بدون فلتر الدوائر'}. تحقق منها قبل اتخاذ قرار.',
+                'إشارة بعد إغلاق الشمعة؛ تأكيدات: ${zaFib ? 'Fibonacci' : 'بدون Fibonacci'} و${zaVp ? 'Volume Profile' : 'بدون VP'} و${zaStructure ? 'BOS' : 'بدون BOS'} و${zaCandle ? 'شمعة قوية' : 'بدون فلتر شمعة'} و${zaZDirection ? 'اتجاه دوائر الهيكل' : 'بدون فلتر الدوائر'} و${zaNearSwing ? 'دخول قريب' : 'بدون فلتر القرب'}. تحقق منها قبل اتخاذ قرار.',
               );
               count++;
             }
