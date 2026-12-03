@@ -139,7 +139,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
       const SizedBox(height: 6),
-      Wrap(spacing: 8, children: [
+      Wrap(spacing: 8, runSpacing: 8, children: [
         for (final v in values)
           ChoiceChip(
             label: Text(label(v)),
@@ -155,6 +155,12 @@ class _BacktestScreenState extends State<BacktestScreen> {
   }
 
   Color _rc(double v) => v > 0.05 ? AppColors.up : (v < -0.05 ? AppColors.down : AppColors.gold);
+
+  String _modeLabel(String v) {
+    if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
+    if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
+    return 'تصويت المؤشرات';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -188,9 +194,8 @@ class _BacktestScreenState extends State<BacktestScreen> {
             _chips<int>('عدد الشموع', const [1000, 2000, 3000, 5000], bars,
                 (v) => '$v', (v) => bars = v),
             const SizedBox(height: 12),
-            _chips<String>('نمط القرار', const ['vote', 'pro'], mode,
-                (v) => v == 'pro' ? 'احترافي (اتجاه + موقع + تريغر)' : 'تصويت المؤشرات',
-                (v) => mode = v),
+            _chips<String>('نمط القرار', const ['vote', 'pro', 'sweep'], mode,
+                _modeLabel, (v) => mode = v),
             if (mode == 'pro') ...[
               const SizedBox(height: 12),
               _chips<int>('أقل عوامل توافق عند المنطقة', const [1, 2, 3, 4], minLoc,
@@ -198,7 +203,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
               const SizedBox(height: 12),
               _chips<bool>('جلسات لندن/نيويورك فقط (فوركس)', const [false, true],
                   sessionOnly, (v) => v ? 'مفعّل' : 'متوقف', (v) => sessionOnly = v),
-            ] else ...[
+            ] else if (mode == 'vote') ...[
               const SizedBox(height: 12),
               _chips<bool>('وضع المؤشرات', const [true, false], lean,
                   (v) => v ? 'مبسّط (موصى به)' : 'كامل', (v) => lean = v),
@@ -291,31 +296,32 @@ class _BacktestScreenState extends State<BacktestScreen> {
       if (r.byGrade.isNotEmpty) _table('حسب درجة الإشارة (خروج TP2)', r.byGrade),
       if (r.byDir.isNotEmpty) _table('حسب الاتجاه (خروج TP2)', r.byDir),
       if (r.inds.isNotEmpty) _indTable(r),
-      SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: OutlinedButton.icon(
-          onPressed: () async {
-            final cfg = EngineConfig(
-                mode: mode,
-                lean: lean,
-                minAligned: minAligned,
-                minScore: 30,
-                htfGate: htfGate,
-                prune: prune,
-                minLoc: minLoc,
-                sessionOnly: sessionOnly);
-            await cfg.save();
-            await app.refresh();
-            if (!mounted) return;
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('تم اعتماد هذه الإعدادات في التطبيق')),
-            );
-          },
-          icon: const Icon(Icons.check_circle_outline),
-          label: const Text('اعتمد هذه الإعدادات في التطبيق'),
+      if (mode != 'sweep')
+        SizedBox(
+          width: double.infinity,
+          height: 48,
+          child: OutlinedButton.icon(
+            onPressed: () async {
+              final cfg = EngineConfig(
+                  mode: mode,
+                  lean: lean,
+                  minAligned: minAligned,
+                  minScore: 30,
+                  htfGate: htfGate,
+                  prune: prune,
+                  minLoc: minLoc,
+                  sessionOnly: sessionOnly);
+              await cfg.save();
+              await app.refresh();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('تم اعتماد هذه الإعدادات في التطبيق')),
+              );
+            },
+            icon: const Icon(Icons.check_circle_outline),
+            label: const Text('اعتمد هذه الإعدادات في التطبيق'),
+          ),
         ),
-      ),
       const SizedBox(height: 12),
     ];
   }
