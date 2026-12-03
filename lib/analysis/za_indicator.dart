@@ -4,6 +4,7 @@ import '../models.dart';
 import 'indicators.dart';
 import 'levels.dart';
 import 'smc.dart';
+import 'z_structure.dart';
 
 /// نتيجة مؤشر ZA. لا يعتبر الاتجاه وحده إشارة دخول؛ الإشارة لا تظهر إلا بعد
 /// إغلاق الشمعة التي حققت سحب السيولة ورفضت منطقة FVG أو Order Block نشطة.
@@ -39,6 +40,7 @@ ZaResult analyzeZa(
   bool requireVolumeProfile = false,
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
+  bool requireZDirection = false,
 }) {
   const empty = ZaResult(
     marks: [],
@@ -56,6 +58,7 @@ ZaResult analyzeZa(
   final lastClosed = candles.length - 2;
   if (lastClosed < 40) return empty;
   final first = math.max(40, lastClosed - scanBars + 1).toInt();
+  final zStates = requireZDirection ? zStructureStates(candles) : null;
   final marks = <ChartMark>[];
   var lastMarkIndex = -100000;
 
@@ -69,6 +72,8 @@ ZaResult analyzeZa(
       requireVolumeProfile: requireVolumeProfile,
       requireStructure: requireStructure,
       requireCandleConfirmation: requireCandleConfirmation,
+      requireZDirection: requireZDirection,
+      zStates: zStates,
     );
     if (bias == 0) continue;
 
@@ -94,6 +99,7 @@ ZaResult analyzeZa(
     if (requireVolumeProfile) 'Volume Profile',
     if (requireStructure) 'BOS',
     if (requireCandleConfirmation) 'تأكيد الشمعة',
+    if (requireZDirection) 'اتجاه الدوائر',
   ];
   final filterLabel = filters.isEmpty ? 'المتوازن' : filters.join(' + ');
 
@@ -118,6 +124,8 @@ int zaSignalAt(
   bool requireVolumeProfile = false,
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
+  bool requireZDirection = false,
+  List<int>? zStates,
 }) {
   if (i < 40 || i >= candles.length) return 0;
   final bar = candles[i];
@@ -164,6 +172,12 @@ int zaSignalAt(
   final obTouched = orderBlocks(history).any(rejected);
   if (!fvgTouched && !obTouched) return 0;
   if (requireStructure && !_brokeRecentSwing(candles, i, bias)) return 0;
+  if (requireZDirection) {
+    final state = zStates != null && i < zStates.length
+        ? zStates[i]
+        : zStructureStates(candles.sublist(0, i + 1)).last;
+    if (state != bias) return 0;
+  }
 
   if (requireFib) {
     final fib = fibonacci(history, look: 120);

@@ -6,6 +6,7 @@ import '../services/market_data_service.dart';
 import '../services/settings_service.dart';
 import 'indicators.dart';
 import 'za_indicator.dart';
+import 'z_structure.dart';
 import 'signal_engine.dart';
 
 class BtRequest {
@@ -17,11 +18,11 @@ class BtRequest {
   final String tf;
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
-  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle;
+  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle, zaZDirection;
   const BtRequest(this.candles, this.htf, this.sym, this.settings, this.cfg, this.tf,
       {this.maxHold = 100, this.costR = 0.05, this.zaMode = false,
       this.zaFib = false, this.zaVolumeProfile = false,
-      this.zaStructure = false, this.zaCandle = false});
+      this.zaStructure = false, this.zaCandle = false, this.zaZDirection = false});
 }
 
 class ModelStats {
@@ -231,6 +232,7 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
     if (r.zaVolumeProfile) 'Volume Profile',
     if (r.zaStructure) 'BOS',
     if (r.zaCandle) 'تأكيد الشمعة',
+    if (r.zaZDirection) 'اتجاه الدوائر',
   ];
   final label = filters.isEmpty ? 'ZA متوازن' : filters.join(' + ');
   return BtResult(
@@ -256,6 +258,7 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
   final endSignal = math.min(lastSignal, lastClosed - 1).toInt();
   final marks = <(int, int)>[];
   var lastMark = -100000;
+  final zStates = r.zaZDirection ? zStructureStates(c) : null;
   if (first <= endSignal) {
     for (var i = first; i <= endSignal; i++) {
       if (i % 25 == 0) progress((i - first + 1) / (endSignal - first + 1));
@@ -266,6 +269,8 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
         requireVolumeProfile: r.zaVolumeProfile,
         requireStructure: r.zaStructure,
         requireCandleConfirmation: r.zaCandle,
+        requireZDirection: r.zaZDirection,
+        zStates: zStates,
       );
       if (bias == 0 || i - lastMark < 3) continue;
       marks.add((i, bias));

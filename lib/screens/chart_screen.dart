@@ -435,10 +435,18 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'ZA',
           emoji: '🎯',
-          desc: 'سحب سيولة + رفض FVG/OB؛ ويمكن تأكيدها بـFibonacci وVolume Profile قبل إغلاق الإشارة',
+          desc: 'سحب سيولة + رفض FVG/OB؛ ويمكن تأكيد الاتجاه بدوائر الهيكل أو فلاتر أخرى',
           health: null,
           on: layers.za,
           toggle: () => layers.za = !layers.za
+        ),
+        (
+          name: 'هيكل Z',
+          emoji: '🟢',
+          desc: 'دوائر انتقال الهيكل: أخضر للصعود وأحمر للهبوط؛ وصف للسياق وليس دخولاً',
+          health: null,
+          on: layers.structureDots,
+          toggle: () => layers.structureDots = !layers.structureDots
         ),
         (
           name: 'Z',
@@ -682,7 +690,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['ZA', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -706,7 +714,7 @@ class _ChartScreenState extends State<ChartScreen> {
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
           if (x.name == 'ZA') {
-            return zaResultFor(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle)?.status ?? 'جاري حساب ZA…';
+            return zaResultFor(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection)?.status ?? 'جاري حساب ZA…';
           }
           if (x.name == 'Z') {
             final zr = zResultFor(st);
@@ -923,11 +931,12 @@ class _ChartScreenState extends State<ChartScreen> {
                   layers.zaVp = false;
                   layers.zaStructure = false;
                   layers.zaCandle = false;
+                  layers.zaZDirection = false;
                 });
                 _saveLayersIfChanged();
                 setSheet(() {});
                 ensureZa(st, requireFib: false, requireVolumeProfile: false,
-                    requireStructure: false, requireCandleConfirmation: false)
+                    requireStructure: false, requireCandleConfirmation: false, requireZDirection: false)
                     .then((changed) { if (changed && mounted) setState(() {}); });
               },
             ),
@@ -943,7 +952,7 @@ class _ChartScreenState extends State<ChartScreen> {
               setState(() => layers.zaFib = v ?? false);
               _saveLayersIfChanged();
               setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle)
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection)
                   .then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
@@ -958,7 +967,7 @@ class _ChartScreenState extends State<ChartScreen> {
               setState(() => layers.zaVp = v ?? false);
               _saveLayersIfChanged();
               setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle)
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection)
                   .then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
@@ -967,13 +976,28 @@ class _ChartScreenState extends State<ChartScreen> {
             dense: true,
             visualDensity: VisualDensity.compact,
             activeColor: AppColors.gold,
-            title: const Text('هيكل السوق: كسر آخر قمة/قاع محوري (BOS)', style: TextStyle(fontSize: 12)),
+            title: const Text('BOS: إغلاق يكسر آخر قمة/قاع محوري', style: TextStyle(fontSize: 12)),
             value: layers.zaStructure,
             onChanged: (v) {
               setState(() => layers.zaStructure = v ?? false);
               _saveLayersIfChanged();
               setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle).then((changed) { if (changed && mounted) setState(() {}); });
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection).then((changed) { if (changed && mounted) setState(() {}); });
+            },
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            activeColor: AppColors.gold,
+            title: const Text('اتجاه الدوائر: شراء مع الهيكل الصاعد وبيع مع الهابط', style: TextStyle(fontSize: 12)),
+            subtitle: const Text('يستخدم القمم والقيعان المؤكدة (5 شموع)؛ فلتر اختياري وقد يقلل الإشارات', style: TextStyle(fontSize: 10)),
+            value: layers.zaZDirection,
+            onChanged: (v) {
+              setState(() => layers.zaZDirection = v ?? false);
+              _saveLayersIfChanged();
+              setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection).then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
           CheckboxListTile(
@@ -987,7 +1011,7 @@ class _ChartScreenState extends State<ChartScreen> {
               setState(() => layers.zaCandle = v ?? false);
               _saveLayersIfChanged();
               setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle).then((changed) { if (changed && mounted) setState(() {}); });
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection).then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
           const Text('كل تأكيد يستخدم بيانات ما قبل شمعة الإشارة فقط. لا تضمن المرشحات دقة أو ربحاً مستقبلياً.',
@@ -1383,7 +1407,7 @@ class _ChartScreenState extends State<ChartScreen> {
     if (layers.zz) WidgetsBinding.instance.addPostFrameCallback((_) => ensureZ(st));
     if (layers.za) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle).then((changed) {
+        ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection).then((changed) {
           if (changed && mounted) setState(() {});
         });
       });
@@ -1491,7 +1515,7 @@ class _ChartScreenState extends State<ChartScreen> {
               voteR: st.voteR,
               zMarks: layers.zz ? zChartMarks(st) : null,
               zRes: layers.zz ? zResultFor(st) : null,
-              zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle) : null,
+              zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection) : null,
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,

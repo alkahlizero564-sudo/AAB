@@ -14,13 +14,14 @@ String _zaKey(AppState st, {
   required bool requireVolumeProfile,
   required bool requireStructure,
   required bool requireCandleConfirmation,
+  required bool requireZDirection,
 }) {
   final c = st.candles;
   if (c.length < 2) {
-    return '${st.symbol.code}|${st.tf}|empty|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation';
+    return '${st.symbol.code}|${st.tf}|empty|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation|$requireZDirection';
   }
   final closed = c[c.length - 2];
-  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation';
+  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}|$requireFib|$requireVolumeProfile|$requireStructure|$requireCandleConfirmation|$requireZDirection';
 }
 
 /// يعيد علامات ZA المحسوبة للسوق والفريم والبيانات الحالية فقط.
@@ -29,9 +30,10 @@ List<ChartMark> zaChartMarks(AppState st, {
   bool requireVolumeProfile = false,
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
+  bool requireZDirection = false,
 }) {
   final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
-      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation, requireZDirection: requireZDirection);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return const [];
   return value.$1.marks;
@@ -43,9 +45,10 @@ ZaResult? zaResultFor(AppState st, {
   bool requireVolumeProfile = false,
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
+  bool requireZDirection = false,
 }) {
   final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
-      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation, requireZDirection: requireZDirection);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return null;
   return value.$1;
@@ -58,9 +61,10 @@ Future<bool> ensureZa(AppState st, {
   bool requireVolumeProfile = false,
   bool requireStructure = false,
   bool requireCandleConfirmation = false,
+  bool requireZDirection = false,
 }) async {
   final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
-      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation);
+      requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation, requireZDirection: requireZDirection);
   if (_zaBusyKeys.contains(key) || _zaState.value?.$2 == key) return false;
   if (st.candles.length < 2) return false;
   _zaBusyKeys.add(key);
@@ -73,10 +77,11 @@ Future<bool> ensureZa(AppState st, {
           requireVolumeProfile: requireVolumeProfile,
           requireStructure: requireStructure,
           requireCandleConfirmation: requireCandleConfirmation,
+          requireZDirection: requireZDirection,
         ));
     // لا نعرض نتيجة قديمة على رمز/فريم مختلف بعد تبديل المستخدم أثناء الحساب.
     if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
-        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation) == key) {
+        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation, requireZDirection: requireZDirection) == key) {
       _zaState.value = (result, key);
       changed = true;
     }
@@ -91,7 +96,7 @@ Future<bool> ensureZa(AppState st, {
       status: 'تعذر حساب ZA: $e',
     );
     if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile,
-        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation) == key) {
+        requireStructure: requireStructure, requireCandleConfirmation: requireCandleConfirmation, requireZDirection: requireZDirection) == key) {
       _zaState.value = (fallback, key);
       changed = true;
     }
