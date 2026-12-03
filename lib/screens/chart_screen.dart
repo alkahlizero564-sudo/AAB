@@ -13,6 +13,7 @@ import '../analysis/health.dart';
 import '../analysis/trade_check.dart';
 import '../analysis/lt_indicator.dart';
 import '../widgets/z_widgets.dart';
+import '../widgets/za_widgets.dart';
 import '../models.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
@@ -432,6 +433,14 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
+          name: 'ZA',
+          emoji: '🎯',
+          desc: 'سحب سيولة مع رفض FVG أو كتلة أوامر نشطة؛ الإشارة بعد إغلاق الشمعة',
+          health: null,
+          on: layers.za,
+          toggle: () => layers.za = !layers.za
+        ),
+        (
           name: 'Z',
           emoji: '🧪',
           desc: 'يحلل الشارت كله ويعطي شراء أو بيع مع الدخول والوقف والأهداف، وأسهمه على الشموع',
@@ -673,7 +682,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'الأفضل لأغلب المتداولين', Icons.emoji_events_rounded, ['Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['ZA', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -683,7 +692,7 @@ class _ChartScreenState extends State<ChartScreen> {
         const freq = <String, int>{
           'Fast': 3, 'الإجماع': 3, 'Mp': 3,
           'King': 2, 'MTF': 2, 'SM': 2, 'نجوم': 2, 'PQ': 2, 'ST': 2, 'ALL': 2, 'Alka': 2,
-          'Z': 2, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
+          'Z': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
         };
         // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
         void preset(Set<String> names) {
@@ -696,6 +705,7 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
+          if (x.name == 'ZA') return zaResultFor(st)?.status ?? 'جاري حساب ZA…';
           if (x.name == 'Z') {
             final zr = zResultFor(st);
             if (zr == null) return 'جاري الحساب…';
@@ -1283,6 +1293,13 @@ class _ChartScreenState extends State<ChartScreen> {
         st: layers.st && !hideSt);
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkAlerts(st, eff));
     if (layers.zz) WidgetsBinding.instance.addPostFrameCallback((_) => ensureZ(st));
+    if (layers.za) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        ensureZa(st).then((changed) {
+          if (changed && mounted) setState(() {});
+        });
+      });
+    }
     // الوضع الأفقي (قلب الشاشة): الشارت وحده يملأ الشاشة مثل TradingView
     final land = MediaQuery.orientationOf(context) == Orientation.landscape;
     final fs = full || land;
@@ -1386,6 +1403,7 @@ class _ChartScreenState extends State<ChartScreen> {
               voteR: st.voteR,
               zMarks: layers.zz ? zChartMarks(st) : null,
               zRes: layers.zz ? zResultFor(st) : null,
+              zaMarks: layers.za ? zaChartMarks(st) : null,
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,
