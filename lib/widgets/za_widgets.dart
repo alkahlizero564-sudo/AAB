@@ -48,7 +48,7 @@ Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeP
           requireVolumeProfile: requireVolumeProfile,
         ));
     // لا نعرض نتيجة قديمة على رمز/فريم مختلف بعد تبديل المستخدم أثناء الحساب.
-    if (_zaKey(st) == key) {
+    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile) == key) {
       _zaState.value = (result, key);
       changed = true;
     }
@@ -62,7 +62,7 @@ Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeP
       latestTs: 0,
       status: 'تعذر حساب ZA: $e',
     );
-    if (_zaKey(st) == key) {
+    if (_zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile) == key) {
       _zaState.value = (fallback, key);
       changed = true;
     }

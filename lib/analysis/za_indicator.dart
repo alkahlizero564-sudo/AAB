@@ -70,7 +70,7 @@ ZaResult analyzeZa(
 
     // منع تكدس العلامات على تحركات متقاربة جداً.
     if (i - lastMarkIndex < 3) continue;
-    marks.add(ChartMark(bar.ts, bias, 'ZA'));
+    marks.add(ChartMark(candles[i].ts, bias, 'ZA'));
     lastMarkIndex = i;
   }
 
