@@ -7,26 +7,26 @@ import '../models.dart';
 import '../state/app_state.dart';
 
 final ValueNotifier<(ZaResult, String)?> _zaState = ValueNotifier(null);
-bool _zaBusy = false;
+final Set<String> _zaBusyKeys = <String>{};
 
-String _zaKey(AppState st) {
+String _zaKey(AppState st, {required bool requireFib, required bool requireVolumeProfile}) {
   final c = st.candles;
-  if (c.length < 2) return '${st.symbol.code}|${st.tf}|empty';
+  if (c.length < 2) return '${st.symbol.code}|${st.tf}|empty|$requireFib|$requireVolumeProfile';
   final closed = c[c.length - 2];
-  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}';
+  return '${st.symbol.code}|${st.tf}|${c.length}|${closed.ts}|${closed.close}|$requireFib|$requireVolumeProfile';
 }
 
 /// يعيد علامات ZA المحسوبة للسوق والفريم والبيانات الحالية فقط.
-List<ChartMark> zaChartMarks(AppState st) {
-  final key = _zaKey(st);
+List<ChartMark> zaChartMarks(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return const [];
   return value.$1.marks;
 }
 
 /// نتيجة ZA الحالية، أو null إذا لم يكتمل الحساب بعد.
-ZaResult? zaResultFor(AppState st) {
-  final key = _zaKey(st);
+ZaResult? zaResultFor(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
   final value = _zaState.value;
   if (value == null || value.$2 != key) return null;
   return value.$1;
@@ -34,15 +34,19 @@ ZaResult? zaResultFor(AppState st) {
 
 /// حساب المؤشر في isolate حتى لا يوقف رسم الشارت أثناء معالجة المناطق.
 /// يعيد true فقط عندما تتوفر نتيجة جديدة تستدعي إعادة رسم الواجهة.
-Future<bool> ensureZa(AppState st) async {
-  final key = _zaKey(st);
-  if (_zaBusy || _zaState.value?.$2 == key) return false;
+Future<bool> ensureZa(AppState st, {bool requireFib = false, bool requireVolumeProfile = false}) async {
+  final key = _zaKey(st, requireFib: requireFib, requireVolumeProfile: requireVolumeProfile);
+  if (_zaBusyKeys.contains(key) || _zaState.value?.$2 == key) return false;
   if (st.candles.length < 2) return false;
-  _zaBusy = true;
+  _zaBusyKeys.add(key);
   final data = List<Candle>.unmodifiable(st.candles);
   var changed = false;
   try {
-    final result = await Isolate.run(() => analyzeZa(data));
+    final result = await Isolate.run(() => analyzeZa(
+          data,
+          requireFib: requireFib,
+          requireVolumeProfile: requireVolumeProfile,
+        ));
     // لا نعرض نتيجة قديمة على رمز/فريم مختلف بعد تبديل المستخدم أثناء الحساب.
     if (_zaKey(st) == key) {
       _zaState.value = (result, key);
@@ -63,7 +67,7 @@ Future<bool> ensureZa(AppState st) async {
       changed = true;
     }
   } finally {
-    _zaBusy = false;
+    _zaBusyKeys.remove(key);
   }
   return changed;
 }

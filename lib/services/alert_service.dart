@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -5,13 +7,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../analysis/scan.dart';
+import '../analysis/za_indicator.dart';
 import '../data/symbols.dart';
 import '../models.dart';
 import 'market_data_service.dart';
 import 'settings_service.dart';
 
-/// تنبيهات والتطبيق مقفول: كل 15 دقيقة (أقل مدة يسمح بها أندرويد) يفحص المفضلة على الفريمات المختارة،
-/// وينبّه بأي إشارة جديدة من AK أو King أو النجوم.
+/// تنبيهات والتطبيق مقفول: كل 15 دقيقة يفحص المفضلة على الفريمات المختارة،
+/// وينبّه بإشارات المؤشرات، ومنها ZA بعد اكتمال شمعة الإشارة.
 class AlertService {
   static const _task = 'aab-scan';
   static const kOn = 'alerts_on', kTfs = 'alerts_tfs', kSent = 'alerts_sent';
@@ -69,7 +72,7 @@ class AlertService {
   /// تنبيه تجريبي من الإعدادات.
   static Future<void> test() async {
     await _initPlugin();
-    await _show(1, 'تنبيهات AAB تعمل ✅', 'سيصلك تنبيه عند أي إشارة جديدة من AK أو King أو النجوم في المفضلة.');
+    await _show(1, 'تنبيهات AAB تعمل', 'يفحص التطبيق الإشارات الجديدة، ومنها ZA بعد إغلاق شمعة الإشارة، على الرموز المفضلة.');
   }
 
   static Future<void> _show(int id, String title, String body) => _n.show(
@@ -93,6 +96,15 @@ class AlertService {
     if (syms.isEmpty) syms.add(symbolByCode('XAU/USD'));
     final tfl = p.getStringList(kTfs) ?? const ['15m', '1h'];
     final sent = (p.getStringList(kSent) ?? <String>[]).toList();
+    var zaFib = true, zaVp = true;
+    try {
+      final rawLayers = p.getString('chart_layers_v1');
+      if (rawLayers != null) {
+        final layers = jsonDecode(rawLayers) as Map<String, dynamic>;
+        zaFib = layers['zaFib'] is bool ? layers['zaFib'] as bool : true;
+        zaVp = layers['zaVp'] is bool ? layers['zaVp'] as bool : true;
+      }
+    } catch (_) {}
     final md = MarketDataService();
     var count = 0;
     var lastApi = DateTime.fromMillisecondsSinceEpoch(0);
@@ -114,6 +126,20 @@ class AlertService {
             await _show(key.hashCode & 0x7fffffff, '${h.ind}: $side ${sym.code} • ${tf.toUpperCase()}',
                 'دخول ${sym.fmt(h.entry)} • وقف ${sym.fmt(h.sl)} • هدف ${sym.fmt(h.tp1)} (دقة ~${(scanAcc[h.ind] ?? 0).toStringAsFixed(0)}%)');
             count++;
+          }
+          final za = analyzeZa(c, requireFib: zaFib, requireVolumeProfile: zaVp);
+          if (za.signal != 0) {
+            final key = '${sym.code}|$tf|ZA|${za.latestTs}';
+            if (!sent.contains(key)) {
+              sent.add(key);
+              final side = za.signal > 0 ? 'شراء' : 'بيع';
+              await _show(
+                key.hashCode & 0x7fffffff,
+                'ZA: $side ${sym.code} • ${tf.toUpperCase()}',
+                'إشارة بعد إغلاق الشمعة؛ تأكيدات: ${zaFib ? 'Fibonacci' : 'بدون Fibonacci'} و${zaVp ? 'Volume Profile' : 'بدون VP'}. تحقق منها قبل اتخاذ قرار.',
+              );
+              count++;
+            }
           }
         } catch (_) {}
       }

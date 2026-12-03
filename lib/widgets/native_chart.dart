@@ -51,6 +51,8 @@ class ChartLayers {
   bool mtf = false; // King متعدد الفريمات (5m و15m و1h): علامات شراء/بيع فقط
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: سحب سيولة مع رفض FVG أو Order Block
+  bool zaFib = true; // تأكيد Fibonacci لعلامات ZA
+  bool zaVp = true; // تأكيد Volume Profile لعلامات ZA
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
 
@@ -59,7 +61,8 @@ class ChartLayers {
         'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
         'ema': ema, 'algo': algo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
-        'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za, 'type': type, 'sub': sub,
+        'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
+        'zaFib': zaFib, 'zaVp': zaVp, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
@@ -69,6 +72,7 @@ class ChartLayers {
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
+    zaFib = b('zaFib', zaFib); zaVp = b('zaVp', zaVp);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
   }
@@ -108,6 +112,8 @@ class ChartLayers {
     ..vote = vote
     ..zz = zz
     ..za = za
+    ..zaFib = zaFib
+    ..zaVp = zaVp
     ..tz = tz
     ..type = type
     ..sub = sub;

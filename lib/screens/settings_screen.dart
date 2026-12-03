@@ -417,7 +417,7 @@ class _KeyFieldState extends State<KeyField> {
 }
 
 
-/// تنبيهات والتطبيق مقفول (AK • King • النجوم على المفضلة).
+/// تنبيهات والتطبيق مقفول (AK • King • النجوم • ZA على المفضلة).
 class _AlertsSection extends StatefulWidget {
   const _AlertsSection();
   @override
@@ -456,7 +456,7 @@ class _AlertsSectionState extends State<_AlertsSection> {
           activeTrackColor: AppColors.gold,
           secondary: const Icon(Icons.notifications_active_rounded, color: AppColors.gold),
           title: const Text('تنبيهات والتطبيق مقفول', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          subtitle: const Text('كل 15 دقيقة يفحص المفضلة وينبّهك بأي إشارة جديدة من AK أو King أو النجوم',
+          subtitle: const Text('كل 15 دقيقة يفحص المفضلة وينبّهك بإشارات AK وKing والنجوم وZA بعد إغلاق الشمعة',
               style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4)),
           value: on,
           onChanged: busy
@@ -475,7 +475,7 @@ class _AlertsSectionState extends State<_AlertsSection> {
           const Text('الفريمات', style: TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 6),
           Wrap(spacing: 6, children: [
-            for (final t in const ['5m', '15m', '1h', '4h'])
+            for (final t in const ['5m', '15m', '1h', '4h', '1d'])
               ChoiceChip(
                 label: Text(t.toUpperCase(),
                     style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tfs.contains(t) ? AppColors.onAccent : AppColors.text)),

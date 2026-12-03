@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import '../models.dart';
 import 'indicators.dart';
+import 'levels.dart';
 import 'smc.dart';
 
 /// نتيجة مؤشر ZA. لا يعتبر الاتجاه وحده إشارة دخول؛ الإشارة لا تظهر إلا بعد
@@ -34,6 +35,8 @@ ZaResult analyzeZa(
   int sweepLookback = 20,
   int scanBars = 240,
   int zoneLookback = 180,
+  bool requireFib = false,
+  bool requireVolumeProfile = false,
 }) {
   const empty = ZaResult(
     marks: [],
@@ -55,51 +58,15 @@ ZaResult analyzeZa(
   var lastMarkIndex = -100000;
 
   for (var i = first; i <= lastClosed; i++) {
-    final bar = candles[i];
-    if (bar.high < bar.low || bar.close.isNaN || bar.high.isNaN || bar.low.isNaN) {
-      continue;
-    }
-
-    final sweepFrom = math.max(0, i - sweepLookback).toInt();
-    var priorHigh = -double.infinity;
-    var priorLow = double.infinity;
-    for (var j = sweepFrom; j < i; j++) {
-      priorHigh = math.max(priorHigh, candles[j].high);
-      priorLow = math.min(priorLow, candles[j].low);
-    }
-    if (!priorHigh.isFinite || !priorLow.isFinite) continue;
-
-    final sweptLow = bar.low < priorLow && bar.close > priorLow;
-    final sweptHigh = bar.high > priorHigh && bar.close < priorHigh;
-    // إذا سُحبت السيولة من الجهتين في الشمعة نفسها فالاتجاه ملتبس؛ لا إشارة.
-    if (sweptLow == sweptHigh) continue;
-    final bias = sweptLow ? 1 : -1;
-    if ((bias > 0 && bar.close <= bar.open) ||
-        (bias < 0 && bar.close >= bar.open)) {
-      continue;
-    }
-
-    // كل المناطق تُحسب من شموع سابقة فقط. النافذة المحدودة تقلل الكلفة
-    // وتحافظ على استخدام أحدث بنية سوقية.
-    final from = math.max(0, i - zoneLookback).toInt();
-    final history = candles.sublist(from, i);
-    if (history.length < 40) continue;
-    final atrSeries = atr(history, 14);
-    final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
-    if (atrNow.isNaN || atrNow <= 0) continue;
-
-    bool rejected(Zone z) {
-      if (z.bias != bias || z.top <= z.bottom) return false;
-      final touched = bar.low <= z.top && bar.high >= z.bottom;
-      if (!touched) return false;
-      final midpoint = (z.top + z.bottom) / 2;
-      return bias > 0 ? bar.close >= midpoint : bar.close <= midpoint;
-    }
-
-    final fvgTouched = fairValueGaps(history, atrSeries).any(rejected);
-    final obTouched = orderBlocks(history).any(rejected);
-    // سحب السيولة شرط أساسي، ويجب أن يتزامن معه رفض منطقة من نوع FVG أو OB.
-    if (!fvgTouched && !obTouched) continue;
+    final bias = zaSignalAt(
+      candles,
+      i,
+      sweepLookback: sweepLookback,
+      zoneLookback: zoneLookback,
+      requireFib: requireFib,
+      requireVolumeProfile: requireVolumeProfile,
+    );
+    if (bias == 0) continue;
 
     // منع تكدس العلامات على تحركات متقاربة جداً.
     if (i - lastMarkIndex < 3) continue;
@@ -118,6 +85,11 @@ ZaResult analyzeZa(
       : currentSignal < 0
           ? 'ZA: بيع مؤكد عند آخر شمعة مغلقة'
           : 'لا توجد إشارة ZA على آخر شمعة مغلقة';
+  final filters = [
+    if (requireFib) 'Fibonacci',
+    if (requireVolumeProfile) 'Volume Profile',
+  ];
+  final filterLabel = filters.isEmpty ? 'الأساسي' : filters.join(' + ');
 
   return ZaResult(
     marks: marks,
@@ -126,6 +98,81 @@ ZaResult analyzeZa(
     sellCount: sells,
     latestBias: latest?.bias ?? 0,
     latestTs: latest?.ts ?? 0,
-    status: '$status • تاريخياً: $buys شراء / $sells بيع',
+    status: '$status • $filterLabel • تاريخياً: $buys شراء / $sells بيع',
   );
+}
+
+/// إشارة الشمعة [i] باستخدامها والشموع السابقة فقط؛ لا يقرأ أي سعر مستقبلي.
+int zaSignalAt(
+  List<Candle> candles,
+  int i, {
+  int sweepLookback = 20,
+  int zoneLookback = 180,
+  bool requireFib = false,
+  bool requireVolumeProfile = false,
+}) {
+  if (i < 40 || i >= candles.length) return 0;
+  final bar = candles[i];
+  if (!bar.open.isFinite || !bar.close.isFinite || !bar.high.isFinite ||
+      !bar.low.isFinite || bar.high < bar.low) {
+    return 0;
+  }
+
+  final sweepFrom = math.max(0, i - sweepLookback).toInt();
+  var priorHigh = -double.infinity;
+  var priorLow = double.infinity;
+  for (var j = sweepFrom; j < i; j++) {
+    priorHigh = math.max(priorHigh, candles[j].high);
+    priorLow = math.min(priorLow, candles[j].low);
+  }
+  if (!priorHigh.isFinite || !priorLow.isFinite) return 0;
+
+  final sweptLow = bar.low < priorLow && bar.close > priorLow;
+  final sweptHigh = bar.high > priorHigh && bar.close < priorHigh;
+  if (sweptLow == sweptHigh) return 0;
+  final bias = sweptLow ? 1 : -1;
+  if ((bias > 0 && bar.close <= bar.open) ||
+      (bias < 0 && bar.close >= bar.open)) {
+    return 0;
+  }
+
+  // FVG / OB ومرشحات Fibonacci وVP تحسب من السياق السابق للإشارة.
+  final from = math.max(0, i - zoneLookback).toInt();
+  final history = candles.sublist(from, i);
+  if (history.length < 40) return 0;
+  final atrSeries = atr(history, 14);
+  final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
+  if (!atrNow.isFinite || atrNow <= 0) return 0;
+
+  bool rejected(Zone z) {
+    if (z.bias != bias || z.top <= z.bottom) return false;
+    if (bar.low > z.top || bar.high < z.bottom) return false;
+    final midpoint = (z.top + z.bottom) / 2;
+    return bias > 0 ? bar.close >= midpoint : bar.close <= midpoint;
+  }
+
+  final fvgTouched = fairValueGaps(history, atrSeries).any(rejected);
+  final obTouched = orderBlocks(history).any(rejected);
+  if (!fvgTouched && !obTouched) return 0;
+
+  if (requireFib) {
+    final fib = fibonacci(history, look: 120);
+    if (fib == null || fibVote(bar.close, fib).$1 != bias) return 0;
+  }
+
+  if (requireVolumeProfile) {
+    final vp = buildVp(history, look: 150, bins: 30);
+    if (vp == null) return 0;
+    final band = vp.vah - vp.val;
+    final vpBias = bar.close > vp.poc ||
+            (bar.low <= vp.val + 0.25 * band && bar.close > vp.val)
+        ? 1
+        : bar.close < vp.poc ||
+                (bar.high >= vp.vah - 0.25 * band && bar.close < vp.vah)
+            ? -1
+            : 0;
+    if (vpBias != bias) return 0;
+  }
+
+  return bias;
 }

@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import '../models.dart';
 import '../services/market_data_service.dart';
 import '../services/settings_service.dart';
+import 'indicators.dart';
+import 'za_indicator.dart';
 import 'signal_engine.dart';
 
 class BtRequest {
@@ -15,8 +17,10 @@ class BtRequest {
   final String tf;
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
+  final bool zaMode, zaFib, zaVolumeProfile;
   const BtRequest(this.candles, this.htf, this.sym, this.settings, this.cfg, this.tf,
-      {this.maxHold = 100, this.costR = 0.05});
+      {this.maxHold = 100, this.costR = 0.05, this.zaMode = false,
+      this.zaFib = false, this.zaVolumeProfile = false});
 }
 
 class ModelStats {
@@ -43,8 +47,12 @@ class BtResult {
   final List<ModelStats> byGrade; // TP2 model
   final List<ModelStats> byDir; // TP2 model
   final List<IndStat> inds;
+  final BtResult? inSample;
+  final BtResult? outOfSample;
+  final String? variant;
   const BtResult(this.bars, this.trades, this.from, this.to, this.models,
-      this.byGrade, this.byDir, this.inds);
+      this.byGrade, this.byDir, this.inds,
+      {this.inSample, this.outOfSample, this.variant});
 }
 
 class _Trade {
@@ -201,6 +209,134 @@ BtResult runBacktest(BtRequest r, void Function(double) progress) {
       byDir, inds);
 }
 
+/// ZA replay: القرار على شمعة مغلقة، والدخول عند افتتاح الشمعة التالية.
+/// تُحجز آخر شمعة كغير مكتملة، ويُعرض اختبار زمني مستقل على آخر 30% من البيانات.
+BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
+  final c = r.candles;
+  if (c.length < 100) {
+    return _runZaCore(r, 40, c.length - 3, c.length - 2, (p) => progress(p));
+  }
+  final lastClosed = c.length - 2;
+  final split = math.max(40, (c.length * 0.70).floor()).toInt();
+  final full = _runZaCore(r, 40, lastClosed - 1, lastClosed,
+      (p) => progress(p * 0.25));
+  final train = _runZaCore(r, 40, split - 2, split - 1,
+      (p) => progress(0.25 + p * 0.35));
+  final test = _runZaCore(r, split, lastClosed - 1, lastClosed,
+      (p) => progress(0.60 + p * 0.40));
+  progress(1);
+  final label = r.zaFib && r.zaVolumeProfile
+      ? 'Fibonacci + Volume Profile'
+      : r.zaFib
+          ? 'Fibonacci'
+          : r.zaVolumeProfile
+              ? 'Volume Profile'
+              : 'ZA الأساسي';
+  return BtResult(
+    full.bars,
+    full.trades,
+    full.from,
+    full.to,
+    full.models,
+    full.byGrade,
+    full.byDir,
+    full.inds,
+    inSample: train,
+    outOfSample: test,
+    variant: label,
+  );
+}
+
+BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIndex,
+    void Function(double) progress) {
+  final c = r.candles;
+  final lastClosed = math.min(c.length - 2, tradeEndIndex).toInt();
+  final first = math.max(40, firstSignal).toInt();
+  final endSignal = math.min(lastSignal, lastClosed - 1).toInt();
+  final marks = <(int, int)>[];
+  var lastMark = -100000;
+  if (first <= endSignal) {
+    for (var i = first; i <= endSignal; i++) {
+      if (i % 25 == 0) progress((i - first + 1) / (endSignal - first + 1));
+      final bias = zaSignalAt(
+        c,
+        i,
+        requireFib: r.zaFib,
+        requireVolumeProfile: r.zaVolumeProfile,
+      );
+      if (bias == 0 || i - lastMark < 3) continue;
+      marks.add((i, bias));
+      lastMark = i;
+    }
+  }
+
+  final rs = <double>[];
+  final buys = <double>[];
+  final sells = <double>[];
+  var busyUntil = -1;
+  for (final (i, bias) in marks) {
+    if (i <= busyUntil || i + 1 > lastClosed) continue;
+    final historyFrom = math.max(0, i - 180).toInt();
+    final history = c.sublist(historyFrom, i);
+    final atrSeries = atr(history, 14);
+    final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
+    if (!atrNow.isFinite || atrNow <= 0) continue;
+
+    final entry = c[i + 1].open;
+    final stop = bias > 0 ? c[i].low - 0.1 * atrNow : c[i].high + 0.1 * atrNow;
+    final risk = (entry - stop).abs();
+    if (!risk.isFinite || risk <= 0 || risk > 3 * atrNow ||
+        (bias > 0 ? stop >= entry : stop <= entry)) {
+      continue;
+    }
+
+    const targetR = 1.5;
+    final target = entry + bias * targetR * risk;
+    final maxExit = math.min(lastClosed, i + r.maxHold).toInt();
+    var exitIndex = maxExit;
+    double? resultR;
+    for (var j = i + 1; j <= maxExit; j++) {
+      final stopHit = bias > 0 ? c[j].low <= stop : c[j].high >= stop;
+      final targetHit = bias > 0 ? c[j].high >= target : c[j].low <= target;
+      if (stopHit) {
+        resultR = -1.0; // إذا لمس الوقف والهدف في الشمعة نفسها، نفترض الوقف أولاً.
+        exitIndex = j;
+        break;
+      }
+      if (targetHit) {
+        resultR = targetR;
+        exitIndex = j;
+        break;
+      }
+    }
+    final grossR = resultR ?? ((c[exitIndex].close - entry) * bias / risk)
+        .clamp(-1.0, targetR)
+        .toDouble();
+    final netR = grossR - r.costR;
+    rs.add(netR);
+    (bias > 0 ? buys : sells).add(netR);
+    busyUntil = exitIndex;
+  }
+  progress(1);
+
+  final safeFirst = first.clamp(0, c.length - 1).toInt();
+  final safeLast = lastClosed.clamp(0, c.length - 1).toInt();
+  final bars = math.max(0, safeLast - safeFirst + 1).toInt();
+  return BtResult(
+    bars,
+    rs.length,
+    c[safeFirst].time,
+    c[safeLast].time,
+    [_stats('هدف ثابت 1.5R', rs)],
+    const [],
+    [
+      if (buys.isNotEmpty) _stats('شراء', buys),
+      if (sells.isNotEmpty) _stats('بيع', sells),
+    ],
+    const [],
+  );
+}
+
 class BtRunner {
   static Future<BtResult> run(BtRequest req, void Function(double) onProgress) async {
     final rp = ReceivePort();
@@ -227,7 +363,9 @@ void _entry(List args) {
   final sp = args[0] as SendPort;
   final req = args[1] as BtRequest;
   try {
-    sp.send(runBacktest(req, (p) => sp.send(p)));
+    sp.send(req.zaMode
+        ? runZaBacktest(req, (p) => sp.send(p))
+        : runBacktest(req, (p) => sp.send(p)));
   } catch (e) {
     sp.send('$e');
   }

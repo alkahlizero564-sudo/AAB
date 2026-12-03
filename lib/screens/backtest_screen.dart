@@ -31,6 +31,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
   String phase = '';
   String? error;
   BtResult? result;
+  Map<String, BtResult> zaResults = {};
   MarketSymbol? sym;
 
   @override
@@ -48,15 +49,16 @@ class _BacktestScreenState extends State<BacktestScreen> {
 
   Future<void> _run(AppState app) async {
     final s = app.settings;
-    if (!s.hasTwelve && !s.hasTiingo) {
+    final symbol = sym ?? app.symbol;
+    if (!s.hasTwelve && !s.hasTiingo && !symbol.isCrypto) {
       setState(() => error = 'أضف مفاتيح البيانات من الإعدادات أولاً');
       return;
     }
-    final symbol = sym ?? app.symbol;
     setState(() {
       running = true;
       error = null;
       result = null;
+      zaResults = {};
       progress = 0;
       phase = 'جلب البيانات التاريخية…';
     });
@@ -64,9 +66,11 @@ class _BacktestScreenState extends State<BacktestScreen> {
       final md = MarketDataService();
       final c = await md.fetch(symbol, tf, s, count: bars);
       var h = <Candle>[];
-      try {
-        h = await md.fetch(symbol, MarketDataService.higherTf[tf]!, s, count: 700);
-      } catch (_) {}
+      if (mode != 'za') {
+        try {
+          h = await md.fetch(symbol, MarketDataService.higherTf[tf]!, s, count: 700);
+        } catch (_) {}
+      }
       if (c.length < 400) throw Exception('البيانات غير كافية (${c.length} شمعة فقط)');
       if (mounted) setState(() => phase = 'جاري الاختبار على ${c.length} شمعة…');
       final cfg = EngineConfig(
@@ -78,10 +82,38 @@ class _BacktestScreenState extends State<BacktestScreen> {
           prune: prune,
           minLoc: minLoc,
           sessionOnly: sessionOnly);
-      final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (p) {
-        if (mounted && (p - progress).abs() > 0.01) setState(() => progress = p);
-      });
-      if (mounted) setState(() => result = res);
+      if (mode == 'za') {
+        final variants = <(String, bool, bool)>[
+          ('ZA الأساسي', false, false),
+          ('ZA + Fibonacci', true, false),
+          ('ZA + Volume Profile', false, true),
+          ('ZA + Fibonacci + VP', true, true),
+        ];
+        for (var i = 0; i < variants.length; i++) {
+          final (label, fib, vp) = variants[i];
+          if (mounted) setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
+          final res = await BtRunner.run(
+            BtRequest(c, h, symbol, s, cfg, tf,
+                zaMode: true,
+                zaFib: fib,
+                zaVolumeProfile: vp,
+                maxHold: 30,
+                costR: 0.05),
+            (p) {
+              final overall = (i + p) / variants.length;
+              if (mounted && (overall - progress).abs() > 0.01) {
+                setState(() => progress = overall);
+              }
+            },
+          );
+          if (mounted) setState(() => zaResults[label] = res);
+        }
+      } else {
+        final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (p) {
+          if (mounted && (p - progress).abs() > 0.01) setState(() => progress = p);
+        });
+        if (mounted) setState(() => result = res);
+      }
     } catch (e) {
       if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -159,6 +191,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
   String _modeLabel(String v) {
     if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
     if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
+    if (v == 'za') return 'ZA (مقارنة أساسي / Fibonacci / VP)';
     return 'تصويت المؤشرات';
   }
 
@@ -188,14 +221,22 @@ class _BacktestScreenState extends State<BacktestScreen> {
             const Text('الاختبار يستخدم الرمز المختار حالياً في التطبيق.',
                 style: TextStyle(color: AppColors.muted, fontSize: 11)),
             const SizedBox(height: 12),
-            _chips<String>('الإطار الزمني', const ['5m', '15m', '1h', '4h'], tf,
+            _chips<String>('الإطار الزمني', const ['5m', '15m', '1h', '4h', '1d'], tf,
                 (v) => v, (v) => tf = v),
             const SizedBox(height: 12),
             _chips<int>('عدد الشموع', const [1000, 2000, 3000, 5000], bars,
                 (v) => '$v', (v) => bars = v),
             const SizedBox(height: 12),
-            _chips<String>('نمط القرار', const ['vote', 'pro', 'sweep'], mode,
+            _chips<String>('نمط القرار', const ['vote', 'pro', 'sweep', 'za'], mode,
                 _modeLabel, (v) => mode = v),
+            if (mode == 'za') ...[
+              const SizedBox(height: 8),
+              const Text('تُقارن النسخ الأربع على الفترة نفسها، مع تقسيم زمني 70% / 30% خارج العينة. مناسب تجربة عدة سنوات: اختر 1d و5000 شمعة ورمز BTC/USDT أو رمزك.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+              const SizedBox(height: 4),
+              const Text('العملات الرقمية تُجلب من Binance؛ بقية الأسواق من مزود البيانات المفعّل. آخر شمعة تُستبعد باعتبارها غير مكتملة.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.35)),
+            ],
             if (mode == 'pro') ...[
               const SizedBox(height: 12),
               _chips<int>('أقل عوامل توافق عند المنطقة', const [1, 2, 3, 4], minLoc,
@@ -228,16 +269,18 @@ class _BacktestScreenState extends State<BacktestScreen> {
                     style: const TextStyle(fontWeight: FontWeight.bold)),
               ),
             ),
-            const SizedBox(height: 10),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton.icon(
-                onPressed: running ? null : () => _openSweep(app),
-                icon: const Icon(Icons.tune),
-                label: const Text('ضبط تلقائي (تدريب + اختبار)'),
+            if (mode != 'za') ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: running ? null : () => _openSweep(app),
+                  icon: const Icon(Icons.tune),
+                  label: const Text('ضبط تلقائي (تدريب + اختبار)'),
+                ),
               ),
-            ),
+            ],
             if (running) ...[
               const SizedBox(height: 12),
               Text(phase, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
@@ -247,11 +290,12 @@ class _BacktestScreenState extends State<BacktestScreen> {
           ]),
         ),
         if (error != null) ErrorBanner(error!),
-        if (result != null) ..._results(result!, app),
+        if (mode == 'za' && zaResults.isNotEmpty) ..._zaResults(zaResults),
+        if (mode != 'za' && result != null) ..._results(result!, app),
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            'النتائج تاريخية ولا تضمن المستقبل. الحساب يفترض تكلفة 0.05R لكل صفقة، وإذا لمست الشمعة الوقف والهدف معاً يُحسب الوقف أولاً. جرّب أكثر من رمز وفترة قبل ما تثق في الأرقام.',
+            'النتائج تاريخية ولا تضمن المستقبل. اختبار ZA يفترض دخولاً عند افتتاح الشمعة التالية، وقفاً خلف ذيل إشارة السحب مع هامش 0.1 ATR، هدفاً ثابتاً 1.5R، مدة قصوى 30 شمعة وتكلفة مفترضة 0.05R. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً؛ Volume Profile تقديري من OHLCV وليس بيانات صفقات دقيقة.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5),
           ),
@@ -323,6 +367,67 @@ class _BacktestScreenState extends State<BacktestScreen> {
           ),
         ),
       const SizedBox(height: 12),
+    ];
+  }
+
+  List<Widget> _zaResults(Map<String, BtResult> results) {
+    final p = (DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return [
+      Panel(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('مقارنة ZA خارج العينة',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          const SizedBox(height: 5),
+          const Text('كل نسخة تُقاس بإعداد ثابت: أول 70% للتدريب/المعاينة، وآخر 30% للاختبار خارج العينة. لا تعبر صفقات التدريب حدّ الاختبار. صغر العينة لا يثبت تحسناً حتى لو كانت النسبة مرتفعة.',
+              style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+        ]),
+      ),
+      for (final entry in results.entries) ...[
+        Builder(builder: (_) {
+          final r = entry.value;
+          final train = r.inSample;
+          final test = r.outOfSample;
+          final lowN = test == null || test.trades < 30;
+          final border = lowN ? AppColors.gold : AppColors.border;
+          return Panel(
+            borderColor: border.withOpacity(0.65),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 4),
+              Text('كامل الفترة: ${r.trades} صفقة / ${r.bars} شمعة • ${p(r.from)} — ${p(r.to)}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
+              if (train != null) ...[
+                const SizedBox(height: 4),
+                Text('التدريب 70%: ${train.trades} صفقة • ${p(train.from)} — ${p(train.to)}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
+              ],
+              if (test != null) ...[
+                const SizedBox(height: 4),
+                Text('آخر 30% خارج العينة: ${test.trades} صفقة • ${p(test.from)} — ${p(test.to)}',
+                    style: TextStyle(color: lowN ? AppColors.gold : AppColors.muted, fontSize: 10.5)),
+                if (lowN)
+                  const Padding(
+                    padding: EdgeInsets.only(top: 5),
+                    child: Text('عينة الاختبار صغيرة (أقل من 30 صفقة): لا يمكن اعتبارها دليلاً على تحسن موثوق.',
+                        style: TextStyle(color: AppColors.gold, fontSize: 11, height: 1.35)),
+                  ),
+              ],
+              const SizedBox(height: 10),
+              _table('كامل الفترة — هدف 1.5R بعد التكلفة', r.models),
+              if (train != null) ...[
+                const SizedBox(height: 8),
+                _table('التدريب 70% — هدف 1.5R بعد التكلفة', train.models),
+              ],
+              if (test != null) ...[
+                const SizedBox(height: 8),
+                _table('خارج العينة — هدف 1.5R بعد التكلفة', test.models),
+              ],
+            ]),
+          );
+        }),
+      ],
+      const SizedBox(height: 8),
     ];
   }
 

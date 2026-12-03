@@ -435,7 +435,7 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'ZA',
           emoji: '🎯',
-          desc: 'سحب سيولة مع رفض FVG أو كتلة أوامر نشطة؛ الإشارة بعد إغلاق الشمعة',
+          desc: 'سحب سيولة + رفض FVG/OB؛ ويمكن تأكيدها بـFibonacci وVolume Profile قبل إغلاق الإشارة',
           health: null,
           on: layers.za,
           toggle: () => layers.za = !layers.za
@@ -705,7 +705,9 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
-          if (x.name == 'ZA') return zaResultFor(st)?.status ?? 'جاري حساب ZA…';
+          if (x.name == 'ZA') {
+            return zaResultFor(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp)?.status ?? 'جاري حساب ZA…';
+          }
           if (x.name == 'Z') {
             final zr = zResultFor(st);
             if (zr == null) return 'جاري الحساب…';
@@ -906,6 +908,43 @@ class _ChartScreenState extends State<ChartScreen> {
           ]),
           const SizedBox(height: 6),
         ]);
+        final zaOpts = optBox([
+          const Text('تأكيدات ZA — اختيارية وتُقلّل عدد الإشارات',
+              style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            activeColor: AppColors.gold,
+            title: const Text('Fibonacci (0.382–0.786)', style: TextStyle(fontSize: 12)),
+            value: layers.zaFib,
+            onChanged: (v) {
+              setState(() => layers.zaFib = v ?? false);
+              _saveLayersIfChanged();
+              setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp)
+                  .then((changed) { if (changed && mounted) setState(() {}); });
+            },
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            activeColor: AppColors.gold,
+            title: const Text('Volume Profile (POC / منطقة القيمة)', style: TextStyle(fontSize: 12)),
+            value: layers.zaVp,
+            onChanged: (v) {
+              setState(() => layers.zaVp = v ?? false);
+              _saveLayersIfChanged();
+              setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp)
+                  .then((changed) { if (changed && mounted) setState(() {}); });
+            },
+          ),
+          const Text('كل تأكيد يستخدم بيانات ما قبل شمعة الإشارة فقط. لا تضمن المرشحات دقة أو ربحاً مستقبلياً.',
+              style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.35)),
+        ]);
 
         return DraggableScrollableSheet(
           expand: false,
@@ -996,6 +1035,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 grid(names),
                 if (names.contains('King') && layers.king) kingOpts,
                 if (names.contains('نجوم') && layers.star) starOpts,
+                if (names.contains('ZA')) zaOpts,
               ],
             ],
           ),
@@ -1295,7 +1335,7 @@ class _ChartScreenState extends State<ChartScreen> {
     if (layers.zz) WidgetsBinding.instance.addPostFrameCallback((_) => ensureZ(st));
     if (layers.za) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ensureZa(st).then((changed) {
+        ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp).then((changed) {
           if (changed && mounted) setState(() {});
         });
       });
@@ -1403,7 +1443,7 @@ class _ChartScreenState extends State<ChartScreen> {
               voteR: st.voteR,
               zMarks: layers.zz ? zChartMarks(st) : null,
               zRes: layers.zz ? zResultFor(st) : null,
-              zaMarks: layers.za ? zaChartMarks(st) : null,
+              zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp) : null,
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,
