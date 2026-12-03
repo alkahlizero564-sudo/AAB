@@ -29,6 +29,8 @@ class _ZBatchButtonState extends State<ZBatchButton> {
   bool _busy = false;
   String _status = '';
   final List<_Cell> _cells = [];
+  String _exSym = 'XAU/USD';
+  String _exTf = '30m';
 
   Future<void> _run() async {
     final syms = [for (final s in allSymbols) if (_batchSymbols.contains(s.code)) s];
@@ -68,6 +70,25 @@ class _ZBatchButtonState extends State<ZBatchButton> {
       _busy = false;
       _status = 'انتهى';
     });
+  }
+
+  /// يصدّر الشموع بصيغة CSV إلى الحافظة، من نفس المصدر الذي يقرأه Z.
+  Future<void> _exportCsv() async {
+    final sym = allSymbols.firstWhere((s) => s.code == _exSym, orElse: () => allSymbols.first);
+    setState(() => _status = 'جاري جلب شموع ${sym.code} $_exTf…');
+    try {
+      final c = await widget.fetch(sym, _exTf);
+      final b = StringBuffer('datetime;open;high;low;close\n');
+      for (final k in c) {
+        b.writeln('${k.time.toUtc().toIso8601String()};${k.open};${k.high};${k.low};${k.close}');
+      }
+      await Clipboard.setData(ClipboardData(text: b.toString()));
+      if (!mounted) return;
+      setState(() => _status = 'نُسخت ${c.length} شمعة من ${sym.code} $_exTf');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _status = 'فشل التصدير: $e');
+    }
   }
 
   String _line(_Cell c) {
@@ -113,6 +134,25 @@ class _ZBatchButtonState extends State<ZBatchButton> {
               const SizedBox(width: 8),
               if (_cells.isNotEmpty)
                 OutlinedButton(onPressed: _copy, child: const Text('نسخ')),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              DropdownButton<String>(
+                value: _exSym,
+                items: [for (final s in _batchSymbols) DropdownMenuItem(value: s, child: Text(s))],
+                onChanged: (v) => setState(() => _exSym = v ?? _exSym),
+              ),
+              const SizedBox(width: 8),
+              DropdownButton<String>(
+                value: _exTf,
+                items: [for (final t in _batchTfs) DropdownMenuItem(value: t, child: Text(t))],
+                onChanged: (v) => setState(() => _exTf = v ?? _exTf),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: _busy ? null : _exportCsv,
+                child: const Text('نسخ الشموع CSV'),
+              ),
             ]),
             const SizedBox(height: 8),
             Text(_status),
