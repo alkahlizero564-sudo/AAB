@@ -250,6 +250,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ]),
         ),
         const _AlertsSection(),
+      import '../widgets/z_batch.dart';
         _section(Icons.vpn_key_rounded, 'مفاتيح البيانات', 'Tiingo ${hasTi ? '✓' : '—'} • Twelve Data $tw/4', [
           const Text('Tiingo: فوركس وذهب. Twelve Data: فوركس وذهب وأسهم — أضف حتى 4 مفاتيح ويتم التبديل بينها تلقائياً.',
               style: TextStyle(color: AppColors.muted, fontSize: 11.5, height: 1.4)),
