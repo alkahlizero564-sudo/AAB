@@ -52,8 +52,6 @@ class ChartLayers {
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: سحب سيولة مع رفض FVG أو Order Block
   bool zaFib = false; // تأكيد Fibonacci لعلامات ZA (اختياري لتصفية أقوى)
-  bool zaVp = false; // تأكيد Volume Profile لعلامات ZA (اختياري لتصفية أقوى)
-  bool zaStructure = false; // تأكيد كسر آخر قمة/قاع محوري
   bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
   bool zaZDirection = false; // محاذاة إشارة ZA مع حالة الدوائر المؤكدة
   bool zaNearSwing = false; // دخول قريب من قمة/قاع آخر 5 شموع ضمن 0.75 ATR
@@ -67,7 +65,7 @@ class ChartLayers {
         'ema': ema, 'algo': algo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
-        'zaFib': zaFib, 'zaVp': zaVp, 'zaStructure': zaStructure,
+        'zaFib': zaFib,
         'zaCandle': zaCandle, 'zaZDirection': zaZDirection, 'zaNearSwing': zaNearSwing,
         'structureDots': structureDots, 'type': type, 'sub': sub,
       };
@@ -79,8 +77,7 @@ class ChartLayers {
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
-    zaFib = b('zaFib', false); zaVp = b('zaVp', false);
-    zaStructure = b('zaStructure', zaStructure); zaCandle = b('zaCandle', zaCandle);
+    zaFib = b('zaFib', false); zaCandle = b('zaCandle', zaCandle);
     zaZDirection = b('zaZDirection', false);
     zaNearSwing = b('zaNearSwing', false);
     structureDots = b('structureDots', structureDots);
@@ -124,8 +121,6 @@ class ChartLayers {
     ..zz = zz
     ..za = za
     ..zaFib = zaFib
-    ..zaVp = zaVp
-    ..zaStructure = zaStructure
     ..zaCandle = zaCandle
     ..zaZDirection = zaZDirection
     ..zaNearSwing = zaNearSwing

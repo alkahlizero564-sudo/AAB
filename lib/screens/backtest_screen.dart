@@ -83,26 +83,20 @@ class _BacktestScreenState extends State<BacktestScreen> {
           minLoc: minLoc,
           sessionOnly: sessionOnly);
       if (mode == 'za') {
-        final variants = <(String, bool, bool, bool, bool, bool, bool)>[
-          ('ZA متوازن', false, false, false, false, false, false),
-          ('ZA + Fibonacci', true, false, false, false, false, false),
-          ('ZA + Volume Profile', false, true, false, false, false, false),
-          ('ZA + Fibonacci + VP', true, true, false, false, false, false),
-          ('ZA + BOS', false, false, true, false, false, false),
-          ('ZA + تأكيد الشمعة', false, false, false, true, false, false),
-          ('ZA + BOS + شمعة', false, false, true, true, false, false),
-          ('ZA + اتجاه الدوائر', false, false, false, false, true, false),
-          ('ZA + دخول قريب 0.75 ATR', false, false, false, false, false, true),
+        final variants = <(String, bool, bool, bool, bool)>[
+          ('ZA الموحد', false, false, false, false),
+          ('ZA الموحد + Fibonacci', true, false, false, false),
+          ('ZA الموحد + تأكيد الشمعة', false, true, false, false),
+          ('ZA الموحد + اتجاه الدوائر', false, false, true, false),
+          ('ZA الموحد + شرط القرب', false, false, false, true),
         ];
         for (var i = 0; i < variants.length; i++) {
-          final (label, fib, vp, structure, candle, zDirection, nearSwing) = variants[i];
+          final (label, fib, candle, zDirection, nearSwing) = variants[i];
           if (mounted) setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
           final res = await BtRunner.run(
             BtRequest(c, h, symbol, s, cfg, tf,
                 zaMode: true,
                 zaFib: fib,
-                zaVolumeProfile: vp,
-                zaStructure: structure,
                 zaCandle: candle,
                 zaZDirection: zDirection,
                 zaNearSwing: nearSwing,
@@ -200,7 +194,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
   String _modeLabel(String v) {
     if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
     if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
-    if (v == 'za') return 'ZA (مقارنة أساسي / Fibonacci / VP)';
+    if (v == 'za') return 'ZA (المنطق الموحّد + خيارات إضافية)';
     return 'تصويت المؤشرات';
   }
 
@@ -240,7 +234,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 _modeLabel, (v) => mode = v),
             if (mode == 'za') ...[
               const SizedBox(height: 8),
-              const Text('تُقارن النسخ الأربع على الفترة نفسها، مع تقسيم زمني 70% / 30% خارج العينة. مناسب تجربة عدة سنوات: اختر 1d و5000 شمعة ورمز BTC/USDT أو رمزك.',
+              const Text('يُختبر منطق ZA الموحّد أولاً، ثم خيارات إضافية منفصلة على الفترة نفسها، مع تقسيم زمني 70% / 30% خارج العينة. مناسب تجربة عدة سنوات: اختر 1d و5000 شمعة ورمز BTC/USDT أو رمزك.',
                   style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
               const SizedBox(height: 4),
               const Text('العملات الرقمية تُجلب من Binance؛ بقية الأسواق من مزود البيانات المفعّل. آخر شمعة تُستبعد باعتبارها غير مكتملة.',
@@ -304,7 +298,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
         const Padding(
           padding: EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            'النتائج تاريخية ولا تضمن المستقبل. اختبار ZA يفترض دخولاً عند افتتاح الشمعة التالية، وقفاً خلف ذيل إشارة السحب مع هامش 0.1 ATR، هدفاً ثابتاً 1.5R، مدة قصوى 30 شمعة وتكلفة مفترضة 0.05R. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً؛ Volume Profile تقديري من OHLCV وليس بيانات صفقات دقيقة.',
+            'النتائج تاريخية ولا تضمن المستقبل. اختبار ZA يفترض دخولاً عند افتتاح الشمعة التالية، وقفاً خلف ذيل إشارة السحب مع هامش 0.1 ATR، هدفاً ثابتاً 1.5R، مدة قصوى 30 شمعة وتكلفة مفترضة 0.05R. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً؛ Volume Profile داخل ZA تقديري من OHLCV وليس بيانات صفقات دقيقة.',
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5),
           ),

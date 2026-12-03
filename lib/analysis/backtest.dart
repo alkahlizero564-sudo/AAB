@@ -18,11 +18,11 @@ class BtRequest {
   final String tf;
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
-  final bool zaMode, zaFib, zaVolumeProfile, zaStructure, zaCandle, zaZDirection, zaNearSwing;
+  final bool zaMode, zaFib, zaCandle, zaZDirection, zaNearSwing;
   const BtRequest(this.candles, this.htf, this.sym, this.settings, this.cfg, this.tf,
       {this.maxHold = 100, this.costR = 0.05, this.zaMode = false,
-      this.zaFib = false, this.zaVolumeProfile = false,
-      this.zaStructure = false, this.zaCandle = false, this.zaZDirection = false, this.zaNearSwing = false});
+      this.zaFib = false, this.zaCandle = false, this.zaZDirection = false,
+      this.zaNearSwing = false});
 }
 
 class ModelStats {
@@ -229,13 +229,11 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
   progress(1);
   final filters = [
     if (r.zaFib) 'Fibonacci',
-    if (r.zaVolumeProfile) 'Volume Profile',
-    if (r.zaStructure) 'BOS',
     if (r.zaCandle) 'تأكيد الشمعة',
     if (r.zaZDirection) 'اتجاه الدوائر',
     if (r.zaNearSwing) 'دخول قريب (0.75 ATR)',
   ];
-  final label = filters.isEmpty ? 'ZA متوازن' : filters.join(' + ');
+  final label = filters.isEmpty ? 'ZA الموحد' : 'ZA الموحد + ${filters.join(' + ')}';
   return BtResult(
     full.bars,
     full.trades,
@@ -260,6 +258,7 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
   final marks = <(int, int)>[];
   var lastMark = -100000;
   final zStates = r.zaZDirection ? zStructureStates(c) : null;
+  final trendStates = zaSmoothedTrendStates(c);
   if (first <= endSignal) {
     for (var i = first; i <= endSignal; i++) {
       if (i % 25 == 0) progress((i - first + 1) / (endSignal - first + 1));
@@ -267,12 +266,11 @@ BtResult _runZaCore(BtRequest r, int firstSignal, int lastSignal, int tradeEndIn
         c,
         i,
         requireFib: r.zaFib,
-        requireVolumeProfile: r.zaVolumeProfile,
-        requireStructure: r.zaStructure,
         requireCandleConfirmation: r.zaCandle,
         requireZDirection: r.zaZDirection,
         requireNearSwing: r.zaNearSwing,
         zStates: zStates,
+        trendStates: trendStates,
       );
       if (bias == 0 || i - lastMark < zaSignalGap) continue;
       marks.add((i, bias));

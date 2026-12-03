@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import '../models.dart';
 import 'indicators.dart';
 import 'levels.dart';
+import 'pro.dart' show marketStructure;
 import 'smc.dart';
 import 'z_structure.dart';
 
 /// أقل مسافة موحدة بين إشارات ZA في الشارت والاختبار والتنبيهات.
 const int zaSignalGap = 3;
+const int zaTrendSmoothPeriod = 20;
 
 /// نتيجة مؤشر ZA. لا يعتبر الاتجاه وحده إشارة دخول؛ الإشارة لا تظهر إلا بعد
 /// إغلاق الشمعة التي حققت سحب السيولة ورفضت منطقة FVG أو Order Block نشطة.
@@ -32,16 +34,14 @@ class ZaResult {
 }
 
 /// يختبر آخر [scanBars] شمعة مغلقة فقط؛ لا يستخدم أي شموع مستقبلية.
-/// قواعد الإشارة: سحب قاع/قمة آخر [sweepLookback] شمعة ثم إغلاق عائد، مع
-/// شمعة رفض تتفاعل مع FVG أو OB نشطة محسوبة من البيانات السابقة للإشارة.
+/// قاعدة ZA الأساسية: سحب قاع/قمة قريب ثم إغلاق عائد ورفض FVG/OB؛
+/// تتضافر معها داخلياً درجة الاتجاه والحجم والبنية ومستويات السيولة المتساوية.
 ZaResult analyzeZa(
   List<Candle> candles, {
   int sweepLookback = 15,
   int scanBars = 240,
   int zoneLookback = 180,
   bool requireFib = false,
-  bool requireVolumeProfile = false,
-  bool requireStructure = false,
   bool requireCandleConfirmation = false,
   bool requireZDirection = false,
   bool requireNearSwing = false,
@@ -63,6 +63,7 @@ ZaResult analyzeZa(
   if (lastClosed < 40) return empty;
   final first = math.max(40, lastClosed - scanBars + 1).toInt();
   final zStates = requireZDirection ? zStructureStates(candles) : null;
+  final trendStates = zaSmoothedTrendStates(candles);
   final marks = <ChartMark>[];
   var lastMarkIndex = -100000;
 
@@ -73,12 +74,11 @@ ZaResult analyzeZa(
       sweepLookback: sweepLookback,
       zoneLookback: zoneLookback,
       requireFib: requireFib,
-      requireVolumeProfile: requireVolumeProfile,
-      requireStructure: requireStructure,
       requireCandleConfirmation: requireCandleConfirmation,
       requireZDirection: requireZDirection,
       requireNearSwing: requireNearSwing,
       zStates: zStates,
+      trendStates: trendStates,
     );
     if (bias == 0) continue;
 
@@ -101,13 +101,11 @@ ZaResult analyzeZa(
           : 'لا توجد إشارة ZA على آخر شمعة مغلقة';
   final filters = [
     if (requireFib) 'Fibonacci',
-    if (requireVolumeProfile) 'Volume Profile',
-    if (requireStructure) 'BOS',
     if (requireCandleConfirmation) 'تأكيد الشمعة',
     if (requireZDirection) 'اتجاه الدوائر',
     if (requireNearSwing) 'قرب الدخول من القمة/القاع',
   ];
-  final filterLabel = filters.isEmpty ? 'المتوازن' : filters.join(' + ');
+  final filterLabel = filters.isEmpty ? 'المنطق الموحد' : 'المنطق الموحد + ${filters.join(' + ')}';
 
   return ZaResult(
     marks: marks,
@@ -127,12 +125,11 @@ int zaSignalAt(
   int sweepLookback = 15,
   int zoneLookback = 180,
   bool requireFib = false,
-  bool requireVolumeProfile = false,
-  bool requireStructure = false,
   bool requireCandleConfirmation = false,
   bool requireZDirection = false,
   bool requireNearSwing = false,
   List<int>? zStates,
+  List<int>? trendStates,
 }) {
   if (i < 40 || i >= candles.length) return 0;
   final bar = candles[i];
@@ -159,14 +156,25 @@ int zaSignalAt(
     return 0;
   }
   if (requireCandleConfirmation && !_strongDirectionalClose(bar, bias)) return 0;
-
-  // FVG / OB ومرشحات Fibonacci وVP تحسب من السياق السابق للإشارة.
+  // المناطق وFibonacci الإضافي وVolume Profile تُحسب من السياق السابق فقط.
   final from = math.max(0, i - zoneLookback).toInt();
   final history = candles.sublist(from, i);
   if (history.length < 40) return 0;
   final atrSeries = atr(history, 14);
   final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
   if (!atrNow.isFinite || atrNow <= 0) return 0;
+  // EQH/EQL are scored as part of the core decision. Levels are derived only
+  // from confirmed pivots in history before this signal candle.
+  final equalLiquiditySweep = equalLevels(history, atrNow).any((z) {
+    final level = (z.top + z.bottom) / 2;
+    if (bias > 0 && z.kind == 'EQL') {
+      return bar.low < level && bar.close > level;
+    }
+    if (bias < 0 && z.kind == 'EQH') {
+      return bar.high > level && bar.close < level;
+    }
+    return false;
+  });
   if (requireNearSwing) {
     // فكرة King عن قرب الدخول من قمة/قاع محلي: لا نمرر نموذج King نفسه
     // لأنه مدرّب على Mp؛ نختبر هذا العامل الشفاف مستقلاً على ZA.
@@ -191,7 +199,6 @@ int zaSignalAt(
   final fvgTouched = fairValueGaps(history, atrSeries).any(rejected);
   final obTouched = orderBlocks(history).any(rejected);
   if (!fvgTouched && !obTouched) return 0;
-  if (requireStructure && !_brokeRecentSwing(candles, i, bias)) return 0;
   if (requireZDirection) {
     final state = zStates != null && i < zStates.length
         ? zStates[i]
@@ -204,21 +211,89 @@ int zaSignalAt(
     if (fib == null || fibVote(bar.close, fib).$1 != bias) return 0;
   }
 
-  if (requireVolumeProfile) {
-    final vp = buildVp(history, look: 150, bins: 30);
-    if (vp == null) return 0;
+  // Unified ZA confluence score: core sweep + zone rejection, then native
+  // contributions from smoothed trend, estimated OHLCV volume profile,
+  // equal-level liquidity, and BOS/CHoCH. No ProfitAlgo/LuxAlgo toggles.
+  var score = 2.4 + (obTouched ? 0.8 : 0) + (fvgTouched ? 0.65 : 0);
+  if (obTouched && fvgTouched) score += 0.2;
+
+  final trend = trendStates != null && i < trendStates.length
+      ? trendStates[i]
+      : zaSmoothedTrendStates(candles.sublist(0, i + 1)).last;
+  if (trend == bias) {
+    score += 0.75;
+  } else if (trend == -bias) {
+    score -= 0.35;
+  }
+
+  final vp = buildVp(history, look: 150, bins: 30);
+  var vpBias = 0;
+  if (vp != null) {
     final band = vp.vah - vp.val;
-    final vpBias = bar.close > vp.poc ||
+    vpBias = bar.close > vp.poc ||
             (bar.low <= vp.val + 0.25 * band && bar.close > vp.val)
         ? 1
         : bar.close < vp.poc ||
                 (bar.high >= vp.vah - 0.25 * band && bar.close < vp.vah)
             ? -1
             : 0;
-    if (vpBias != bias) return 0;
+  }
+  if (vpBias == bias) {
+    score += 0.55;
+  } else if (vpBias == -bias) {
+    score -= 0.3;
   }
 
+  if (equalLiquiditySweep) score += 0.6;
+
+  final structure = marketStructure(candles.sublist(math.max(0, i - 180).toInt(), i + 1));
+  if (structure.breakDir == bias) {
+    score += structure.choch ? 1.0 : 0.7;
+  } else if (structure.breakDir == -bias) {
+    score -= 0.45;
+  }
+  if (_strongDirectionalClose(bar, bias)) score += 0.3;
+
+  // Threshold applies to the combined strategy, not to any single component.
+  if (score < 2.7) return 0;
   return bias;
+}
+
+/// حالة اتجاه سببية مُنعّمة تدخل في درجة ZA الموحدة.
+/// تستخدم مرشح low-pass من الدرجة الثانية وتقرأ الشمعة الحالية وما قبلها فقط.
+/// هذا تنفيذ أصلي مستوحى من الوصف العام، لا ينسخ خوارزمية ProfitAlgo الخاصة.
+List<int> zaSmoothedTrendStates(List<Candle> candles, {int period = zaTrendSmoothPeriod}) {
+  if (candles.isEmpty) return const [];
+  final p = math.max(3, period).toDouble();
+  final a = math.exp(-math.sqrt2 * math.pi / p);
+  final c2 = 2 * a * math.cos(math.sqrt2 * math.pi / p);
+  final c3 = -a * a;
+  final c1 = 1 - c2 - c3;
+  final smooth = List<double>.filled(candles.length, double.nan);
+  final states = List<int>.filled(candles.length, 0);
+  for (var i = 0; i < candles.length; i++) {
+    final close = candles[i].close;
+    if (!close.isFinite) continue;
+    if (i < 2) {
+      smooth[i] = close;
+      continue;
+    }
+    final prevClose = candles[i - 1].close;
+    final prev1 = smooth[i - 1];
+    final prev2 = smooth[i - 2];
+    if (!prevClose.isFinite || !prev1.isFinite || !prev2.isFinite) {
+      smooth[i] = close;
+      continue;
+    }
+    smooth[i] = c1 * (close + prevClose) / 2 + c2 * prev1 + c3 * prev2;
+    if (!smooth[i].isFinite) continue;
+    if (close > smooth[i] && smooth[i] > smooth[i - 1]) {
+      states[i] = 1;
+    } else if (close < smooth[i] && smooth[i] < smooth[i - 1]) {
+      states[i] = -1;
+    }
+  }
+  return states;
 }
 
 /// جسم واضح وإغلاق قرب طرف الشمعة لتأكيد شمعة رفض ذات زخم.
@@ -230,21 +305,4 @@ bool _strongDirectionalClose(Candle bar, int bias) {
   return bias > 0
       ? bodyRatio >= 0.5 && closePosition >= 0.7
       : bodyRatio >= 0.5 && closePosition <= 0.3;
-}
-
-/// يتطلب إغلاق الإشارة خارج آخر قمة/قاع محوري مؤكد قبلها، دون شموع مستقبلية.
-bool _brokeRecentSwing(List<Candle> candles, int i, int bias) {
-  final start = math.max(0, i - 80).toInt();
-  final history = candles.sublist(start, i);
-  if (history.length < 12) return false;
-  if (bias > 0) {
-    final pivots = pivotHighs(history, 2, 2);
-    if (pivots.isEmpty) return false;
-    final last = pivots.last;
-    return i - (start + last.i) <= 30 && candles[i].close > last.p;
-  }
-  final pivots = pivotLows(history, 2, 2);
-  if (pivots.isEmpty) return false;
-  final last = pivots.last;
-  return i - (start + last.i) <= 30 && candles[i].close < last.p;
 }

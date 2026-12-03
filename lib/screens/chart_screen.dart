@@ -714,7 +714,7 @@ class _ChartScreenState extends State<ChartScreen> {
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
           if (x.name == 'ZA') {
-            return zaResultFor(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)?.status ?? 'جاري حساب ZA…';
+            return zaResultFor(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)?.status ?? 'جاري حساب ZA…';
           }
           if (x.name == 'Z') {
             final zr = zResultFor(st);
@@ -917,121 +917,72 @@ class _ChartScreenState extends State<ChartScreen> {
           const SizedBox(height: 6),
         ]);
         final zaOpts = optBox([
-          const Text('تأكيدات ZA — اختيارية وتُقلّل عدد الإشارات',
+          const Text('منطق ZA الموحد',
               style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              icon: const Icon(Icons.tune_rounded, size: 16),
-              label: const Text('إعادة ضبط إلى الكثافة المتوسطة'),
-              onPressed: () {
-                setState(() {
-                  layers.zaFib = false;
-                  layers.zaVp = false;
-                  layers.zaStructure = false;
-                  layers.zaCandle = false;
-                  layers.zaZDirection = false;
-                  layers.zaNearSwing = false;
-                });
-                _saveLayersIfChanged();
-                setSheet(() {});
-                ensureZa(st, requireFib: false, requireVolumeProfile: false,
-                    requireStructure: false, requireCandleConfirmation: false, requireZDirection: false, requireNearSwing: false)
-                    .then((changed) { if (changed && mounted) setState(() {}); });
-              },
-            ),
-          ),
+          const Text('يجمع المحرك الأساسي سحب السيولة ورفض FVG/OB مع الاتجاه المُنعّم وVolume Profile التقديري وبنية BOS/CHoCH وسحب EQH/EQL داخل درجة واحدة. لا توجد مفاتيح تشغيل منفصلة لهذه المكونات.',
+              style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
+          const SizedBox(height: 6),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             dense: true,
             visualDensity: VisualDensity.compact,
             activeColor: AppColors.gold,
             title: const Text('Fibonacci (0.382–0.786)', style: TextStyle(fontSize: 12)),
+            subtitle: const Text('تأكيد إضافي اختياري مستقل عن المكونات المدمجة', style: TextStyle(fontSize: 10)),
             value: layers.zaFib,
             onChanged: (v) {
               setState(() => layers.zaFib = v ?? false);
               _saveLayersIfChanged();
               setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
+              ensureZa(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle,
+                  requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
                   .then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
           CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            activeColor: AppColors.gold,
-            title: const Text('Volume Profile (POC / منطقة القيمة)', style: TextStyle(fontSize: 12)),
-            value: layers.zaVp,
-            onChanged: (v) {
-              setState(() => layers.zaVp = v ?? false);
-              _saveLayersIfChanged();
-              setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
-                  .then((changed) { if (changed && mounted) setState(() {}); });
-            },
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            activeColor: AppColors.gold,
-            title: const Text('BOS: إغلاق يكسر آخر قمة/قاع محوري', style: TextStyle(fontSize: 12)),
-            value: layers.zaStructure,
-            onChanged: (v) {
-              setState(() => layers.zaStructure = v ?? false);
-              _saveLayersIfChanged();
-              setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) { if (changed && mounted) setState(() {}); });
-            },
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            activeColor: AppColors.gold,
-            title: const Text('اتجاه الدوائر: شراء مع الهيكل الصاعد وبيع مع الهابط', style: TextStyle(fontSize: 12)),
-            subtitle: const Text('يستخدم القمم والقيعان المؤكدة (5 شموع)؛ فلتر اختياري وقد يقلل الإشارات', style: TextStyle(fontSize: 10)),
-            value: layers.zaZDirection,
-            onChanged: (v) {
-              setState(() => layers.zaZDirection = v ?? false);
-              _saveLayersIfChanged();
-              setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) { if (changed && mounted) setState(() {}); });
-            },
-          ),
-          CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            activeColor: AppColors.gold,
-            title: const Text('حركة الشمعة: جسم ≥ 50% وإغلاق قرب الطرف', style: TextStyle(fontSize: 12)),
+            contentPadding: EdgeInsets.zero, dense: true,
+            visualDensity: VisualDensity.compact, activeColor: AppColors.gold,
+            title: const Text('تأكيد جسم وإغلاق الشمعة', style: TextStyle(fontSize: 12)),
             value: layers.zaCandle,
             onChanged: (v) {
               setState(() => layers.zaCandle = v ?? false);
-              _saveLayersIfChanged();
-              setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) { if (changed && mounted) setState(() {}); });
+              _saveLayersIfChanged(); setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle,
+                  requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
+                  .then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
           CheckboxListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            activeColor: AppColors.gold,
-            title: const Text('دخول قريب: ضمن 0.75 ATR من قاع/قمة آخر 5 شموع', style: TextStyle(fontSize: 12)),
-            subtitle: const Text('فكرة سياقية مستوحاة من King؛ قد تقلل الإشارات، ومطفأة افتراضياً', style: TextStyle(fontSize: 10)),
+            contentPadding: EdgeInsets.zero, dense: true,
+            visualDensity: VisualDensity.compact, activeColor: AppColors.gold,
+            title: const Text('محاذاة اتجاه الدوائر', style: TextStyle(fontSize: 12)),
+            subtitle: const Text('خيار إضافي مبني على القمم والقيعان المؤكدة', style: TextStyle(fontSize: 10)),
+            value: layers.zaZDirection,
+            onChanged: (v) {
+              setState(() => layers.zaZDirection = v ?? false);
+              _saveLayersIfChanged(); setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle,
+                  requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
+                  .then((changed) { if (changed && mounted) setState(() {}); });
+            },
+          ),
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero, dense: true,
+            visualDensity: VisualDensity.compact, activeColor: AppColors.gold,
+            title: const Text('قرب الدخول من قاع/قمة محلية', style: TextStyle(fontSize: 12)),
+            subtitle: const Text('قيد مستقل اختياري ضمن 0.75 ATR من نطاق آخر 5 شموع', style: TextStyle(fontSize: 10)),
             value: layers.zaNearSwing,
             onChanged: (v) {
               setState(() => layers.zaNearSwing = v ?? false);
-              _saveLayersIfChanged();
-              setSheet(() {});
-              ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) { if (changed && mounted) setState(() {}); });
+              _saveLayersIfChanged(); setSheet(() {});
+              ensureZa(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle,
+                  requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)
+                  .then((changed) { if (changed && mounted) setState(() {}); });
             },
           ),
-          const Text('كل تأكيد يستخدم بيانات ما قبل شمعة الإشارة فقط. لا تضمن المرشحات دقة أو ربحاً مستقبلياً.',
-              style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.35)),
+          const Text('تُحسب المكونات الأساسية من شمعة الإشارة وما قبلها فقط؛ Volume Profile تقديري من OHLCV، ولا تضمن الإشارات ربحاً أو دقة مستقبلية.',
+              style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.4)),
         ]);
 
         return DraggableScrollableSheet(
@@ -1423,7 +1374,7 @@ class _ChartScreenState extends State<ChartScreen> {
     if (layers.zz) WidgetsBinding.instance.addPostFrameCallback((_) => ensureZ(st));
     if (layers.za) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        ensureZa(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) {
+        ensureZa(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing).then((changed) {
           if (changed && mounted) setState(() {});
         });
       });
@@ -1531,7 +1482,7 @@ class _ChartScreenState extends State<ChartScreen> {
               voteR: st.voteR,
               zMarks: layers.zz ? zChartMarks(st) : null,
               zRes: layers.zz ? zResultFor(st) : null,
-              zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing) : null,
+              zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing) : null,
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,
