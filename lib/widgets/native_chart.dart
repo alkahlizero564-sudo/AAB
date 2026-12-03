@@ -19,6 +19,7 @@ import '../analysis/trend_zone.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/z_indicator.dart' show ZResult;
+import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -1274,6 +1275,7 @@ class _Painter extends CustomPainter {
     }
 
     // ── مستويات Z الحالية: دخول ووقف وTP1 وTP2 + سهم الاتجاه على آخر شمعة
+    paintZDots(canvas, zDots(c), xOf, yOf);
     final zrz = zres;
     if (zrz != null && zrz.lean != 0 && c.isNotEmpty) {
       final alpha = zrz.quality == 0 ? 0.45 : 1.0;
