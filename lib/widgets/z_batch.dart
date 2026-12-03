@@ -1,25 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../analysis/z_indicator.dart';
+import '../analysis/z_walk.dart';
 import '../data/symbols.dart';
 import '../models.dart';
 import '../services/settings_service.dart';
 
-// الرموز والإطارات حسب خطة الاختبار المسبقة
+// الرموز والإطارات حسب خطة الاختبار
 const _batchSymbols = ['XAU/USD', 'BTC/USD'];
 const _batchTfs = ['30m', '1h', '4h'];
-const _batchVariants = [-1, 11, 12];
-const _variantNames = {-1: 'بلا إضافة', 11: '+ تباعد RSI', 12: '+ PDH/PDL'};
 
 class _Cell {
   final String sym, tf;
-  final int variant, nZ, wZ;
-  final double eZ, eB;
+  final ZWalkResult? r;
   final String note;
-  const _Cell(this.sym, this.tf, this.variant, this.nZ, this.wZ, this.eZ, this.eB, this.note);
-
-  // معيار القبول: 60 صفقة على الأقل، وتوقع ≥ 0.10R، وتفوق على بلا فلتر ≥ 0.10R
-  bool get pass => note.isEmpty && nZ >= 60 && eZ >= 0.10 && eZ - eB >= 0.10;
+  const _Cell(this.sym, this.tf, this.r, this.note);
 }
 
 class ZBatchButton extends StatefulWidget {
@@ -52,31 +46,20 @@ class _ZBatchButtonState extends State<ZBatchButton> {
       for (final tf in _batchTfs) {
         if (!mounted) return;
         setState(() => _status = 'جاري: ${sym.code} $tf');
+        await Future.delayed(Duration.zero); // نترك الواجهة تتحدث قبل الحساب
         try {
           final c = await widget.fetch(sym, tf);
           if (!mounted) return;
           if (c.length < 700) {
-            setState(() => _cells.add(_Cell(sym.code, tf, -1, 0, 0, 0, 0, 'بيانات قليلة: ${c.length} شمعة')));
+            setState(() => _cells.add(_Cell(sym.code, tf, null, 'بيانات قليلة: ${c.length} شمعة')));
             continue;
           }
-          for (final v in _batchVariants) {
-            final r = await runZ(c, s: widget.settings, sym: sym, extra: v);
-            if (!mounted) return;
-            final st = r.stats;
-            setState(() => _cells.add(_Cell(
-                  sym.code,
-                  tf,
-                  v,
-                  (st['nZ'] ?? 0).toInt(),
-                  (st['wZ'] ?? 0).toInt(),
-                  st['eZ'] ?? 0,
-                  st['eB'] ?? 0,
-                  '',
-                )));
-          }
+          final r = zWalk(c, widget.settings, sym);
+          if (!mounted) return;
+          setState(() => _cells.add(_Cell(sym.code, tf, r, '')));
         } catch (e) {
           if (!mounted) return;
-          setState(() => _cells.add(_Cell(sym.code, tf, -1, 0, 0, 0, 0, 'خطأ: $e')));
+          setState(() => _cells.add(_Cell(sym.code, tf, null, 'خطأ: $e')));
         }
       }
     }
@@ -87,23 +70,28 @@ class _ZBatchButtonState extends State<ZBatchButton> {
     });
   }
 
-  String _verdict(int v) {
-    final list = _cells.where((c) => c.variant == v).toList();
-    if (list.isEmpty) return '-';
-    final p = list.where((c) => c.pass).length;
-    return '$p من ${list.length} حالات ناجحة — ${p >= 4 ? "نجح" : "فشل"}';
+  String _line(_Cell c) {
+    if (c.r == null) return '${c.sym} ${c.tf}: ${c.note}';
+    final r = c.r!;
+    final pct = r.nZ == 0 ? 0 : (r.wZ * 100 / r.nZ).round();
+    final share = (r.maxShare * 100).round();
+    return '${c.sym} ${c.tf}: ${r.nZ} صفقة، نجاح $pct%، '
+        'Z ${r.eZ.toStringAsFixed(2)}R، بلا فلتر ${r.eB.toStringAsFixed(2)}R، '
+        'فترات موجبة ${r.posBlocks}/5، أكبر حصة ربح $share% '
+        '${r.pass ? "✔" : "✘"}';
+  }
+
+  String _verdict() {
+    final done = _cells.where((c) => c.r != null).toList();
+    if (done.isEmpty) return '-';
+    final p = done.where((c) => c.r!.pass).length;
+    return '$p من ${_cells.length} حالات ناجحة — ${p >= 4 ? "نجح الإصدار 2" : "فشل الإصدار 2"}';
   }
 
   void _copy() {
-    final b = StringBuffer();
+    final b = StringBuffer()..writeln(_verdict());
     for (final c in _cells) {
-      if (c.note.isNotEmpty) {
-        b.writeln('${c.sym} ${c.tf}: ${c.note}');
-      } else {
-        b.writeln(
-            '${c.sym} ${c.tf} ${_variantNames[c.variant]}: Z ${c.nZ} صفقة، نجاح ${c.wZ}/${c.nZ}، '
-            'توقع ${c.eZ.toStringAsFixed(2)}R، بلا فلتر ${c.eB.toStringAsFixed(2)}R ${c.pass ? "✔" : "✘"}');
-      }
+      b.writeln(_line(c));
     }
     Clipboard.setData(ClipboardData(text: b.toString()));
     ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('نُسخت النتائج')));
@@ -128,18 +116,10 @@ class _ZBatchButtonState extends State<ZBatchButton> {
             ]),
             const SizedBox(height: 8),
             Text(_status),
-            for (final v in _batchVariants)
-              if (_cells.any((c) => c.variant == v))
-                Text('${_variantNames[v]}: ${_verdict(v)}',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+            if (_cells.isNotEmpty)
+              Text(_verdict(), style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
-            for (final c in _cells)
-              Text(c.note.isNotEmpty
-                  ? '${c.sym} ${c.tf}: ${c.note}'
-                  : '${c.sym} ${c.tf} ${_variantNames[c.variant]}: Z ${c.nZ} صفقة، '
-                      'نجاح ${c.nZ == 0 ? 0 : (c.wZ * 100 / c.nZ).round()}%، '
-                      'توقع ${c.eZ.toStringAsFixed(2)}R (بلا فلتر ${c.eB.toStringAsFixed(2)}R) '
-                      '${c.pass ? "✔" : "✘"}'),
+            for (final c in _cells) Text(_line(c)),
           ],
         ),
       ),
