@@ -581,6 +581,37 @@ class _Painter extends CustomPainter {
     }
   }
 
+  void _loBalloon(Canvas cv, String label, Offset anchor, Color color,
+      {required bool above, required double maxW, required double maxH}) {
+    final tp = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: TextStyle(fontFamily: chartFont, color: Colors.white, fontSize: 8.5,
+            fontWeight: FontWeight.w800),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    const px = 7.0, py = 3.5, pointer = 5.0;
+    final width = tp.width + px * 2;
+    final height = tp.height + py * 2;
+    final left = (anchor.dx - width / 2).clamp(1.0, math.max(1.0, maxW - width - 1)).toDouble();
+    final top = (above ? anchor.dy - height - pointer : anchor.dy + pointer)
+        .clamp(1.0, math.max(1.0, maxH - height - pointer - 1)).toDouble();
+    final rect = Rect.fromLTWH(left, top, width, height);
+    cv.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)), Paint()..color = color);
+    final cx = anchor.dx.clamp(left + 8, left + width - 8).toDouble();
+    final tail = Path();
+    if (above) {
+      tail..moveTo(cx - 4, rect.bottom - 1)..lineTo(anchor.dx, math.min(maxH - 1, rect.bottom + pointer))
+          ..lineTo(cx + 4, rect.bottom - 1)..close();
+    } else {
+      tail..moveTo(cx - 4, rect.top + 1)..lineTo(anchor.dx, math.max(1, rect.top - pointer))
+          ..lineTo(cx + 4, rect.top + 1)..close();
+    }
+    cv.drawPath(tail, Paint()..color = color);
+    tp.paint(cv, Offset(left + px, top + py));
+  }
+
   int _idxOf(int ts) {
     var lo = 0, hi = c.length - 1;
     while (lo < hi) {
@@ -630,6 +661,17 @@ class _Painter extends CustomPainter {
     for (var i = i0; i <= i1; i++) {
       hi = math.max(hi, k[i].high);
       lo = math.min(lo, k[i].low);
+    }
+    if (L.lo && lor != null) {
+      LiquidityTrade? visibleTrade;
+      for (final trade in lor!.trades) {
+        final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        if (trade.i <= i1 && tradeEnd >= i0) visibleTrade = trade;
+      }
+      if (visibleTrade != null) {
+        hi = math.max(hi, visibleTrade.tp3);
+        lo = math.min(lo, visibleTrade.tp3);
+      }
     }
     if (!(hi > lo)) hi = lo + 1;
     final hasVol = L.vol && c.sublist(i0, i1 + 1).any((e) => e.volume > 0);
@@ -2238,32 +2280,11 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // LO — confirmed equal-high/low pools and sweep/reclaim trade levels.
+    // LO — pool logic remains internal; only signal and target balloons are plotted.
     if (L.lo && lor != null) {
-      const buySideColor = Color(0xFFE56891); // buy-side liquidity above highs
-      const sellSideColor = Color(0xFF38C7B4); // sell-side liquidity below lows
-      final visiblePools = lor!.pools.where((p) =>
-          p.touches >= 2 && p.firstI <= i1 &&
-          (!p.swept || p.sweptI >= i0)).toList();
-      final startPool = math.max(0, visiblePools.length - 16).toInt();
-      for (final pool in visiblePools.skip(startPool)) {
-        final endI = pool.swept ? math.min(pool.sweptI, i1) : i1;
-        if (endI < i0) continue;
-        final x0 = xOf(math.max(i0, pool.firstI).toDouble());
-        final x1 = math.min(w, math.max(x0 + 3, xOf(endI.toDouble()) + barW / 2)).toDouble();
-        final color = pool.side > 0 ? buySideColor : sellSideColor;
-        final yTop = yOf(pool.top), yBottom = yOf(pool.bottom);
-        if (math.max(yTop, yBottom) < 0 || math.min(yTop, yBottom) > h) continue;
-        final band = Rect.fromLTRB(x0, math.min(yTop, yBottom).clamp(0.0, h).toDouble(),
-            x1, math.max(yTop, yBottom).clamp(0.0, h).toDouble());
-        final strong = pool.isStrong;
-        cv.drawRect(band, Paint()..color = color.withOpacity(pool.swept ? 0.05 : strong ? 0.23 : 0.08));
-        _dashed(cv, x0, x1, yOf(pool.price), Paint()..color = color.withOpacity(strong ? 0.98 : 0.52)..strokeWidth = strong ? 1.8 : 0.8, dash: 4, gap: 3);
-        final tag = pool.side > 0 ? 'LO BSL' : 'LO SSL';
-        _txt(cv, '$tag ×${pool.touches}${strong ? ' قوي' : ''} ${sym.fmt(pool.price)}', Offset(x1 - 3, yOf(pool.price) - 10),
-            color: color, size: strong ? 9 : 8, bold: strong, endAt: true);
-      }
-
+      const buyColor = Color(0xFF16C784);
+      const sellColor = Color(0xFFEA3943);
+      const targetColor = Color(0xFFFFC857);
       LiquidityTrade? latestTrade;
       for (final trade in lor!.trades) {
         final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
@@ -2271,19 +2292,12 @@ class _Painter extends CustomPainter {
         latestTrade = trade;
         if (trade.i < i0) continue;
         final buy = trade.dir > 0;
-        final color = buy ? sellSideColor : buySideColor;
+        final color = buy ? buyColor : sellColor;
         final x = xOf(trade.i.toDouble());
         final candle = c[trade.i];
-        final y = buy ? yOf(candle.low) + 7 : yOf(candle.high) - 7;
-        final arrow = Path();
-        if (buy) {
-          arrow..moveTo(x, y)..lineTo(x - 6, y + 10)..lineTo(x + 6, y + 10)..close();
-        } else {
-          arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
-        }
-        cv.drawPath(arrow, Paint()..color = color);
-        _txt(cv, buy ? 'LO BUY قوي' : 'LO SELL قوي', Offset(x - 22, buy ? y + 10 : y - 23),
-            color: Colors.white, size: 8, bold: true, bg: color);
+        final anchor = buy ? Offset(x, yOf(candle.low) + 10) : Offset(x, yOf(candle.high) - 10);
+        _loBalloon(cv, buy ? 'BUY' : 'SELL', anchor, color,
+            above: !buy, maxW: w, maxH: h);
       }
 
       if (latestTrade != null) {
@@ -2293,17 +2307,17 @@ class _Painter extends CustomPainter {
         if (endI >= startI) {
           final x0 = xOf(startI.toDouble());
           final x1 = math.min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2)).toDouble();
-          void level(double price, String label, Color color, {double width = 1}) {
-            if (!price.isFinite || !inY(price)) return;
+          void target(double price, String label) {
+            if (!inY(price)) return;
             final y = yOf(price);
-            _dashed(cv, x0, x1, y, Paint()..color = color.withOpacity(0.88)..strokeWidth = width, dash: 4, gap: 3);
-            _txt(cv, 'LO $label ${sym.fmt(price)}', Offset(x1 - 3, y - 11),
-                color: color, size: 8, bold: true, endAt: true);
+            _dashed(cv, x0, x1, y, Paint()..color = targetColor.withOpacity(0.42)..strokeWidth = 0.9, dash: 4, gap: 3);
+            _loBalloon(cv, '$label ${sym.fmt(price)}', Offset(x1 - 9, y), targetColor,
+                above: true, maxW: w, maxH: h);
           }
 
-          level(trade.entry, 'دخول', const Color(0xFFD8DEE9));
-          level(trade.stop, 'وقف', _down, width: 1.5);
-          level(trade.target, 'هدف', _up, width: 1.5);
+          target(trade.tp1, 'TP1');
+          target(trade.tp2, 'TP2');
+          target(trade.tp3, 'TP3');
           if (trade.exitI >= 0) {
             _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13),
                 color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);

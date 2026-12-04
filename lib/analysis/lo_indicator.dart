@@ -34,8 +34,11 @@ class LiquidityTrade {
   final int dir; // +1 buy after SSL sweep; -1 sell after BSL sweep
   final double entry;
   final double stop;
-  final double target;
   final double sweptPool;
+  double get risk => (entry - stop).abs();
+  double get tp1 => entry + dir * risk;
+  double get tp2 => entry + dir * risk * 2;
+  double get tp3 => entry + dir * risk * 3;
   int exitI = -1;
   String exitReason = '';
 
@@ -44,7 +47,6 @@ class LiquidityTrade {
     required this.dir,
     required this.entry,
     required this.stop,
-    required this.target,
     required this.sweptPool,
   });
 }
@@ -65,8 +67,6 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
   const atrLen = 14;
   const poolAtrTolerance = 0.18;
   const stopAtrBuffer = 0.20;
-  const fallbackTargetR = 2.0;
-  const minimumTargetR = 0.50;
 
   final n = candles.length;
   if (n == 0) return const LOResult([], [], []);
@@ -114,9 +114,9 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
           trade.exitI = i;
           trade.exitReason = 'وقف';
           activeTrade = -1;
-        } else if (candles[i].high >= trade.target) {
+        } else if (candles[i].high >= trade.tp3) {
           trade.exitI = i;
-          trade.exitReason = 'هدف السيولة';
+          trade.exitReason = 'TP3';
           activeTrade = -1;
         }
       } else {
@@ -124,9 +124,9 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
           trade.exitI = i;
           trade.exitReason = 'وقف';
           activeTrade = -1;
-        } else if (candles[i].low <= trade.target) {
+        } else if (candles[i].low <= trade.tp3) {
           trade.exitI = i;
-          trade.exitReason = 'هدف السيولة';
+          trade.exitReason = 'TP3';
           activeTrade = -1;
         }
       }
@@ -163,28 +163,15 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
       final stop = dir > 0 ? candles[i].low - buffer : candles[i].high + buffer;
       final risk = (entry - stop).abs();
       if (risk > 0) {
-        final targetPools = pools.where((p) =>
-            !p.swept && p.touches >= 2 && p.side == dir &&
-            (dir > 0 ? p.price > entry : p.price < entry)).toList();
-        targetPools.sort((a, b) => (a.price - entry).abs().compareTo((b.price - entry).abs()));
-        var target = dir > 0 ? entry + risk * fallbackTargetR : entry - risk * fallbackTargetR;
-        if (targetPools.isNotEmpty) {
-          final candidate = targetPools.first.price;
-          final reward = (candidate - entry).abs();
-          if (reward >= risk * minimumTargetR) target = candidate;
-        }
-        if (dir > 0 ? target > entry : target < entry) {
-          final trade = LiquidityTrade(
-            i: i,
-            dir: dir,
-            entry: entry,
-            stop: stop,
-            target: target,
-            sweptPool: swept.price,
-          );
-          trades.add(trade);
-          activeTrade = trades.length - 1;
-        }
+        final trade = LiquidityTrade(
+          i: i,
+          dir: dir,
+          entry: entry,
+          stop: stop,
+          sweptPool: swept.price,
+        );
+        trades.add(trade);
+        activeTrade = trades.length - 1;
       }
     }
 

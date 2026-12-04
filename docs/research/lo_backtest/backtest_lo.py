@@ -133,14 +133,27 @@ def summarize(ts, c):
     for t in ts:ds.setdefault(str(t['time'].year),[]).append(t)
     def stats(z):
         r=[t['r'] for t in z if t['exit_reason']!='open_at_end'];n=len(r)
-        return {'signals':len(z),'closed':n,'target_hit_pct':round(100*sum(t['exit_reason']=='target' for t in z if t['exit_reason']!='open_at_end')/n,1) if n else None,'stop_pct':round(100*sum(t['exit_reason']=='stop' for t in z if t['exit_reason']!='open_at_end')/n,1) if n else None,'mean_R_gross':round(sum(r)/n,3) if n else None,'total_R_gross':round(sum(r),2),'total_R_net_10bp_rt':round(sum(t['r']-.001*t['entry']/t['risk'] for t in z if t['exit_reason']!='open_at_end'),2),'open_at_end':sum(t['exit_reason']=='open_at_end' for t in z)}
+        reached={1:0,2:0,3:0}
+        for t in z:
+            if t['exit_reason']=='open_at_end':continue
+            levels={r_multiple:t['entry']+t['dir']*t['risk']*r_multiple for r_multiple in reached}
+            hit={r_multiple:False for r_multiple in reached}
+            for j in range(t['i']+1,t['exit_i']+1):
+                stop_hit=(c[j]['l']<=t['stop']) if t['dir']>0 else (c[j]['h']>=t['stop'])
+                if stop_hit:break
+                for r_multiple,target in levels.items():
+                    target_hit=(c[j]['h']>=target) if t['dir']>0 else (c[j]['l']<=target)
+                    if target_hit:hit[r_multiple]=True
+            for r_multiple in reached:
+                reached[r_multiple]+=int(hit[r_multiple])
+        return {'signals':len(z),'closed':n,'target_hit_pct':round(100*sum(t['exit_reason']=='target' for t in z if t['exit_reason']!='open_at_end')/n,1) if n else None,'stop_pct':round(100*sum(t['exit_reason']=='stop' for t in z if t['exit_reason']!='open_at_end')/n,1) if n else None,'milestone_hit_before_stop_pct':{f'TP{k}':round(100*v/n,1) if n else None for k,v in reached.items()},'mean_R_gross':round(sum(r)/n,3) if n else None,'total_R_gross':round(sum(r),2),'total_R_net_10bp_rt':round(sum(t['r']-.001*t['entry']/t['risk'] for t in z if t['exit_reason']!='open_at_end'),2),'open_at_end':sum(t['exit_reason']=='open_at_end' for t in z)}
     return stats(ts),{year:stats(z) for year,z in sorted(ds.items())}
 
 
 def main():
     fetch();c=load();av=atr(c)
     RESULTS.mkdir(parents=True,exist_ok=True)
-    modes=[('Current app logic',2.0,.5,2,2),('Pool target >=2R / fallback 2R',2.0,2.0,2,2),('Pool target >=3R / fallback 3R',3.0,3.0,2,2),('Pool target >=4R / fallback 4R',4.0,4.0,2,2),('Fixed 2R',2.0,None,2,2),('Fixed 3R',3.0,None,2,2),('Fixed 4R',4.0,None,2,2),('Fixed 5R',5.0,None,2,2),('Strong entry: >=3 touches',2.0,.5,3,2),('Strong entry+target pools: >=3 touches',2.0,.5,3,3),('Very strong: >=4 touches',2.0,.5,4,4),('Strong >=3 + pool target >=2R / fallback 2R',2.0,2.0,3,3),('Strong >=3 + pool target >=3R / fallback 3R',3.0,3.0,3,3),('Strong >=3 + pool target >=4R / fallback 4R',4.0,4.0,3,3)]
+    modes=[('Current app logic',2.0,.5,2,2),('Pool target >=2R / fallback 2R',2.0,2.0,2,2),('Pool target >=3R / fallback 3R',3.0,3.0,2,2),('Pool target >=4R / fallback 4R',4.0,4.0,2,2),('Fixed 2R',2.0,None,2,2),('Fixed 3R',3.0,None,2,2),('Fixed 4R',4.0,None,2,2),('Fixed 5R',5.0,None,2,2),('Strong entry: >=3 touches',2.0,.5,3,2),('Strong entry+target pools: >=3 touches',2.0,.5,3,3),('Very strong: >=4 touches',2.0,.5,4,4),('Strong >=3 + pool target >=2R / fallback 2R',2.0,2.0,3,3),('Strong >=3 + pool target >=3R / fallback 3R',3.0,3.0,3,3),('Strong >=3 + pool target >=4R / fallback 4R',4.0,4.0,3,3),('Production LO: strong entry + fixed 3R',3.0,None,3,2)]
     alltr=[];summary={}
     for name,fallback_r,min_pool_r,min_signal_touches,min_target_touches in modes:
         mode=(name,fallback_r,min_pool_r)

@@ -14,9 +14,9 @@ OUT=ROOT/'results'
 with DATA.open() as f:
     bars=[{'t':datetime.fromisoformat(r['open_time_utc']),'o':float(r['open']),'h':float(r['high']),'l':float(r['low']),'c':float(r['close'])} for r in csv.DictReader(f)]
 with TRADES.open() as f: trades=list(csv.DictReader(f))
-strong=[t for t in trades if t['mode']=='Strong entry: >=3 touches']
-# Pick a 180-bar interval containing the most strong setups.
-ids=[min(range(len(bars)),key=lambda i:abs((bars[i]['t']-datetime.fromisoformat(t['time'])).total_seconds())) for t in strong]
+production=[t for t in trades if t['mode']=='Production LO: strong entry + fixed 3R']
+# Pick a recent 180-bar interval containing as many production signals as possible.
+ids=[min(range(len(bars)),key=lambda i:abs((bars[i]['t']-datetime.fromisoformat(t['time'])).total_seconds())) for t in production]
 left=max(0,len(bars)-181);best=left;bestn=-1
 for a in range(left,max(left+1,len(bars)-180)):
     n=sum(a<=i<a+180 for i in ids)
@@ -29,31 +29,37 @@ for s in ax.spines.values():s.set_color('#34415a')
 ax.grid(True,color='#253047',alpha=.45,linewidth=.7)
 xs=list(range(len(view)))
 for i,b in enumerate(view):
-    up=b['c']>=b['o'];col='#27c5a4' if up else '#ef6578'
+    up=b['c']>=b['o'];col='#16c784' if up else '#ea3943'
     ax.vlines(i,b['l'],b['h'],color=col,linewidth=.9,zorder=2)
     bottom=min(b['o'],b['c']);height=max(abs(b['c']-b['o']),abs(b['h']-b['l'])*.006)
     ax.add_patch(Rectangle((i-.31,bottom),.62,height,facecolor=col,edgecolor=col,linewidth=.5,zorder=3))
-# Strong trade setups and level marks.
-for t in strong:
+# Plot signal balloons only; liquidity-pool zones are intentionally hidden.
+visible=[]
+for t in production:
     ti=min(range(len(bars)),key=lambda i:abs((bars[i]['t']-datetime.fromisoformat(t['time'])).total_seconds()))
     if not best<=ti<=right:continue
-    x=ti-best;buy=t['dir']=='LONG';color='#27c5a4' if buy else '#ef6578'
-    price=float(t['swept_pool']);width=float(t['pool_half_width']);
-    ax.fill_between([max(0,x-18),min(len(view)-1,x+8)],[price-width]*2,[price+width]*2,color=color,alpha=.16,zorder=1)
-    marker='^' if buy else 'v';yy=view[x]['l'] if buy else view[x]['h']
-    ax.scatter([x],[yy],marker=marker,s=100,color=color,edgecolor='white',linewidth=.6,zorder=5)
-    ax.annotate(('BUY' if buy else 'SELL')+' • '+str(t['pool_touches'])+' taps',(x,yy),xytext=(5,14 if buy else -23),textcoords='offset points',color='white',fontsize=8,weight='bold',bbox=dict(boxstyle='round,pad=.25',fc=color,ec='none',alpha=.9),zorder=6)
-    for level,label,ls in [(float(t['entry']),'Entry','-'),(float(t['stop']),'Stop','--'),(float(t['target']),'Target','-.')]:
-        ax.hlines(level,x,min(len(view)-1,max(x+5,int(t['exit_i'])-best)),colors={'Entry':'#d5dde9','Stop':'#ff6678','Target':'#7ee081'}[label],linewidth=.75,linestyles=ls,alpha=.72,zorder=1)
-ax.set_xlim(-2,len(view)+2)
+    x=ti-best;buy=t['dir']=='LONG';color='#16c784' if buy else '#ea3943';yy=view[x]['l'] if buy else view[x]['h']
+    ax.annotate('BUY' if buy else 'SELL',(x,yy),xytext=(0,-23 if buy else 23),textcoords='offset points',ha='center',va='center',color='white',fontsize=8,weight='bold',bbox=dict(boxstyle='round,pad=.35',fc=color,ec='white',lw=.5),arrowprops=dict(arrowstyle='-',color=color,lw=.8),zorder=6)
+    visible.append((ti,t))
+# Show the three calculated R milestones for the latest visible setup.
+if visible:
+    ti,t=visible[-1];x=ti-best;entry=float(t['entry']);stop=float(t['stop']);direction=1 if t['dir']=='LONG' else -1;risk=abs(entry-stop)
+    tps=[entry+direction*risk*k for k in (1,2,3)]
+    trade_end=min(right,int(t['exit_i']))
+    x_end=max(x+6,trade_end-best)
+    colors=['#ffd166','#ffc857','#ffb703']
+    for k,(price,color) in enumerate(zip(tps,colors),1):
+        ax.hlines(price,x,min(len(view)-1,x_end),colors=color,linewidth=1.0,linestyles=(0,(3,3)),alpha=.85,zorder=1)
+        ax.annotate(f'TP{k}  {price:,.1f}',(min(len(view)-1,x_end),price),xytext=(7,0),textcoords='offset points',ha='left',va='center',color='#101522',fontsize=8,weight='bold',bbox=dict(boxstyle='round,pad=.3',fc=color,ec='none'),zorder=7)
+    ax.set_ylim(min(min(b['l'] for b in view),tps[-1])-(max(b['h'] for b in view)-min(b['l'] for b in view))*.04,
+                max(max(b['h'] for b in view),tps[-1])+(max(b['h'] for b in view)-min(b['l'] for b in view))*.04)
+ax.set_xlim(-2,len(view)+14)
 ax.set_ylabel('BTC / USDT',color='#d9e2f2');ax.tick_params(colors='#aab7cc')
-ax.xaxis.set_major_locator(mdates.DayLocator(interval=5));ax.xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
-# Set date tick locations on actual bar positions.
 locs=[];labels=[]
 for i in range(0,len(view),30):locs.append(i);labels.append(view[i]['t'].strftime('%d %b'))
 ax.set_xticks(locs,labels)
-ax.set_title('AAB LO • Strong-zone prototype (3+ confirmed touches)\nHistorical Binance BTCUSDT 4h candles • entry signals are illustrative, not a live feed',loc='left',color='white',fontsize=15,weight='bold',pad=14)
-ax.text(.01,.02,'Pink/teal band = swept liquidity zone • BUY follows SSL sweep • SELL follows BSL sweep',transform=ax.transAxes,color='#b8c4d8',fontsize=9)
+ax.set_title('AAB LO • signal and target balloons\nBTCUSDT 4h historical illustration • strong sweep/reclaim • fixed 1R / 2R / 3R targets',loc='left',color='white',fontsize=15,weight='bold',pad=14)
+ax.text(.01,.02,'Green BUY • red SELL • yellow TP1/TP2/TP3 • liquidity map hidden',transform=ax.transAxes,color='#b8c4d8',fontsize=9)
 plt.tight_layout();fig.savefig(OUT/'strong_lo_price_chart.png',facecolor=fig.get_facecolor(),bbox_inches='tight');plt.close(fig)
 
 s=json.load(open(SUMMARY))['summary']
