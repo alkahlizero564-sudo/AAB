@@ -433,6 +433,14 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
+          name: 'LO',
+          emoji: '💧',
+          desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
+          health: null,
+          on: layers.lo,
+          toggle: () => layers.lo = !layers.lo
+        ),
+        (
           name: 'D',
           emoji: 'D',
           desc: 'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
@@ -706,7 +714,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -729,6 +737,17 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
+          if (x.name == 'LO') {
+            final result = st.loResult;
+            if (result == null) return 'جاري حساب مناطق السيولة…';
+            final active = result.trades.where((t) => t.exitI < 0).toList();
+            if (active.isNotEmpty) {
+              final trade = active.last;
+              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • الهدف عند ${st.symbol.fmt(trade.target)}';
+            }
+            final pools = result.pools.where((p) => !p.swept && p.touches >= 2).length;
+            return pools == 0 ? 'بانتظار تجمع قمتين أو قاعين مؤكّدين' : '$pools منطقة سيولة غير مسحوبة';
+          }
           if (x.name == 'D') {
             final result = st.dResult;
             if (result == null) return 'جاري حساب D…';
@@ -1502,6 +1521,7 @@ class _ChartScreenState extends State<ChartScreen> {
               algo: st.algo,
               elgo: st.elgo,
               dResult: st.dResult,
+              loResult: st.loResult,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,
@@ -1606,7 +1626,7 @@ class _ChartScreenState extends State<ChartScreen> {
     if (eff.all && st.allV != null) e.add(('ALL', st.allV!.decision, null));
     if (eff.zero && st.zero != null) e.add(('0.1', st.zero!.decision, null));
     if (eff.alka && st.alkaV != null) e.add(('Alka', st.alkaV!.decision, null));
-    final anyInd = eff.d || eff.all || eff.alka || eff.mp || eff.zero || eff.sm || eff.km || eff.dm || eff.st || eff.star || eff.lt || eff.pq || eff.king || eff.aiak || eff.mtf || eff.fast || eff.fz || eff.vote || eff.tz;
+    final anyInd = eff.lo || eff.d || eff.all || eff.alka || eff.mp || eff.zero || eff.sm || eff.km || eff.dm || eff.st || eff.star || eff.lt || eff.pq || eff.king || eff.aiak || eff.mtf || eff.fast || eff.fz || eff.vote || eff.tz;
     if (showAab && st.forecast != null && (eff.sigs || !anyInd)) e.add(('AAB', st.forecast!.decision, null));
 
     // تجميع الصفقات المتطابقة
@@ -1785,6 +1805,15 @@ class _ChartScreenState extends State<ChartScreen> {
         if (trade.i < n - 3 || trade.i >= n - 1) continue;
         if (_seenSig.add('$mk|D|${trade.i}|${trade.dir}') && !first) {
           fresh.add('D: ${trade.dir > 0 ? 'شراء' : 'بيع'} مؤكد عند ${st.symbol.fmt(trade.entry)} • وقف وهدفان ATR');
+        }
+      }
+    }
+    final loResult = st.loResult;
+    if (eff.lo && loResult != null) {
+      for (final trade in loResult.trades) {
+        if (trade.i < n - 3 || trade.i >= n - 1) continue;
+        if (_seenSig.add('$mk|LO|${trade.i}|${trade.dir}') && !first) {
+          fresh.add('LO: ${trade.dir > 0 ? 'شراء' : 'بيع'} بعد سحب السيولة عند ${st.symbol.fmt(trade.entry)}');
         }
       }
     }

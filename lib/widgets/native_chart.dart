@@ -6,6 +6,7 @@ import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
+import '../analysis/lo_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/st_indicator.dart';
 import '../analysis/star_indicator.dart';
@@ -31,6 +32,7 @@ class ChartLayers {
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EMA + اختراق مؤكد + إشارات ومستويات ATR
+  bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
   bool mp = false; // مؤشر Mp: دمج مؤشراتنا الأربعة (ALL + 0.1) — الأقوى
@@ -65,7 +67,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'lo': lo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib,
@@ -75,7 +77,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); lo = b('lo', lo);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -89,7 +91,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? lo, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..zones = zones
@@ -103,6 +105,7 @@ class ChartLayers {
     ..algo = algo
     ..elgo = elgo ?? this.elgo
     ..d = d ?? this.d
+    ..lo = lo ?? this.lo
     ..alka = alka ?? this.alka
     ..all = all ?? this.all
     ..zero = zero ?? this.zero
@@ -161,6 +164,7 @@ class NativeChart extends StatefulWidget {
   final AlgoResult? algo;
   final AlgoResult? elgo;
   final DResult? dResult;
+  final LOResult? loResult;
   final AlkaResult? alka;
   final AllResult? allR;
   final ZeroResult? zero;
@@ -195,6 +199,7 @@ class NativeChart extends StatefulWidget {
     this.algo,
     this.elgo,
     this.dResult,
+    this.loResult,
     this.alka,
     this.allR,
     this.zero,
@@ -434,7 +439,7 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.loResult),
             ),
           ),
         ),
@@ -520,8 +525,9 @@ class _Painter extends CustomPainter {
   final ZResult? zres;
   final List<ChartMark>? zam;
   final DResult? dr;
+  final LOResult? lor;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.lor])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -2226,6 +2232,79 @@ class _Painter extends CustomPainter {
           level(trade.target2, 'T2', _up, width: 1.5);
           if (trade.exitI >= 0) {
             _txt(cv, trade.exitReason, Offset(xEnd - 3, yOf(trade.entry) + 13),
+                color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+          }
+        }
+      }
+    }
+
+    // LO — confirmed equal-high/low pools and sweep/reclaim trade levels.
+    if (L.lo && lor != null) {
+      const buySideColor = Color(0xFFE56891); // buy-side liquidity above highs
+      const sellSideColor = Color(0xFF38C7B4); // sell-side liquidity below lows
+      final visiblePools = lor!.pools.where((p) =>
+          p.touches >= 2 && p.firstI <= i1 &&
+          (!p.swept || p.sweptI >= i0)).toList();
+      final startPool = math.max(0, visiblePools.length - 16).toInt();
+      for (final pool in visiblePools.skip(startPool)) {
+        final endI = pool.swept ? math.min(pool.sweptI, i1) : i1;
+        if (endI < i0) continue;
+        final x0 = xOf(math.max(i0, pool.firstI).toDouble());
+        final x1 = math.min(w, math.max(x0 + 3, xOf(endI.toDouble()) + barW / 2)).toDouble();
+        final color = pool.side > 0 ? buySideColor : sellSideColor;
+        final yTop = yOf(pool.top), yBottom = yOf(pool.bottom);
+        if (math.max(yTop, yBottom) < 0 || math.min(yTop, yBottom) > h) continue;
+        final band = Rect.fromLTRB(x0, math.min(yTop, yBottom).clamp(0.0, h).toDouble(),
+            x1, math.max(yTop, yBottom).clamp(0.0, h).toDouble());
+        cv.drawRect(band, Paint()..color = color.withOpacity(pool.swept ? 0.06 : 0.13));
+        _dashed(cv, x0, x1, yOf(pool.price), Paint()..color = color.withOpacity(0.86)..strokeWidth = 1, dash: 4, gap: 3);
+        final tag = pool.side > 0 ? 'LO BSL' : 'LO SSL';
+        _txt(cv, '$tag ×${pool.touches} ${sym.fmt(pool.price)}', Offset(x1 - 3, yOf(pool.price) - 10),
+            color: color, size: 8, bold: true, endAt: true);
+      }
+
+      LiquidityTrade? latestTrade;
+      for (final trade in lor!.trades) {
+        final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        if (trade.i > i1 || tradeEnd < i0) continue;
+        latestTrade = trade;
+        if (trade.i < i0) continue;
+        final buy = trade.dir > 0;
+        final color = buy ? sellSideColor : buySideColor;
+        final x = xOf(trade.i.toDouble());
+        final candle = c[trade.i];
+        final y = buy ? yOf(candle.low) + 7 : yOf(candle.high) - 7;
+        final arrow = Path();
+        if (buy) {
+          arrow..moveTo(x, y)..lineTo(x - 6, y + 10)..lineTo(x + 6, y + 10)..close();
+        } else {
+          arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
+        }
+        cv.drawPath(arrow, Paint()..color = color);
+        _txt(cv, buy ? 'LO BUY' : 'LO SELL', Offset(x - 15, buy ? y + 10 : y - 23),
+            color: Colors.white, size: 8, bold: true, bg: color);
+      }
+
+      if (latestTrade != null) {
+        final trade = latestTrade;
+        final endI = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        final startI = math.max(i0, trade.i);
+        if (endI >= startI) {
+          final x0 = xOf(startI.toDouble());
+          final x1 = math.min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2)).toDouble();
+          void level(double price, String label, Color color, {double width = 1}) {
+            if (!price.isFinite || !inY(price)) return;
+            final y = yOf(price);
+            _dashed(cv, x0, x1, y, Paint()..color = color.withOpacity(0.88)..strokeWidth = width, dash: 4, gap: 3);
+            _txt(cv, 'LO $label ${sym.fmt(price)}', Offset(x1 - 3, y - 11),
+                color: color, size: 8, bold: true, endAt: true);
+          }
+
+          level(trade.entry, 'دخول', const Color(0xFFD8DEE9));
+          level(trade.stop, 'وقف', _down, width: 1.5);
+          level(trade.target, 'هدف', _up, width: 1.5);
+          if (trade.exitI >= 0) {
+            _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13),
                 color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
           }
         }
