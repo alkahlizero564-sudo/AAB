@@ -433,9 +433,17 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
-          name: 'Elgo',
-          emoji: '📈',
-          desc: 'إشارات اتجاه بحساسية 2.5، شراء/بيع مع الدخول والوقف وTP1–TP3؛ الأداء غير مثبت',
+          name: 'D',
+          emoji: 'D',
+          desc: 'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
+          health: null,
+          on: layers.d,
+          toggle: () => layers.d = !layers.d
+        ),
+        (
+          name: 'Edge Algo',
+          emoji: '📊',
+          desc: 'مراحل السوق: تجميع/سحب سيولة/انطلاق، مع إشارات شراء وبيع ومستويات دخول ووقف و3 أهداف؛ نموذج تقريبي غير مختبر',
           health: null,
           on: layers.elgo,
           toggle: () => layers.elgo = !layers.elgo
@@ -698,7 +706,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['Elgo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -721,7 +729,19 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
-          if (x.name == 'Elgo') {
+          if (x.name == 'D') {
+            final result = st.dResult;
+            if (result == null) return 'جاري حساب D…';
+            final active = result.trades.where((t) => t.exitI < 0).toList();
+            if (active.isNotEmpty) {
+              final trade = active.last;
+              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • ${trade.targetStage == 0 ? 'قبل T1' : 'بعد T1'}';
+            }
+            return result.trades.isEmpty
+                ? 'لا توجد إشارة D مؤكدة ضمن البيانات'
+                : '${result.trades.length} صفقة تاريخية • الأداء غير مثبت';
+          }
+          if (x.name == 'Edge Algo') {
             final result = st.elgo;
             if (result == null) return 'جاري الحساب…';
             return result.signals.isEmpty
@@ -778,8 +798,8 @@ class _ChartScreenState extends State<ChartScreen> {
           final a = acc[x.name] ?? 50;
           final barCol = a >= 60 ? AppColors.up : a >= 55 ? AppColors.gold : AppColors.muted;
           final f = freq[x.name];
-          final (fTxt, fCol) = x.name == 'Elgo'
-              ? ('مستويات صفقة', AppColors.accent)
+          final (fTxt, fCol) = x.name == 'Edge Algo'
+              ? ('مراحل السوق', AppColors.accent)
               : switch (f) {
             3 => ('إشارات كثيرة', AppColors.up),
             2 => ('متوسطة', AppColors.gold),
@@ -1481,6 +1501,7 @@ class _ChartScreenState extends State<ChartScreen> {
               forecast: st.forecast,
               algo: st.algo,
               elgo: st.elgo,
+              dResult: st.dResult,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,
@@ -1585,7 +1606,7 @@ class _ChartScreenState extends State<ChartScreen> {
     if (eff.all && st.allV != null) e.add(('ALL', st.allV!.decision, null));
     if (eff.zero && st.zero != null) e.add(('0.1', st.zero!.decision, null));
     if (eff.alka && st.alkaV != null) e.add(('Alka', st.alkaV!.decision, null));
-    final anyInd = eff.all || eff.alka || eff.mp || eff.zero || eff.sm || eff.km || eff.dm || eff.st || eff.star || eff.lt || eff.pq || eff.king || eff.aiak || eff.mtf || eff.fast || eff.fz || eff.vote || eff.tz;
+    final anyInd = eff.d || eff.all || eff.alka || eff.mp || eff.zero || eff.sm || eff.km || eff.dm || eff.st || eff.star || eff.lt || eff.pq || eff.king || eff.aiak || eff.mtf || eff.fast || eff.fz || eff.vote || eff.tz;
     if (showAab && st.forecast != null && (eff.sigs || !anyInd)) e.add(('AAB', st.forecast!.decision, null));
 
     // تجميع الصفقات المتطابقة
@@ -1753,8 +1774,17 @@ class _ChartScreenState extends State<ChartScreen> {
     if (eff.elgo && elgo != null) {
       for (final x in elgo.signals) {
         if (x.i < n - 3 || x.i >= n - 1) continue;
-        if (_seenSig.add('$mk|Elgo|${x.i}|${x.dir}') && !first) {
-          fresh.add('Elgo: ${x.dir > 0 ? 'شراء' : 'بيع'} الآن عند ${st.symbol.fmt(x.entry)}');
+        if (_seenSig.add('$mk|Edge Algo|${x.i}|${x.dir}') && !first) {
+          fresh.add('Edge Algo: ${x.dir > 0 ? 'شراء' : 'بيع'} الآن عند ${st.symbol.fmt(x.entry)}');
+        }
+      }
+    }
+    final dResult = st.dResult;
+    if (eff.d && dResult != null) {
+      for (final trade in dResult.trades) {
+        if (trade.i < n - 3 || trade.i >= n - 1) continue;
+        if (_seenSig.add('$mk|D|${trade.i}|${trade.dir}') && !first) {
+          fresh.add('D: ${trade.dir > 0 ? 'شراء' : 'بيع'} مؤكد عند ${st.symbol.fmt(trade.entry)} • وقف وهدفان ATR');
         }
       }
     }

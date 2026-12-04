@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
 import '../analysis/aab_algo.dart';
+import '../analysis/d_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/st_indicator.dart';
 import '../analysis/star_indicator.dart';
@@ -28,7 +29,8 @@ class ChartLayers {
   bool fib = false, vp = false, zones = false, vwap = false, levels = false, ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
-  bool elgo = false; // Elgo: إشارات شراء/بيع مع الدخول والوقف والأهداف
+  bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
+  bool d = false; // D: EMA + اختراق مؤكد + إشارات ومستويات ATR
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
   bool mp = false; // مؤشر Mp: دمج مؤشراتنا الأربعة (ALL + 0.1) — الأقوى
@@ -63,7 +65,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib,
@@ -73,7 +75,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -87,7 +89,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..zones = zones
@@ -100,6 +102,7 @@ class ChartLayers {
     ..ema = ema
     ..algo = algo
     ..elgo = elgo ?? this.elgo
+    ..d = d ?? this.d
     ..alka = alka ?? this.alka
     ..all = all ?? this.all
     ..zero = zero ?? this.zero
@@ -157,6 +160,7 @@ class NativeChart extends StatefulWidget {
   final Forecast? forecast;
   final AlgoResult? algo;
   final AlgoResult? elgo;
+  final DResult? dResult;
   final AlkaResult? alka;
   final AllResult? allR;
   final ZeroResult? zero;
@@ -190,6 +194,7 @@ class NativeChart extends StatefulWidget {
     this.forecast,
     this.algo,
     this.elgo,
+    this.dResult,
     this.alka,
     this.allR,
     this.zero,
@@ -429,7 +434,7 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult),
             ),
           ),
         ),
@@ -514,8 +519,9 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zm;
   final ZResult? zres;
   final List<ChartMark>? zam;
+  final DResult? dr;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -1159,6 +1165,59 @@ class _Painter extends CustomPainter {
       final wickDn = Paint()
         ..color = _down
         ..strokeWidth = math.max(1.0, barW * 0.08);
+      // Edge Algo phase overlay (heuristic, close-confirmed):
+      // compression = accumulation, wick beyond prior range + close back inside = manipulation,
+      // close beyond prior range = distribution/expansion. This is an approximation of the video.
+      if (_elgoOn && n >= 22) {
+        var prevPhase = -1;
+        for (var i = i0; i <= i1; i++) {
+          if (i < 20) continue;
+          var rangeHigh = -double.infinity, rangeLow = double.infinity;
+          var avgRange = 0.0;
+          for (var j = i - 20; j < i; j++) {
+            rangeHigh = math.max(rangeHigh, c[j].high);
+            rangeLow = math.min(rangeLow, c[j].low);
+          }
+          for (var j = i - 14; j < i; j++) {
+            avgRange += c[j].high - c[j].low;
+          }
+          avgRange /= 14;
+          final bar = c[i];
+          final sweptHigh = bar.high > rangeHigh && bar.close <= rangeHigh;
+          final sweptLow = bar.low < rangeLow && bar.close >= rangeLow;
+          final breakout = bar.close > rangeHigh || bar.close < rangeLow;
+          final compressed = avgRange > 0 && (rangeHigh - rangeLow) <= avgRange * 5.0;
+          final phase = (sweptHigh || sweptLow)
+              ? 1
+              : breakout
+                  ? 2
+                  : compressed
+                      ? 0
+                      : -1;
+          final color = phase == 0
+              ? const Color(0xFFFFC857)
+              : phase == 1
+                  ? const Color(0xFFFF8A3D)
+                  : const Color(0xFFE85D68);
+          if (phase >= 0) {
+            final x = xOf(i.toDouble());
+            canvas.drawRect(
+              Rect.fromLTRB(x - barW / 2, 0, x + barW / 2, h),
+              Paint()..color = color.withOpacity(phase == 1 ? 0.10 : 0.045),
+            );
+            if (phase != prevPhase && barW >= 5) {
+              final label = phase == 0
+                  ? 'تجميع'
+                  : phase == 1
+                      ? 'سحب سيولة'
+                      : (bar.close > rangeHigh ? 'انطلاق صاعد' : 'انطلاق هابط');
+              _txt(canvas, label, Offset(x - 20, 6), color: color, size: 8, bold: true,
+                  bg: const Color(0xCC111117), rtl: true);
+            }
+          }
+          prevPhase = phase;
+        }
+      }
       // الشمعة الحية: الإغلاق يتحرك بنعومة نحو السعر الجديد
       var liveClose = k[n - 1].close;
       final smo2 = sm;
@@ -2026,7 +2085,7 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // Elgo مستقل عن طبقة AAB Algo: يعرض أحدث صفقة ضمن مدى الشارت ومستوياتها.
+    // Edge Algo مستقل عن طبقة AAB Algo: يعرض أحدث صفقة ضمن مدى الشارت ومستوياتها.
     if (_elgoOn && eg!.signals.isNotEmpty) {
       AlgoSignal? latest;
       for (final candidate in eg!.signals) {
@@ -2062,7 +2121,7 @@ class _Painter extends CustomPainter {
               ..close();
           }
           cv.drawPath(arrow, Paint()..color = col);
-          _txt(cv, buy ? 'Elgo شراء' : 'Elgo بيع',
+          _txt(cv, buy ? 'Edge شراء' : 'Edge بيع',
               Offset(x - 8, buy ? y + 11 : y - 24),
               color: Colors.white, size: 8, bold: true, bg: col, rtl: true);
         }
@@ -2078,7 +2137,7 @@ class _Painter extends CustomPainter {
             _dashed(cv, xStart, xEnd, y, Paint()
               ..color = color.withOpacity(0.82)
               ..strokeWidth = 1, dash: 4, gap: 3);
-            _txt(cv, 'Elgo $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
+            _txt(cv, 'Edge $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
                 color: color, size: 8, bold: true, endAt: true);
           }
 
@@ -2087,6 +2146,88 @@ class _Painter extends CustomPainter {
           level(trade.tp1, 'TP1', _up);
           level(trade.tp2, 'TP2', _up);
           level(trade.tp3, 'TP3', _up);
+        }
+      }
+    }
+
+    // D — averages plus confirmed breakout markers and ATR trade levels.
+    if (L.d && dr != null && dr!.emaFast.length == n && dr!.emaSlow.length == n) {
+      void drawEma(List<double> values, Color color, double width) {
+        final path = Path();
+        var open = false;
+        for (var i = i0; i <= i1 && i < values.length; i++) {
+          final value = values[i];
+          if (!value.isFinite) {
+            open = false;
+            continue;
+          }
+          final point = Offset(xOf(i.toDouble()), yOf(value));
+          if (open) {
+            path.lineTo(point.dx, point.dy);
+          } else {
+            path.moveTo(point.dx, point.dy);
+            open = true;
+          }
+        }
+        cv.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = width);
+      }
+
+      drawEma(dr!.emaFast, const Color(0xFF20C9B4), 1.35);
+      drawEma(dr!.emaSlow, const Color(0xFFFFA940), 2.0);
+
+      DTrade? latest;
+      for (final trade in dr!.trades) {
+        final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        if (trade.i > i1 || tradeEnd < i0) continue;
+        latest = trade;
+        if (trade.i < i0) continue;
+        final buy = trade.dir > 0;
+        final color = buy ? _up : _down;
+        final x = xOf(trade.i.toDouble());
+        final candle = c[trade.i];
+        final y = buy ? yOf(candle.low) + 5 : yOf(candle.high) - 5;
+        final arrow = Path();
+        if (buy) {
+          arrow..moveTo(x, y)..lineTo(x - 6, y + 10)..lineTo(x + 6, y + 10)..close();
+        } else {
+          arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
+        }
+        cv.drawPath(arrow, Paint()..color = color);
+        _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x - 13, buy ? y + 10 : y - 23),
+            color: Colors.white, size: 8, bold: true, bg: color);
+      }
+
+      if (latest != null) {
+        final trade = latest;
+        final endI = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        final startI = math.max(i0, trade.i);
+        if (endI >= startI) {
+          final xStart = xOf(startI.toDouble());
+          final xEnd = math.min(w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
+          void level(double price, String tag, Color color, {double width = 1, double? fromX}) {
+            if (!price.isFinite || !inY(price)) return;
+            final y = yOf(price);
+            _dashed(cv, fromX ?? xStart, xEnd, y, Paint()..color = color.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
+            _txt(cv, 'D $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
+                color: color, size: 8, bold: true, endAt: true);
+          }
+
+          level(trade.entry, 'دخول', const Color(0xFFD8DEE9));
+          if (trade.targetStage == 0 || trade.stopI <= trade.i) {
+            level(trade.initialStop, 'وقف', _down, width: 1.5);
+          } else {
+            final stopX = xOf(trade.stopI.toDouble()).clamp(xStart, xEnd).toDouble();
+            if (stopX > xStart) {
+              _dashed(cv, xStart, stopX, yOf(trade.initialStop), Paint()..color = _down.withOpacity(0.86)..strokeWidth = 1.5, dash: 4, gap: 3);
+            }
+            level(trade.activeStop, 'وقف / تعادل', _down, width: 1.5, fromX: stopX);
+          }
+          level(trade.target1, 'T1', _up);
+          level(trade.target2, 'T2', _up, width: 1.5);
+          if (trade.exitI >= 0) {
+            _txt(cv, trade.exitReason, Offset(xEnd - 3, yOf(trade.entry) + 13),
+                color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+          }
         }
       }
     }

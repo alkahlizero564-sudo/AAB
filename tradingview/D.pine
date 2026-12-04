@@ -1,0 +1,251 @@
+//@version=6
+indicator("D — Direction, Breakout & Risk", shorttitle="D", overlay=true, max_labels_count=200)
+
+// D is a transparent chart-timeframe indicator, not an execution engine.
+// Signals are confirmed at bar close. Swings are only available after pivotRight bars.
+// Volume is contextual only; it is not an entry gate because feeds vary by symbol/provider.
+
+// ── Inputs ───────────────────────────────────────────────────────────────────
+string G_TREND = "1. الاتجاه"
+int fastLen = input.int(21, "EMA السريع", minval=2, group=G_TREND)
+int slowLen = input.int(55, "EMA البطيء", minval=3, group=G_TREND)
+int slopeBars = input.int(5, "شموع قياس ميل EMA البطيء", minval=1, maxval=50, group=G_TREND)
+int diLen = input.int(14, "طول DI", minval=2, group=G_TREND)
+int adxSmooth = input.int(14, "تنعيم ADX", minval=2, group=G_TREND)
+float adxMin = input.float(20.0, "أدنى ADX للسماح بإشارة", minval=1, maxval=60, step=0.5, group=G_TREND)
+
+string G_MOM = "2. الزخم"
+int rsiLen = input.int(14, "RSI", minval=2, group=G_MOM)
+
+string G_STRUCT = "3. هيكل السعر"
+int pivotLeft = input.int(3, "شموع يسار المحور", minval=1, maxval=20, group=G_STRUCT)
+int pivotRight = input.int(3, "شموع تأكيد المحور يميناً", minval=1, maxval=20, group=G_STRUCT)
+float bufferTicks = input.float(0.0, "هامش اختراق (بالتيك)", minval=0, step=0.25, group=G_STRUCT)
+int failWindow = input.int(5, "نافذة رصد فشل الاختراق (شموع)", minval=1, maxval=50, group=G_STRUCT)
+
+string G_RISK = "4. إدارة المستويات"
+int atrLen = input.int(14, "ATR", minval=2, group=G_RISK)
+float stopAtr = input.float(1.5, "الوقف الأولي (مضاعف ATR)", minval=0.1, maxval=10, step=0.1, group=G_RISK)
+float target1R = input.float(1.0, "الهدف الأول (R)", minval=0.25, maxval=10, step=0.25, group=G_RISK)
+float target2R = input.float(2.0, "الهدف النهائي (R)", minval=0.5, maxval=20, step=0.25, group=G_RISK)
+bool moveToBE = input.bool(true, "تحريك الوقف إلى الدخول بعد الهدف الأول", group=G_RISK)
+
+if barstate.isfirst and slowLen <= fastLen
+    runtime.error("يجب أن يكون طول EMA البطيء أكبر من طول EMA السريع.")
+if barstate.isfirst and target2R <= target1R
+    runtime.error("يجب أن يكون مضاعف الهدف النهائي أكبر من مضاعف الهدف الأول.")
+
+string G_DISPLAY = "5. العرض والسياق"
+bool showEma = input.bool(true, "إظهار المتوسطات", group=G_DISPLAY)
+bool showDashboard = input.bool(true, "إظهار لوحة الحالة", group=G_DISPLAY)
+bool showVolumeContext = input.bool(true, "إظهار الحجم النسبي كسياق فقط", group=G_DISPLAY)
+int volumeLen = input.int(20, "فترة متوسط الحجم", minval=2, group=G_DISPLAY)
+
+// ── Distinct information categories ──────────────────────────────────────────
+float emaFast = ta.ema(close, fastLen)
+float emaSlow = ta.ema(close, slowLen)
+float slowSlope = emaSlow - emaSlow[slopeBars]
+[plusDI, minusDI, adx] = ta.dmi(diLen, adxSmooth)
+float rsi = ta.rsi(close, rsiLen)
+float atr = ta.atr(atrLen)
+
+bool trendUp = not na(slowSlope) and emaFast > emaSlow and close > emaSlow and slowSlope > 0
+bool trendDown = not na(slowSlope) and emaFast < emaSlow and close < emaSlow and slowSlope < 0
+bool adxReady = not na(adx) and adx >= adxMin
+
+// Store only confirmed pivots. The current breakout compares against levels
+// available before this bar's pivot update.
+float pivotHigh = ta.pivothigh(high, pivotLeft, pivotRight)
+float pivotLow = ta.pivotlow(low, pivotLeft, pivotRight)
+var float swingHigh = na
+var float swingLow = na
+float priorSwingHigh = swingHigh
+float priorSwingLow = swingLow
+float breakBuffer = bufferTicks * syminfo.mintick
+bool brokeHigh = not na(priorSwingHigh) and ta.crossover(close, priorSwingHigh + breakBuffer)
+bool brokeLow = not na(priorSwingLow) and ta.crossunder(close, priorSwingLow - breakBuffer)
+
+// Relative volume is informational only and guards missing/zero provider data.
+float priorVolumeMean = ta.sma(volume[1], volumeLen)
+float relativeVolume = not na(volume) and not na(priorVolumeMean) and priorVolumeMean > 0 ? volume / priorVolumeMean : na
+
+// ── Confirmed trade state ────────────────────────────────────────────────────
+var int tradeDir = 0               // +1 long, -1 short, 0 flat
+var int targetStage = 0            // 0 before T1, 1 after T1
+var float entryPrice = na
+var float initialRisk = na
+var float stopPrice = na
+var float target1 = na
+var float target2 = na
+var float activeBreakLevel = na
+var int activeBreakDir = 0
+var int breakoutBar = na
+
+bool longSignal = false
+bool shortSignal = false
+bool longStop = false
+bool shortStop = false
+bool target1Hit = false
+bool target2Hit = false
+bool longExit = false
+bool shortExit = false
+bool longFailed = false
+bool shortFailed = false
+bool closedThisBar = false
+
+if barstate.isconfirmed
+    int directionAtStart = tradeDir
+
+    // Failed breakout: within the selected window, a confirmed close returns
+    // across the broken level. Keep the original breakout marker as history.
+    if activeBreakDir == 1 and not na(breakoutBar) and bar_index > breakoutBar
+        if bar_index <= breakoutBar + failWindow and close < activeBreakLevel
+            longFailed := true
+            activeBreakDir := 0
+        else if bar_index > breakoutBar + failWindow
+            activeBreakDir := 0
+    else if activeBreakDir == -1 and not na(breakoutBar) and bar_index > breakoutBar
+        if bar_index <= breakoutBar + failWindow and close > activeBreakLevel
+            shortFailed := true
+            activeBreakDir := 0
+        else if bar_index > breakoutBar + failWindow
+            activeBreakDir := 0
+
+    // Conservative OHLC ordering: if stop and target are both touched in one
+    // candle, count the stop first. These are chart events, not guaranteed fills.
+    if tradeDir == 1
+        if low <= stopPrice
+            longStop := true
+            tradeDir := 0
+            closedThisBar := true
+        else
+            if targetStage == 0 and high >= target1
+                target1Hit := true
+                targetStage := 1
+                if moveToBE
+                    stopPrice := entryPrice
+            if tradeDir == 1 and high >= target2
+                target2Hit := true
+                tradeDir := 0
+                closedThisBar := true
+            if tradeDir == 1 and ((trendDown and rsi < 50) or (not na(priorSwingLow) and close < priorSwingLow - breakBuffer))
+                longExit := true
+                tradeDir := 0
+                closedThisBar := true
+    else if tradeDir == -1
+        if high >= stopPrice
+            shortStop := true
+            tradeDir := 0
+            closedThisBar := true
+        else
+            if targetStage == 0 and low <= target1
+                target1Hit := true
+                targetStage := 1
+                if moveToBE
+                    stopPrice := entryPrice
+            if tradeDir == -1 and low <= target2
+                target2Hit := true
+                tradeDir := 0
+                closedThisBar := true
+            if tradeDir == -1 and ((trendUp and rsi > 50) or (not na(priorSwingHigh) and close > priorSwingHigh + breakBuffer))
+                shortExit := true
+                tradeDir := 0
+                closedThisBar := true
+
+    // No same-bar reversal after managing a position that was already open.
+    if directionAtStart == 0 and tradeDir == 0 and not na(atr) and adxReady
+        if trendUp and rsi > 50 and brokeHigh
+            longSignal := true
+            tradeDir := 1
+            targetStage := 0
+            entryPrice := close
+            initialRisk := atr * stopAtr
+            stopPrice := entryPrice - initialRisk
+            target1 := entryPrice + initialRisk * target1R
+            target2 := entryPrice + initialRisk * target2R
+            activeBreakLevel := priorSwingHigh
+            activeBreakDir := 1
+            breakoutBar := bar_index
+        else if trendDown and rsi < 50 and brokeLow
+            shortSignal := true
+            tradeDir := -1
+            targetStage := 0
+            entryPrice := close
+            initialRisk := atr * stopAtr
+            stopPrice := entryPrice + initialRisk
+            target1 := entryPrice - initialRisk * target1R
+            target2 := entryPrice - initialRisk * target2R
+            activeBreakLevel := priorSwingLow
+            activeBreakDir := -1
+            breakoutBar := bar_index
+
+    // Publish pivots only after all signals have used the pre-existing levels.
+    if not na(pivotHigh)
+        swingHigh := pivotHigh
+    if not na(pivotLow)
+        swingLow := pivotLow
+
+// ── Chart display ────────────────────────────────────────────────────────────
+color trendColor = trendUp ? color.rgb(0, 190, 135) : trendDown ? color.rgb(225, 75, 85) : color.gray
+plot(showEma ? emaFast : na, "D — EMA fast", color=color.new(color.teal, 0), linewidth=1)
+plot(showEma ? emaSlow : na, "D — EMA slow", color=color.new(color.orange, 0), linewidth=2)
+bgcolor(trendUp ? color.new(color.green, 94) : trendDown ? color.new(color.red, 94) : na, title="D trend regime")
+
+bool keepLevels = tradeDir != 0 or closedThisBar
+plot(keepLevels ? entryPrice : na, "D — Entry", color=color.new(color.blue, 0), linewidth=1, style=plot.style_linebr)
+plot(keepLevels ? stopPrice : na, "D — Active stop", color=color.new(color.red, 0), linewidth=2, style=plot.style_linebr)
+plot(keepLevels ? target1 : na, "D — Target 1", color=color.new(color.lime, 25), linewidth=1, style=plot.style_linebr)
+plot(keepLevels ? target2 : na, "D — Final target", color=color.new(color.lime, 0), linewidth=2, style=plot.style_linebr)
+
+plotshape(longSignal, title="D confirmed long", style=shape.labelup, location=location.belowbar, color=color.rgb(0, 150, 105), text="D BUY", textcolor=color.white, size=size.tiny)
+plotshape(shortSignal, title="D confirmed short", style=shape.labeldown, location=location.abovebar, color=color.rgb(200, 55, 70), text="D SELL", textcolor=color.white, size=size.tiny)
+plotshape(target1Hit, title="D target 1 reached", style=shape.circle, location=location.abovebar, color=color.lime, text="T1", textcolor=color.black, size=size.tiny)
+plotshape(target2Hit, title="D final target reached", style=shape.diamond, location=location.abovebar, color=color.lime, text="T2", textcolor=color.black, size=size.tiny)
+plotshape(longStop or shortStop, title="D stop touched", style=shape.xcross, location=location.abovebar, color=color.red, text="STOP", textcolor=color.red, size=size.tiny)
+plotshape(longExit or shortExit, title="D structure/trend exit", style=shape.square, location=location.abovebar, color=color.orange, text="EXIT", textcolor=color.orange, size=size.tiny)
+plotshape(longFailed, title="D failed bullish breakout", style=shape.labeldown, location=location.abovebar, color=color.orange, text="FAIL↑", textcolor=color.white, size=size.tiny)
+plotshape(shortFailed, title="D failed bearish breakout", style=shape.labelup, location=location.belowbar, color=color.orange, text="FAIL↓", textcolor=color.white, size=size.tiny)
+
+// Swing levels are display-only and do not look ahead beyond their confirmation.
+plot(swingHigh, "D — Last confirmed swing high", color=color.new(color.red, 70), style=plot.style_stepline, linewidth=1)
+plot(swingLow, "D — Last confirmed swing low", color=color.new(color.green, 70), style=plot.style_stepline, linewidth=1)
+
+// ── Status panel ─────────────────────────────────────────────────────────────
+var table panel = table.new(position.top_right, 2, 8, border_width=1)
+if barstate.islast
+    if showDashboard
+        string trendText = trendUp ? "صاعد" : trendDown ? "هابط" : "محايد"
+        string momText = na(rsi) ? "غير متاح" : rsi > 50 ? "صاعد • RSI " + str.tostring(rsi, "#.0") : rsi < 50 ? "هابط • RSI " + str.tostring(rsi, "#.0") : "محايد • RSI 50"
+        string strengthText = na(adx) ? "غير متاح" : str.tostring(adx, "#.0") + (adxReady ? " • مؤهل" : " • ضعيف")
+        string structureText = na(swingHigh) or na(swingLow) ? "انتظار محاور مؤكدة" : "قمة " + str.tostring(swingHigh, format.mintick) + " / قاع " + str.tostring(swingLow, format.mintick)
+        string tradeText = tradeDir == 1 ? "شراء مفتوح" : tradeDir == -1 ? "بيع مفتوح" : "انتظار"
+        string entryStopText = tradeDir == 0 ? "—" : str.tostring(entryPrice, format.mintick) + " / " + str.tostring(stopPrice, format.mintick)
+        string targetsText = tradeDir == 0 ? "—" : str.tostring(target1, format.mintick) + " / " + str.tostring(target2, format.mintick)
+        string volumeText = not showVolumeContext ? "مخفي" : na(relativeVolume) ? "غير متاح" : str.tostring(relativeVolume, "#.00") + "× متوسط سابق"
+        table.cell(panel, 0, 0, "D", text_color=color.white, bgcolor=color.rgb(26, 35, 51))
+        table.cell(panel, 1, 0, "الاتجاه + الاختراق", text_color=color.white, bgcolor=color.rgb(26, 35, 51))
+        table.cell(panel, 0, 1, "الترند", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 1, trendText, text_color=color.white, bgcolor=trendUp ? color.rgb(0, 125, 90) : trendDown ? color.rgb(165, 45, 55) : color.rgb(70, 75, 85))
+        table.cell(panel, 0, 2, "الزخم", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 2, momText, text_color=color.white, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 0, 3, "قوة الترند", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 3, strengthText, text_color=color.white, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 0, 4, "الهيكل", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 4, structureText, text_color=color.white, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 0, 5, "الصفقة", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 5, tradeText, text_color=color.white, bgcolor=tradeDir == 1 ? color.rgb(0, 125, 90) : tradeDir == -1 ? color.rgb(165, 45, 55) : color.rgb(55, 65, 82))
+        table.cell(panel, 0, 6, "دخول / وقف", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 6, entryStopText, text_color=color.white, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 0, 7, "T1 / T2 • حجم نسبي", text_color=color.silver, bgcolor=color.rgb(35, 44, 59))
+        table.cell(panel, 1, 7, targetsText + " • " + volumeText, text_color=color.white, bgcolor=color.rgb(35, 44, 59))
+    else
+        table.clear(panel, 0, 0, 1, 7)
+
+// ── Alerts: conditions only become true on confirmed chart bars ────────────────
+alertcondition(longSignal, "D — Confirmed BUY", "D confirmed BUY on {{ticker}} {{interval}} close={{close}}")
+alertcondition(shortSignal, "D — Confirmed SELL", "D confirmed SELL on {{ticker}} {{interval}} close={{close}}")
+alertcondition(target1Hit, "D — Target 1 reached", "D Target 1 touched on {{ticker}} {{interval}}. This is an OHLC event, not a guaranteed fill.")
+alertcondition(target2Hit, "D — Final target reached", "D final target touched on {{ticker}} {{interval}}. This is an OHLC event, not a guaranteed fill.")
+alertcondition(longStop or shortStop, "D — Stop touched", "D active stop touched on {{ticker}} {{interval}}. Actual execution may differ.")
+alertcondition(longExit or shortExit, "D — Trend/structure exit", "D trend/structure exit on {{ticker}} {{interval}} close={{close}}")
+alertcondition(longFailed or shortFailed, "D — Failed breakout", "D failed breakout confirmed on {{ticker}} {{interval}} close={{close}}")

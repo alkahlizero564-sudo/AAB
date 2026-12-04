@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../analysis/aab_algo.dart';
+import '../analysis/d_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/zero_one.dart';
 import '../analysis/sm_indicator.dart';
@@ -54,6 +55,7 @@ class AppState extends ChangeNotifier {
   Forecast? forecast; // توصيات الشارت + توقع الشمعة القادمة
   AlgoResult? algo; // مؤشر AAB Algo (تلوين الشموع + خط الاتجاه + مناطق الانعكاس)
   AlgoResult? elgo; // Elgo مستقل بحساسية 2.5؛ دقته غير مثبتة
+  DResult? dResult; // D مستقل: EMA + اختراق هيكل مؤكد + مستويات ATR
   AlkaResult? alka; // مؤشر Alka (شموع الانعكاس عند الدعم/المقاومة و Volume Profile)
   AllResult? allR; // مؤشر ALL (دمج AAB و Alka + فلتر الشمعة الصغيرة)
   ZeroResult? zero; // مؤشر 0.1 (مصيدة سيولة + شمعة رفض)
@@ -582,7 +584,7 @@ class AppState extends ChangeNotifier {
     final rr1 = settings.rr1For(symbol.category), rr2 = settings.rr2;
     final alkaTp1 = settings.alkaTp1;
     final tf0 = tf;
-    (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast) res;
+    (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult) res;
     try {
       res = await Isolate.run(() => _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0));
     } catch (_) {
@@ -607,9 +609,9 @@ class AppState extends ChangeNotifier {
         settings.rr1For(symbol.category), settings.rr2, settings.alkaTp1, tf));
   }
 
-  void _apply((TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast) r) {
+  void _apply((TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult) r) {
     final prev = signal;
-    final (base, fc, al, eg, ak, all, z, mp, fAll) = r;
+    final (base, fc, al, eg, ak, all, z, mp, fAll, d) = r;
     _fAll = fAll;
     alka = ak;
     zero = z;
@@ -631,6 +633,7 @@ class AppState extends ChangeNotifier {
     signal = _unify(base, fc);
     algo = al;
     elgo = eg;
+    dResult = d;
     if (prev != null && prev.direction == signal!.direction) {
       signal!.aiVerdict = prev.aiVerdict;
       signal!.aiComment = prev.aiComment;
@@ -1026,7 +1029,7 @@ class AppState extends ChangeNotifier {
 }
 
 /// كل الحسابات الثقيلة (تعمل داخل Isolate): المحرك القديم، محرك التوصيات، و AAB Algo/Elgo.
-(TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast) _computeAll(List<Candle> c, List<Candle>? htf,
+(TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult) _computeAll(List<Candle> c, List<Candle>? htf,
     AppSettings s, MarketSymbol sym, EngineConfig cfg, double rr1, double rr2, double alkaTp1, String tf) {
   // 1m و5m: إشارات الوقف القريب جداً تُحذف (السبريد يأكلها)
   final ms = c.isEmpty ? 0.0 : minStopFor(tf, c.last.close);
@@ -1035,6 +1038,7 @@ class AppState extends ChangeNotifier {
   final fc = wideForecast(buildForecast(c, rr1: rr1, rr2: rr2, history: hist), ms);
   final al = aabAlgo(c, sens: 2.0, withPanel: false);
   final eg = aabAlgo(c, sens: 2.5, withPanel: false);
+  final d = buildD(c);
   final ak = wideAlka(buildAlka(c, rr1: alkaTp1, rr2: rr2, sym: sym, history: hist), ms);
   // ALL و Mp (وما بُني عليها: النجوم، ST، SM، King): AAB بالإعداد الأصلي الذي تدرّبت عليه النماذج
   final fAll = wideForecast(buildForecast(c, rr1: alkaTp1, rr2: rr2, history: hist), ms);
@@ -1043,7 +1047,7 @@ class AppState extends ChangeNotifier {
   // Mp: ALL + 0.1 (إشارات 0.1 بدون فلتر الشمعة الصغيرة ولها الأولوية)
   var mp = combineAll(c, fAll.signals, fAll.pending, ak.signals, ak.pending, zero: z.signals, zeroPending: z.pending, tag: 'Mp');
   if (s.extraSameDir) mp = _withExtras(c, mp, sym, alkaTp1, rr2, hist);
-  return (base, fc, al, eg, ak, all, z, mp, fAll);
+  return (base, fc, al, eg, ak, all, z, mp, fAll, d);
 }
 
 /// إشارات إضافية في نفس اتجاه الصفقة المفتوحة، بعد أن تحقق TP1 (فتصبح الأولى بلا خطر).
