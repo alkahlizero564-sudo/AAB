@@ -743,7 +743,7 @@ class _ChartScreenState extends State<ChartScreen> {
             final active = result.trades.where((t) => t.exitI < 0).toList();
             if (active.isNotEmpty) {
               final trade = active.last;
-              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • الهدف عند ${st.symbol.fmt(trade.target)}';
+              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • الهدف عند ${st.symbol.fmt(trade.tp3)}';
             }
             final pools = result.pools.where((p) => !p.swept && p.touches >= 2).length;
             return pools == 0 ? 'بانتظار تجمع قمتين أو قاعين مؤكّدين' : '$pools منطقة سيولة غير مسحوبة';
