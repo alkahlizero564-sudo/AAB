@@ -588,9 +588,9 @@ class AppState extends ChangeNotifier {
     final tf0 = tf;
     (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) res;
     try {
-      res = await Isolate.run(() => _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0));
+      res = await Isolate.run(() => _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0, s.loEma50Filter));
     } catch (_) {
-      res = _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0); // احتياط
+      res = _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0, s.loEma50Filter); // احتياط
     }
     _analyzing = false;
     if (gen != _gen) return;
@@ -608,7 +608,7 @@ class AppState extends ChangeNotifier {
   void _analyze() {
     if (candles.isEmpty) return;
     _apply(_computeAll(candles, htf, settings, symbol, EngineConfig.current,
-        settings.rr1For(symbol.category), settings.rr2, settings.alkaTp1, tf));
+        settings.rr1For(symbol.category), settings.rr2, settings.alkaTp1, tf, settings.loEma50Filter));
   }
 
   void _apply((TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) r) {
@@ -1033,7 +1033,7 @@ class AppState extends ChangeNotifier {
 
 /// كل الحسابات الثقيلة (تعمل داخل Isolate): المحرك القديم، محرك التوصيات، و AAB Algo/Elgo.
 (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) _computeAll(List<Candle> c, List<Candle>? htf,
-    AppSettings s, MarketSymbol sym, EngineConfig cfg, double rr1, double rr2, double alkaTp1, String tf) {
+    AppSettings s, MarketSymbol sym, EngineConfig cfg, double rr1, double rr2, double alkaTp1, String tf, bool loEma50Filter) {
   // 1m و5m: إشارات الوقف القريب جداً تُحذف (السبريد يأكلها)
   final ms = c.isEmpty ? 0.0 : minStopFor(tf, c.last.close);
   final base = SignalEngine.analyze(c, htf: htf, s: s, sym: sym, cfg: cfg);
@@ -1042,7 +1042,7 @@ class AppState extends ChangeNotifier {
   final al = aabAlgo(c, sens: 2.0, withPanel: false);
   final eg = aabAlgo(c, sens: 2.5, withPanel: false);
   final d = buildD(c);
-  final lo = buildLo(c);
+  final lo = buildLo(c, useEma50Filter: loEma50Filter);
   final ak = wideAlka(buildAlka(c, rr1: alkaTp1, rr2: rr2, sym: sym, history: hist), ms);
   // ALL و Mp (وما بُني عليها: النجوم، ST، SM، King): AAB بالإعداد الأصلي الذي تدرّبت عليه النماذج
   final fAll = wideForecast(buildForecast(c, rr1: alkaTp1, rr2: rr2, history: hist), ms);

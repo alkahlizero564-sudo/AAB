@@ -61,7 +61,7 @@ class LOResult {
 
 /// LO (Liquidity Observer): confirmed equal-high/low pools and wick-sweep reclaims.
 /// Pivots use left/right confirmation; signals only use completed candles.
-LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
+LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3, bool useEma50Filter = true}) {
   const pivotLeft = 3;
   const pivotRight = 3;
   const atrLen = 14;
@@ -71,6 +71,7 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
   final n = candles.length;
   if (n == 0) return const LOResult([], [], []);
   final atrValues = atr(candles, atrLen);
+  final ema50 = useEma50Filter ? ema([for (final candle in candles) candle.close], 50) : const <double>[];
   final pools = <LiquidityPool>[];
   final trades = <LiquidityTrade>[];
   var activeTrade = -1;
@@ -145,7 +146,8 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
       }
     }
 
-    if (!hadTradeAtStart && activeTrade < 0 && sweptNow.isNotEmpty && !atrValues[i].isNaN && atrValues[i] > 0) {
+    if (!hadTradeAtStart && activeTrade < 0 && sweptNow.isNotEmpty && !atrValues[i].isNaN && atrValues[i] > 0 &&
+        (!useEma50Filter || !ema50[i].isNaN)) {
       // Prefer the strongest pool first when one candle sweeps several zones;
       // use zone tightness and proximity as deterministic tie-breakers.
       sweptNow.sort((a, b) {
@@ -158,20 +160,23 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
       });
       final swept = sweptNow.first;
       final dir = -swept.side;
-      final entry = candles[i].close;
-      final buffer = atrValues[i] * stopAtrBuffer;
-      final stop = dir > 0 ? candles[i].low - buffer : candles[i].high + buffer;
-      final risk = (entry - stop).abs();
-      if (risk > 0) {
-        final trade = LiquidityTrade(
-          i: i,
-          dir: dir,
-          entry: entry,
-          stop: stop,
-          sweptPool: swept.price,
-        );
-        trades.add(trade);
-        activeTrade = trades.length - 1;
+      // BUY only at/above EMA50; SELL only at/below it (signal candle is closed).
+      if (!useEma50Filter || (dir > 0 ? candles[i].close >= ema50[i] : candles[i].close <= ema50[i])) {
+        final entry = candles[i].close;
+        final buffer = atrValues[i] * stopAtrBuffer;
+        final stop = dir > 0 ? candles[i].low - buffer : candles[i].high + buffer;
+        final risk = (entry - stop).abs();
+        if (risk > 0) {
+          final trade = LiquidityTrade(
+            i: i,
+            dir: dir,
+            entry: entry,
+            stop: stop,
+            sweptPool: swept.price,
+          );
+          trades.add(trade);
+          activeTrade = trades.length - 1;
+        }
       }
     }
 

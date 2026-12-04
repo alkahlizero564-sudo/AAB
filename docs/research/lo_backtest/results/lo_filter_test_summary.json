@@ -1,0 +1,341 @@
+{
+  "source": "Binance BTCUSDT spot OHLCV CSV",
+  "interval": "4h",
+  "start": "2021-01-01T00:00:00+00:00",
+  "last_completed_bar_open": "2026-12-04T12:00:00+00:00",
+  "completed_bars": 12982,
+  "development": "signals entered 2021-01-01 through 2024-12-31",
+  "holdout": "signals entered 2025-01-01 through 2026-12-04 (partial year)",
+  "base": "LO strong pool (>=3 touches), confirmed swing pivots, sweep and close reclaim; existing AAB Python backtest rules reproduced for signal generation",
+  "execution": "next-bar open; stop at signal wick +/-0.20 ATR(14); target 3R final exit; 1R/2R/3R milestones; stop-first if stop and target are touched on the same OHLC bar; one open position at a time per filter; skip next-open gaps through stop",
+  "cost": "10bp round-trip sensitivity charged as 0.001*entry/risk, not venue-specific commission/slippage",
+  "filters_tested": [
+    "Baseline LO 3+ touches",
+    "Candle direction confirmation",
+    "Relative volume >=1.20",
+    "Absorption >=55%",
+    "Absorption >=65%",
+    "EMA50 trend alignment",
+    "Sweep depth <=1.5 ATR",
+    "Initial risk 0.30-2.5 ATR",
+    "Combined: absorption55 + EMA50 + candle confirmation"
+  ],
+  "results": {
+    "Baseline LO 3+ touches": {
+      "all": {
+        "trades": 262,
+        "closed": 261,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 52.5,
+        "TP2_before_stop_pct": 35.2,
+        "TP3_before_stop_pct": 27.6,
+        "mean_gross_R": 0.1034,
+        "mean_net_R_10bp": 0.0471,
+        "total_net_R_10bp": 12.29
+      },
+      "development_2021_2024": {
+        "trades": 162,
+        "closed": 162,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 58.0,
+        "TP2_before_stop_pct": 40.1,
+        "TP3_before_stop_pct": 31.5,
+        "mean_gross_R": 0.2593,
+        "mean_net_R_10bp": 0.2097,
+        "total_net_R_10bp": 33.97
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 99,
+        "closed": 99,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 43.4,
+        "TP2_before_stop_pct": 27.3,
+        "TP3_before_stop_pct": 21.2,
+        "mean_gross_R": -0.1515,
+        "mean_net_R_10bp": -0.219,
+        "total_net_R_10bp": -21.68
+      }
+    },
+    "Candle direction confirmation": {
+      "all": {
+        "trades": 224,
+        "closed": 223,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 53.8,
+        "TP2_before_stop_pct": 35.9,
+        "TP3_before_stop_pct": 27.8,
+        "mean_gross_R": 0.1121,
+        "mean_net_R_10bp": 0.0607,
+        "total_net_R_10bp": 13.54
+      },
+      "development_2021_2024": {
+        "trades": 136,
+        "closed": 136,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 59.6,
+        "TP2_before_stop_pct": 41.2,
+        "TP3_before_stop_pct": 31.6,
+        "mean_gross_R": 0.2647,
+        "mean_net_R_10bp": 0.2201,
+        "total_net_R_10bp": 29.93
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 87,
+        "closed": 87,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 44.8,
+        "TP2_before_stop_pct": 27.6,
+        "TP3_before_stop_pct": 21.8,
+        "mean_gross_R": -0.1264,
+        "mean_net_R_10bp": -0.1884,
+        "total_net_R_10bp": -16.39
+      }
+    },
+    "Relative volume >=1.20": {
+      "all": {
+        "trades": 174,
+        "closed": 173,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 48.6,
+        "TP2_before_stop_pct": 31.2,
+        "TP3_before_stop_pct": 24.3,
+        "mean_gross_R": -0.0289,
+        "mean_net_R_10bp": -0.0785,
+        "total_net_R_10bp": -13.58
+      },
+      "development_2021_2024": {
+        "trades": 98,
+        "closed": 98,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 55.1,
+        "TP2_before_stop_pct": 38.8,
+        "TP3_before_stop_pct": 31.6,
+        "mean_gross_R": 0.2653,
+        "mean_net_R_10bp": 0.2228,
+        "total_net_R_10bp": 21.84
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 75,
+        "closed": 75,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 40.0,
+        "TP2_before_stop_pct": 21.3,
+        "TP3_before_stop_pct": 14.7,
+        "mean_gross_R": -0.4133,
+        "mean_net_R_10bp": -0.4722,
+        "total_net_R_10bp": -35.42
+      }
+    },
+    "Absorption >=55%": {
+      "all": {
+        "trades": 246,
+        "closed": 245,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 52.7,
+        "TP2_before_stop_pct": 35.1,
+        "TP3_before_stop_pct": 27.3,
+        "mean_gross_R": 0.0939,
+        "mean_net_R_10bp": 0.0407,
+        "total_net_R_10bp": 9.96
+      },
+      "development_2021_2024": {
+        "trades": 151,
+        "closed": 151,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 58.9,
+        "TP2_before_stop_pct": 41.1,
+        "TP3_before_stop_pct": 31.8,
+        "mean_gross_R": 0.2715,
+        "mean_net_R_10bp": 0.2248,
+        "total_net_R_10bp": 33.95
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 94,
+        "closed": 94,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 42.6,
+        "TP2_before_stop_pct": 25.5,
+        "TP3_before_stop_pct": 20.2,
+        "mean_gross_R": -0.1915,
+        "mean_net_R_10bp": -0.2552,
+        "total_net_R_10bp": -23.99
+      }
+    },
+    "Absorption >=65%": {
+      "all": {
+        "trades": 215,
+        "closed": 214,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 54.2,
+        "TP2_before_stop_pct": 34.6,
+        "TP3_before_stop_pct": 27.6,
+        "mean_gross_R": 0.1028,
+        "mean_net_R_10bp": 0.0527,
+        "total_net_R_10bp": 11.27
+      },
+      "development_2021_2024": {
+        "trades": 130,
+        "closed": 130,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 60.0,
+        "TP2_before_stop_pct": 40.0,
+        "TP3_before_stop_pct": 31.5,
+        "mean_gross_R": 0.2615,
+        "mean_net_R_10bp": 0.2187,
+        "total_net_R_10bp": 28.43
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 84,
+        "closed": 84,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 45.2,
+        "TP2_before_stop_pct": 26.2,
+        "TP3_before_stop_pct": 21.4,
+        "mean_gross_R": -0.1429,
+        "mean_net_R_10bp": -0.2043,
+        "total_net_R_10bp": -17.16
+      }
+    },
+    "EMA50 trend alignment": {
+      "all": {
+        "trades": 128,
+        "closed": 128,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 55.5,
+        "TP2_before_stop_pct": 39.1,
+        "TP3_before_stop_pct": 32.0,
+        "mean_gross_R": 0.2812,
+        "mean_net_R_10bp": 0.2323,
+        "total_net_R_10bp": 29.73
+      },
+      "development_2021_2024": {
+        "trades": 80,
+        "closed": 80,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 60.0,
+        "TP2_before_stop_pct": 46.2,
+        "TP3_before_stop_pct": 37.5,
+        "mean_gross_R": 0.5,
+        "mean_net_R_10bp": 0.4533,
+        "total_net_R_10bp": 36.27
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 48,
+        "closed": 48,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 47.9,
+        "TP2_before_stop_pct": 27.1,
+        "TP3_before_stop_pct": 22.9,
+        "mean_gross_R": -0.0833,
+        "mean_net_R_10bp": -0.1362,
+        "total_net_R_10bp": -6.54
+      }
+    },
+    "Sweep depth <=1.5 ATR": {
+      "all": {
+        "trades": 282,
+        "closed": 281,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 50.2,
+        "TP2_before_stop_pct": 34.5,
+        "TP3_before_stop_pct": 26.3,
+        "mean_gross_R": 0.0534,
+        "mean_net_R_10bp": -0.0062,
+        "total_net_R_10bp": -1.74
+      },
+      "development_2021_2024": {
+        "trades": 172,
+        "closed": 172,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 54.7,
+        "TP2_before_stop_pct": 39.5,
+        "TP3_before_stop_pct": 29.1,
+        "mean_gross_R": 0.1628,
+        "mean_net_R_10bp": 0.1106,
+        "total_net_R_10bp": 19.03
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 109,
+        "closed": 109,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 43.1,
+        "TP2_before_stop_pct": 26.6,
+        "TP3_before_stop_pct": 22.0,
+        "mean_gross_R": -0.1193,
+        "mean_net_R_10bp": -0.1905,
+        "total_net_R_10bp": -20.77
+      }
+    },
+    "Initial risk 0.30-2.5 ATR": {
+      "all": {
+        "trades": 268,
+        "closed": 267,
+        "unresolved": 1,
+        "TP1_before_stop_pct": 51.7,
+        "TP2_before_stop_pct": 34.1,
+        "TP3_before_stop_pct": 27.0,
+        "mean_gross_R": 0.0787,
+        "mean_net_R_10bp": 0.019,
+        "total_net_R_10bp": 5.08
+      },
+      "development_2021_2024": {
+        "trades": 168,
+        "closed": 168,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 53.6,
+        "TP2_before_stop_pct": 35.7,
+        "TP3_before_stop_pct": 28.6,
+        "mean_gross_R": 0.1429,
+        "mean_net_R_10bp": 0.0908,
+        "total_net_R_10bp": 15.26
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 99,
+        "closed": 99,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 48.5,
+        "TP2_before_stop_pct": 31.3,
+        "TP3_before_stop_pct": 24.2,
+        "mean_gross_R": -0.0303,
+        "mean_net_R_10bp": -0.1029,
+        "total_net_R_10bp": -10.18
+      }
+    },
+    "Combined: absorption55 + EMA50 + candle confirmation": {
+      "all": {
+        "trades": 120,
+        "closed": 120,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 55.8,
+        "TP2_before_stop_pct": 40.0,
+        "TP3_before_stop_pct": 33.3,
+        "mean_gross_R": 0.3333,
+        "mean_net_R_10bp": 0.288,
+        "total_net_R_10bp": 34.55
+      },
+      "development_2021_2024": {
+        "trades": 73,
+        "closed": 73,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 61.6,
+        "TP2_before_stop_pct": 47.9,
+        "TP3_before_stop_pct": 39.7,
+        "mean_gross_R": 0.589,
+        "mean_net_R_10bp": 0.5481,
+        "total_net_R_10bp": 40.01
+      },
+      "holdout_2025_to_2026-12-04": {
+        "trades": 47,
+        "closed": 47,
+        "unresolved": 0,
+        "TP1_before_stop_pct": 46.8,
+        "TP2_before_stop_pct": 27.7,
+        "TP3_before_stop_pct": 23.4,
+        "mean_gross_R": -0.0638,
+        "mean_net_R_10bp": -0.1161,
+        "total_net_R_10bp": -5.45
+      }
+    }
+  },
+  "limitations": "Single symbol and timeframe, in-sample candidate screening, no statistical significance test, one exchange; holdout is historical only and no live validation. EMA50 results describe historical candidate screening and do not establish profitability of the integrated app implementation."
+}

@@ -1,0 +1,63 @@
+{
+  "data": "Binance spot BTCUSDT 4h CSV already in repository",
+  "sample_start": "2021-01-01T00:00:00+00:00",
+  "last_completed_bar_open": "2026-12-04T12:00:00+00:00",
+  "bars": 12982,
+  "rules": "Common hypothetical exit for all signals: entry at next bar open after signal; initial stop signal wick +/-0.20 ATR(14); one full exit at fixed 2R; stop-first on same-bar ambiguity; 10bp round-trip cost sensitivity. One position at a time within each method; signals while a prior common-policy position is open are ignored. Open positions marked to market and excluded from closed-trade summary. Signals with next-open gaps through the stop are skipped.",
+  "source_fidelity": {
+    "LO": "local Python reimplementation of app logic, strong >=3 touches",
+    "PhenLabs Balanced fixed proxy": "public Pine source formulas and public settings; fixed Balanced (55%) rather than default Auto-Optimize; no magnet TP3 and common 2R exit",
+    "Metrify raw-sweep proxy": "public sweep description; pivot pools, merge width and scoring/displacement are approximated/disabled; indicator itself does not prescribe a complete trade plan",
+    "Thomas 20-bar proxy": "public sweep description approximated using prior 20-bar high/low, same-color candle; exact Pine defaults unverified"
+  },
+  "results": {
+    "LO": {
+      "signals_tested": 321,
+      "closed": 320,
+      "open_marked_to_market": 1,
+      "tp1_before_stop_pct": 51.6,
+      "tp2_before_stop_pct": 35.0,
+      "win_rate_2R_pct": 35.0,
+      "mean_gross_R": 0.05,
+      "total_gross_R": 16.0,
+      "mean_net_R_10bp": -0.0072,
+      "total_net_R_10bp": -2.29
+    },
+    "PhenLabs Balanced fixed proxy": {
+      "signals_tested": 232,
+      "closed": 232,
+      "open_marked_to_market": 0,
+      "tp1_before_stop_pct": 45.7,
+      "tp2_before_stop_pct": 32.3,
+      "win_rate_2R_pct": 32.3,
+      "mean_gross_R": -0.0302,
+      "total_gross_R": -7.0,
+      "mean_net_R_10bp": -0.0979,
+      "total_net_R_10bp": -22.71
+    },
+    "Metrify raw-sweep proxy": {
+      "signals_tested": 252,
+      "closed": 252,
+      "open_marked_to_market": 0,
+      "tp1_before_stop_pct": 42.1,
+      "tp2_before_stop_pct": 32.9,
+      "win_rate_2R_pct": 32.9,
+      "mean_gross_R": -0.0119,
+      "total_gross_R": -3.0,
+      "mean_net_R_10bp": -0.082,
+      "total_net_R_10bp": -20.67
+    },
+    "Thomas 20-bar proxy": {
+      "signals_tested": 452,
+      "closed": 451,
+      "open_marked_to_market": 1,
+      "tp1_before_stop_pct": 49.4,
+      "tp2_before_stop_pct": 35.7,
+      "win_rate_2R_pct": 35.7,
+      "mean_gross_R": 0.071,
+      "total_gross_R": 32.0,
+      "mean_net_R_10bp": 0.0086,
+      "total_net_R_10bp": 3.89
+    }
+  }
+}

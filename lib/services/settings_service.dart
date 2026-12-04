@@ -16,6 +16,7 @@ class AppSettings {
   double alkaTp1; // هدف Alka الأول بوحدات R (الافتراضي 1R: الأفضل بعد السبريد)
   bool extraSameDir; // خيار: إشارات إضافية في نفس الاتجاه بعد TP1 للصفقة المفتوحة
   bool autoHideWeak; // إخفاء إشارات المؤشر الضعيف حالياً على السوق (🔴) تلقائياً
+  bool loEma50Filter; // فلتر اتجاه EMA 50 لإشارات LO
   String source; // auto | twelve | tiingo
   String geminiModel;
 
@@ -36,6 +37,7 @@ class AppSettings {
     this.metalTp07 = false,
     this.alkaTp1 = 1.0,
     this.autoHideWeak = true,
+    this.loEma50Filter = true,
     this.extraSameDir = false,
     this.source = 'auto',
     this.geminiModel = 'gemini-2.5-flash',
@@ -84,6 +86,7 @@ class AppSettings {
       metalTp07: (p.getInt('tpv') ?? 1) >= 2 ? (p.getBool('metalTp07') ?? false) : false,
       alkaTp1: (p.getInt('tpv') ?? 1) >= 2 ? (p.getDouble('alkaTp1') ?? 1.0) : 1.0,
       autoHideWeak: p.getBool('autoHideWeak') ?? true,
+      loEma50Filter: p.getBool('loEma50Filter') ?? true,
       extraSameDir: p.getBool('extraSameDir') ?? false,
       source: p.getString('source') ?? 'auto',
       geminiModel: p.getString('geminiModel') ?? 'gemini-2.5-flash',
@@ -112,6 +115,7 @@ class AppSettings {
     await p.setDouble('alkaTp1', alkaTp1);
     await p.setInt('tpv', 2);
     await p.setBool('autoHideWeak', autoHideWeak);
+    await p.setBool('loEma50Filter', loEma50Filter);
     await p.remove('twoEngines');
     await p.setBool('extraSameDir', extraSameDir);
     await p.setString('source', source);

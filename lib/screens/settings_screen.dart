@@ -22,7 +22,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late int cePeriod, pollSec;
   late bool useAi, liveWs, metalTp07;
   late double alkaTp1;
-  late bool autoHideWeak;
+  late bool autoHideWeak, loEma50Filter;
   late String source;
 
   bool _synced = false;
@@ -62,6 +62,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     metalTp07 = s.metalTp07;
     alkaTp1 = s.alkaTp1;
     autoHideWeak = s.autoHideWeak;
+    loEma50Filter = s.loEma50Filter;
     source = s.source;
   }
 
@@ -99,6 +100,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       metalTp07: metalTp07,
       alkaTp1: alkaTp1,
       autoHideWeak: autoHideWeak,
+      loEma50Filter: loEma50Filter,
       extraSameDir: old.extraSameDir,
       source: source,
       geminiModel: model.text.trim().isEmpty ? 'gemini-2.5-flash' : model.text,
@@ -312,6 +314,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _switch('إخفاء المؤشر الضعيف حالياً تلقائياً',
               'إذا كان مؤشر ضعيفاً على السوق والفريم الحاليين (آخر 5000 شمعة، 30 صفقة فأكثر) تُخفى إشاراته مع زر لإظهارها',
               autoHideWeak, (v) => setState(() => autoHideWeak = v)),
+          _switch('فلتر اتجاه EMA 50 لإشارات LO',
+              'مفعّل افتراضياً: الشراء عند الإغلاق فوق EMA50 والبيع تحته. يعتمد على الشموع المغلقة فقط؛ النتيجة التاريخية تحسنت نسبيًا لكنها لا تثبت الربحية.',
+              loEma50Filter, (v) => setState(() => loEma50Filter = v)),
         ]),
         _section(Icons.exit_to_app_rounded, 'Chandelier Exit (الوقف المتحرك)', 'الفترة $cePeriod • المضاعف ${ceMult.toStringAsFixed(1)}', [
           _slider('فترة ATR', cePeriod.toDouble(), 1, 50, 49, (v) => '${v.round()}', (v) => setState(() => cePeriod = v.round())),
