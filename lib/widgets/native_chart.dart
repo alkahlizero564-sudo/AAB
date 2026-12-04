@@ -57,6 +57,7 @@ class ChartLayers {
   bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
   bool zaZDirection = false; // محاذاة إشارة ZA مع حالة الدوائر المؤكدة
   bool zaNearSwing = false; // دخول قريب من قمة/قاع آخر 5 شموع ضمن 0.75 ATR
+  bool liquidity = false; // مؤشر السيولة المستقل: سحب + رفض + سياق
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
@@ -69,6 +70,7 @@ class ChartLayers {
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib, 'zaVp': zaVp, 'zaStructure': zaStructure,
         'zaCandle': zaCandle, 'zaZDirection': zaZDirection, 'zaNearSwing': zaNearSwing,
+        'liquidity': liquidity,
         'structureDots': structureDots, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
@@ -83,6 +85,7 @@ class ChartLayers {
     zaStructure = b('zaStructure', zaStructure); zaCandle = b('zaCandle', zaCandle);
     zaZDirection = b('zaZDirection', false);
     zaNearSwing = b('zaNearSwing', false);
+    liquidity = b('liquidity', liquidity);
     structureDots = b('structureDots', structureDots);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
@@ -129,6 +132,7 @@ class ChartLayers {
     ..zaCandle = zaCandle
     ..zaZDirection = zaZDirection
     ..zaNearSwing = zaNearSwing
+    ..liquidity = liquidity
     ..structureDots = structureDots
     ..tz = tz
     ..type = type
@@ -180,6 +184,7 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? zMarks; // علامات Z
   final ZResult? zRes; // مستويات Z الحالية (دخول/وقف/أهداف)
   final List<ChartMark>? zaMarks; // إشارات ZA المؤكدة عند إغلاق الشمعة
+  final List<ChartMark>? liquidityMarks; // علامات مؤشر السيولة المستقل
   final MarketSymbol sym;
   final String tf;
   final ChartLayers layers;
@@ -212,6 +217,7 @@ class NativeChart extends StatefulWidget {
     this.zMarks,
     this.zRes,
     this.zaMarks,
+    this.liquidityMarks,
     this.onSelect,
     this.repaint,
     required this.sym,
@@ -430,7 +436,7 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.liquidityMarks),
             ),
           ),
         ),
@@ -514,8 +520,9 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zm;
   final ZResult? zres;
   final List<ChartMark>? zam;
+  final List<ChartMark>? liquidity;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.liquidity])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -1327,6 +1334,38 @@ class _Painter extends CustomPainter {
             ..close();
           canvas.drawPath(path, Paint()..color = col);
           _txt(canvas, 'ZA بيع', Offset(x - 20, y - 22), color: col, size: 9, bold: true, rtl: true);
+        }
+      }
+    }
+
+    // ── مؤشر السيولة المستقل: أخضر «سيولة شراء» وأحمر «سيولة بيع»
+    if (L.liquidity && liquidity != null && liquidity!.isNotEmpty) {
+      for (final m in liquidity!) {
+        final idx = _idxOf(m.ts);
+        if (idx < i0 || idx > i1 || c[idx].ts != m.ts) continue;
+        final x = xOf(idx.toDouble());
+        final col = m.bias > 0 ? _up : _down;
+        final path = Path();
+        if (m.bias > 0) {
+          final y = yOf(c[idx].low) + 37;
+          path
+            ..moveTo(x, y)
+            ..lineTo(x - 7, y + 11)
+            ..lineTo(x + 7, y + 11)
+            ..close();
+          canvas.drawPath(path, Paint()..color = col);
+          _txt(canvas, 'سيولة شراء', Offset(x - 25, y + 12),
+              color: col, size: 9, bold: true, rtl: true);
+        } else {
+          final y = yOf(c[idx].high) - 37;
+          path
+            ..moveTo(x, y)
+            ..lineTo(x - 7, y - 11)
+            ..lineTo(x + 7, y - 11)
+            ..close();
+          canvas.drawPath(path, Paint()..color = col);
+          _txt(canvas, 'سيولة بيع', Offset(x - 25, y - 24),
+              color: col, size: 9, bold: true, rtl: true);
         }
       }
     }

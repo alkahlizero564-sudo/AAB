@@ -10,6 +10,7 @@ import '../analysis/benchmark.dart';
 import '../analysis/chart_reader.dart';
 import '../analysis/forecast.dart';
 import '../analysis/health.dart';
+import '../analysis/liquidity_indicator.dart';
 import '../analysis/trade_check.dart';
 import '../analysis/lt_indicator.dart';
 import '../widgets/z_widgets.dart';
@@ -433,6 +434,14 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
+          name: 'السيولة',
+          emoji: '💧',
+          desc: 'مؤشر مستقل: سحب مستوى ثم رفض وتأكيد سياقي تلقائي؛ أخضر شراء وأحمر بيع',
+          health: null,
+          on: layers.liquidity,
+          toggle: () => layers.liquidity = !layers.liquidity
+        ),
+        (
           name: 'ZA',
           emoji: '🎯',
           desc: 'سحب سيولة + رفض FVG/OB؛ ويمكن تأكيد الاتجاه بدوائر الهيكل أو فلاتر أخرى',
@@ -690,7 +699,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['السيولة', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -700,7 +709,7 @@ class _ChartScreenState extends State<ChartScreen> {
         const freq = <String, int>{
           'Fast': 3, 'الإجماع': 3, 'Mp': 3,
           'King': 2, 'MTF': 2, 'SM': 2, 'نجوم': 2, 'PQ': 2, 'ST': 2, 'ALL': 2, 'Alka': 2,
-          'Z': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
+          'Z': 2, 'السيولة': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
         };
         // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
         void preset(Set<String> names) {
@@ -713,6 +722,18 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
+          if (x.name == 'السيولة') {
+            final marks = liquidityChartMarks(st.candles);
+            if (marks.isEmpty) return 'لا توجد إشارة على الشموع المعروضة';
+            final buys = marks.where((m) => m.bias > 0).length;
+            final sells = marks.length - buys;
+            final latestClosedTs = st.candles.length > 1 ? st.candles[st.candles.length - 2].ts : -1;
+            final last = marks.last;
+            final status = last.ts == latestClosedTs
+                ? (last.bias > 0 ? 'آخر شمعة: سيولة شراء' : 'آخر شمعة: سيولة بيع')
+                : 'لا إشارة على آخر شمعة مغلقة';
+            return '$status • تاريخياً: $buys شراء / $sells بيع';
+          }
           if (x.name == 'ZA') {
             return zaResultFor(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)?.status ?? 'جاري حساب ZA…';
           }
@@ -1532,6 +1553,7 @@ class _ChartScreenState extends State<ChartScreen> {
               zMarks: layers.zz ? zChartMarks(st) : null,
               zRes: layers.zz ? zResultFor(st) : null,
               zaMarks: layers.za ? zaChartMarks(st, requireFib: layers.zaFib, requireVolumeProfile: layers.zaVp, requireStructure: layers.zaStructure, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing) : null,
+              liquidityMarks: layers.liquidity ? liquidityChartMarks(st.candles) : null,
               allR: st.allV,
               repaint: st.liveTick,
               sym: st.symbol,
