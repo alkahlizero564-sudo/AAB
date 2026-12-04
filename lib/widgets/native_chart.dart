@@ -392,64 +392,41 @@ class _NativeChartState extends State<NativeChart>
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, box) {
-        _chartW = math.max(1.0, box.maxWidth - _Painter.axisW);
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: GestureDetector(
-                onScaleStart: (d) {
-                  _stopFling();
-                  _baseVisible = visible;
-                  _baseYZoom = yZoom;
-                  _axisDrag =
-                      d.pointerCount == 1 && d.localFocalPoint.dx > _chartW;
-                },
-                onScaleUpdate: (d) {
-                  final n = widget.candles.length;
-                  setState(() {
-                    if (_axisDrag) {
-                      // سحب عمودي على محور السعر = تكبير/تصغير السعر
-                      yZoom = (yZoom * math.exp(d.focalPointDelta.dy / 150))
-                          .clamp(0.2, 6.0)
-                          .toDouble();
-                      return;
-                    }
-                    final barW0 = _chartW / visible;
-                    if (d.pointerCount >= 2) {
-                      // تكبير حول نقطة الإصبعين: الشمعة تحت الأصابع تبقى مكانها
-                      final fx = d.localFocalPoint.dx.clamp(0.0, _chartW);
-                      final right0 = n - 1 - shift;
-                      final left0 = right0 - visible + 1;
-                      final idxF = left0 + fx / barW0 - 0.5;
-                      visible = (_baseVisible / d.horizontalScale)
-                          .clamp(20.0, 320.0)
-                          .toDouble();
-                      final bw = _chartW / visible;
-                      final left1 = idxF - fx / bw + 0.5;
-                      shift = n - 1 - (left1 + visible - 1);
-                      if (d.verticalScale > 0 &&
-                          (d.verticalScale - 1).abs() > 0.15 &&
-                          (d.horizontalScale - 1).abs() < 0.05) {
-                        yZoom = (_baseYZoom / d.verticalScale)
-                            .clamp(0.2, 6.0)
-                            .toDouble();
-                      }
-                    }
-                    final barW = _chartW / visible;
-                    shift = (shift + d.focalPointDelta.dx / barW)
-                        .clamp(-12.0, _maxShift)
-                        .toDouble();
-                  });
-                },
-                onScaleEnd: (d) {
-                  if (_axisDrag || d.pointerCount > 0) return;
-                  final barW = _chartW / visible;
-                  _vel = d.velocity.pixelsPerSecond.dx / barW;
-                  if (_vel.abs() > 8) {
-                    _lastTick = Duration.zero;
-                    _ticker.start();
+    return LayoutBuilder(builder: (context, box) {
+      _chartW = math.max(1.0, box.maxWidth - _Painter.axisW);
+      return Stack(children: [
+        Positioned.fill(
+          child: GestureDetector(
+            onScaleStart: (d) {
+              _stopFling();
+              _baseVisible = visible;
+              _baseYZoom = yZoom;
+              _axisDrag = d.pointerCount == 1 && d.localFocalPoint.dx > _chartW;
+            },
+            onScaleUpdate: (d) {
+              final n = widget.candles.length;
+              setState(() {
+                if (_axisDrag) {
+                  // سحب عمودي على محور السعر = تكبير/تصغير السعر
+                  yZoom = (yZoom * math.exp(d.focalPointDelta.dy / 150))
+                      .clamp(0.2, 6.0)
+                      .toDouble();
+                  return;
+                }
+                final barW0 = _chartW / visible;
+                if (d.pointerCount >= 2) {
+                  // تكبير حول نقطة الإصبعين: الشمعة تحت الأصابع تبقى مكانها
+                  final fx = d.localFocalPoint.dx.clamp(0.0, _chartW);
+                  final right0 = n - 1 - shift;
+                  final left0 = right0 - visible + 1;
+                  final idxF = left0 + fx / barW0 - 0.5;
+                  visible = (_baseVisible / d.horizontalScale).clamp(20.0, 320.0).toDouble();
+                  final bw = _chartW / visible;
+                  final left1 = idxF - fx / bw + 0.5;
+                  shift = n - 1 - (left1 + visible - 1);
+                  if (d.verticalScale > 0 && (d.verticalScale - 1).abs() > 0.15 &&
+                      (d.horizontalScale - 1).abs() < 0.05) {
+                    yZoom = (_baseYZoom / d.verticalScale).clamp(0.2, 6.0).toDouble();
                   }
                 }
                 final barW = _chartW / visible;
@@ -507,74 +484,27 @@ class _NativeChartState extends State<NativeChart>
                 ),
               ),
             ),
-            // زر الرجوع لآخر سعر عند التمرير للخلف
-            if (shift > 4)
-              Positioned(
-                right: _Painter.axisW + 8,
-                bottom: _Painter.timeH + 8,
-                child: Material(
-                  color: AppColors.card.withOpacity(0.92),
-                  shape: const StadiumBorder(
-                    side: BorderSide(color: AppColors.border),
-                  ),
-                  child: InkWell(
-                    customBorder: const StadiumBorder(),
-                    onTap: () => _goHome(),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'آخر سعر',
-                            style: TextStyle(
-                              color: AppColors.text,
-                              fontSize: 11,
-                            ),
-                          ),
-                          SizedBox(width: 4),
-                          Icon(
-                            Icons.keyboard_double_arrow_right,
-                            size: 16,
-                            color: AppColors.accent,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+          ),
+        // الضغط مطولاً يُبقي المؤشر ظاهراً؛ زر لإخفائه
+        if (cross != null)
+          Positioned(
+            left: 6,
+            bottom: _Painter.timeH + 8,
+            child: Material(
+              color: AppColors.card.withOpacity(0.92),
+              shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => setState(() => _setCross(null)),
+                child: const Padding(
+                  padding: EdgeInsets.all(6),
+                  child: Icon(Icons.close, size: 16, color: AppColors.muted),
                 ),
               ),
-            // الضغط مطولاً يُبقي المؤشر ظاهراً؛ زر لإخفائه
-            if (cross != null)
-              Positioned(
-                left: 6,
-                bottom: _Painter.timeH + 8,
-                child: Material(
-                  color: AppColors.card.withOpacity(0.92),
-                  shape: const CircleBorder(
-                    side: BorderSide(color: AppColors.border),
-                  ),
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => setState(() => _setCross(null)),
-                    child: const Padding(
-                      padding: EdgeInsets.all(6),
-                      child: Icon(
-                        Icons.close,
-                        size: 16,
-                        color: AppColors.muted,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
+            ),
+          ),
+      ]);
+    });
   }
 }
 

@@ -1062,457 +1062,152 @@ class _ChartScreenState extends State<ChartScreen> {
             0 => ('نادرة', AppColors.muted),
             _ => ('خريطة', AppColors.muted),
           };
-          final byName = {for (final x in inds) x.name: x};
-          const groups = <(String, String, IconData, List<String>)>[
-            (
-              'ابدأ هنا',
-              'مؤشرات مستقلة قابلة للتشغيل',
-              Icons.emoji_events_rounded,
-              ['ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF'],
-            ),
-            (
-              'دقة عالية',
-              'إشارات أقل لكن أدق',
-              Icons.verified_rounded,
-              ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM'],
-            ),
-            (
-              'المناطق والخرائط',
-              'أين يتجه السعر',
-              Icons.map_rounded,
-              ['TZ', 'FZ', 'Q'],
-            ),
-            (
-              'بعيد المدى',
-              'للاستثمار على الفريم اليومي',
-              Icons.landscape_rounded,
-              ['LT'],
-            ),
-            (
-              'الأساسية',
-              'المؤشرات التي بُني منها الذكاء',
-              Icons.layers_rounded,
-              ['Mp', 'ALL', 'Alka', '0.1'],
-            ),
-          ];
-          // كم إشارة يعطي كل مؤشر
-          const freq = <String, int>{
-            'Fast': 3,
-            'الإجماع': 3,
-            'Mp': 3,
-            'King': 2,
-            'MTF': 2,
-            'SM': 2,
-            'نجوم': 2,
-            'PQ': 2,
-            'ST': 2,
-            'ALL': 2,
-            'Alka': 2,
-            'Z': 2,
-            'ZA': 1,
-            'AK': 1,
-            'KM': 1,
-            'AAB': 1,
-            'DM': 1,
-            'FZ': 1,
-            '0.1': 1,
-            'LT': 0,
-          };
-          // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
-          void preset(Set<String> names) {
-            setState(() {
-              for (final x in inds) {
-                if (names.contains(x.name) != x.on) x.toggle();
-              }
-            });
-            setSheet(() {});
-          }
-
-          String live(
-            ({
-              String name,
-              String emoji,
-              String desc,
-              IndHealth? health,
-              bool on,
-              VoidCallback toggle,
-            })
-            x,
-          ) {
-            final h = x.health;
-            if (x.name == 'ZA') {
-              return zaResultFor(st)?.status ??
-                  'جاري حساب ZA…';
-            }
-            if (x.name == 'Z') {
-              final zr = zResultFor(st);
-              if (zr == null) return 'جاري الحساب…';
-              if (zr.lean == 0) return 'جاري الحساب…';
-              if (zr.signal == 0 && zr.quality == 0)
-                return 'لا إشارة الآن (الشروط غير متحققة)';
-              return zr.reliable
-                  ? 'مثبت على بيانات لم تُستخدم في الاختيار'
-                  : 'لم يثبت تفوقه بعد على هذا الفريم';
-            }
-            if (x.name == 'نجوم')
-              return st.starMin == 0
-                  ? 'يظهر: كل الإشارات'
-                  : 'يظهر: ${st.starMin} نجوم فما فوق';
-            if (x.name == 'LT') return _ltStatus(st);
-            if (x.name == 'TZ') {
-              final td = trendZoneCached(st.candles);
-              if (td.zone.isEmpty) return 'جاري الحساب…';
-              final fc = futureChannels(st.candles);
-              final now = fc.isEmpty ? td.zone.last : fc.last.dir;
-              return now > 0
-                  ? 'الآن: السوق صاعد 🟢'
-                  : now < 0
-                  ? 'الآن: السوق هابط 🔴'
-                  : 'الآن: السوق متذبذب';
-            }
-            if (x.name == 'Q') {
-              final q = st.qR;
-              if (q == null) return 'جاري الحساب…';
-              return 'السوق ${q.regimeAr} • ${q.leanUp
-                  ? 'أقرب للصعود'
-                  : q.leanDown
-                  ? 'أقرب للهبوط'
-                  : 'الاتجاه غير واضح'}';
-            }
-            if (x.name == 'PQ') {
-              return st.pqV == null || st.pqV!.closed == 0
-                  ? 'جاري الحساب…'
-                  : 'الآن ${(st.pqV!.winRate * 100).toStringAsFixed(0)}% من ${st.pqV!.closed}';
-            }
-            if (x.name == 'MTF' && !st.mtfOn) return 'شغّله ليظهر أداؤه الآن';
-            if (x.name == 'Fast' && !st.fastOn) return 'شغّله ليظهر أداؤه الآن';
-            if (h == null) return 'جاري الحساب…';
-            if (h.trades < 20) return 'عينة صغيرة (${h.trades} صفقة)';
-            return 'الآن ${(h.winRate * 100).toStringAsFixed(0)}% من ${h.trades} صفقة';
-          }
-
-          Widget card(
-            ({
-              String name,
-              String emoji,
-              String desc,
-              IndHealth? health,
-              bool on,
-              VoidCallback toggle,
-            })
-            x,
-          ) {
-            final h = x.health;
-            final col = x.name == 'LT'
-                ? ((st.ltR?.signals.any((s) => s.exitI < 0) ?? false)
-                      ? AppColors.up
-                      : AppColors.muted)
-                : switch (h?.light) {
-                    'green' => AppColors.up,
-                    'yellow' => AppColors.gold,
-                    'red' => AppColors.down,
-                    _ => AppColors.muted,
-                  };
-            final hasAcc = acc.containsKey(x.name);
-            final a = acc[x.name] ?? 50;
-            final barCol = a >= 60
-                ? AppColors.up
-                : a >= 55
-                ? AppColors.gold
-                : AppColors.muted;
-            final f = freq[x.name];
-            final (fTxt, fCol) = switch (f) {
-              3 => ('إشارات كثيرة', AppColors.up),
-              2 => ('متوسطة', AppColors.gold),
-              1 => ('قليلة', AppColors.accent),
-              0 => ('نادرة', AppColors.muted),
-              _ => ('خريطة', AppColors.muted),
-            };
-            return AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              decoration: BoxDecoration(
-                gradient: x.on
-                    ? const LinearGradient(
-                        colors: [Color(0xFF241F12), AppColors.card],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
-                      )
-                    : null,
-                color: x.on ? null : AppColors.card,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: x.on ? AppColors.gold : AppColors.border,
-                  width: x.on ? 1.4 : 0.8,
-                ),
-                boxShadow: x.on
-                    ? [
-                        BoxShadow(
-                          color: AppColors.gold.withOpacity(0.15),
-                          blurRadius: 12,
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    setState(x.toggle);
-                    setSheet(() {});
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Text(x.emoji, style: const TextStyle(fontSize: 14)),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                x.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: x.on ? AppColors.gold : AppColors.text,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            // مفتاح تشغيل صغير
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              width: 34,
-                              height: 19,
-                              padding: const EdgeInsets.all(2),
-                              alignment: x.on
-                                  ? AlignmentDirectional.centerStart
-                                  : AlignmentDirectional.centerEnd,
-                              decoration: BoxDecoration(
-                                color: x.on
-                                    ? AppColors.gold
-                                    : AppColors.surface,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: x.on
-                                      ? AppColors.gold
-                                      : AppColors.border,
-                                ),
-                              ),
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: x.on
-                                      ? AppColors.onAccent
-                                      : AppColors.muted,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 3),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1,
-                          ),
-                          decoration: BoxDecoration(
-                            color: fCol.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            fTxt,
-                            style: TextStyle(
-                              color: fCol,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          x.desc,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 10.5,
-                            height: 1.3,
-                          ),
-                        ),
-                        const Spacer(),
-                        // شريط الدقة (50% → 70%)
-                        if (hasAcc)
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
-                                  child: LinearProgressIndicator(
-                                    value: ((a - 50) / 20)
-                                        .clamp(0.02, 1.0)
-                                        .toDouble(),
-                                    minHeight: 5,
-                                    backgroundColor: AppColors.surface,
-                                    valueColor: AlwaysStoppedAnimation(barCol),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
-                                style: TextStyle(
-                                  color: barCol,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: col,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
-                                live(x),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: col,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }
-
-          Widget grid(List<String> names) => GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.25,
-            children: [
-              for (final n in names)
-                if (byName[n] != null) card(byName[n]!),
-            ],
-          );
-          Widget optBox(List<Widget> kids) => Container(
-            margin: const EdgeInsets.only(top: 8),
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: AppColors.gold.withOpacity(0.4),
-                width: 0.8,
-              ),
+              gradient: x.on
+                  ? const LinearGradient(colors: [Color(0xFF241F12), AppColors.card], begin: Alignment.topRight, end: Alignment.bottomLeft)
+                  : null,
+              color: x.on ? null : AppColors.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: x.on ? AppColors.gold : AppColors.border, width: x.on ? 1.4 : 0.8),
+              boxShadow: x.on ? [BoxShadow(color: AppColors.gold.withOpacity(0.15), blurRadius: 12)] : null,
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: kids,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  setState(x.toggle);
+                  setSheet(() {});
+                },
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Text(x.emoji, style: const TextStyle(fontSize: 14)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(x.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: x.on ? AppColors.gold : AppColors.text, fontSize: 15, fontWeight: FontWeight.w900)),
+                      ),
+                      // مفتاح تشغيل صغير
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 34,
+                        height: 19,
+                        padding: const EdgeInsets.all(2),
+                        alignment: x.on ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
+                        decoration: BoxDecoration(
+                          color: x.on ? AppColors.gold : AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: x.on ? AppColors.gold : AppColors.border),
+                        ),
+                        child: Container(
+                          width: 14,
+                          height: 14,
+                          decoration: BoxDecoration(color: x.on ? AppColors.onAccent : AppColors.muted, shape: BoxShape.circle),
+                        ),
+                      ),
+                    ]),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: fCol.withOpacity(0.14), borderRadius: BorderRadius.circular(6)),
+                      child: Text(fTxt, style: TextStyle(color: fCol, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(x.desc,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.3)),
+                    const Spacer(),
+                    // شريط الدقة (50% → 70%)
+                    if (hasAcc) Row(children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(3),
+                          child: LinearProgressIndicator(
+                            value: ((a - 50) / 20).clamp(0.02, 1.0).toDouble(),
+                            minHeight: 5,
+                            backgroundColor: AppColors.surface,
+                            valueColor: AlwaysStoppedAnimation(barCol),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Text('${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
+                          style: TextStyle(color: barCol, fontSize: 11.5, fontWeight: FontWeight.w900)),
+                    ]),
+                    const SizedBox(height: 4),
+                    Row(children: [
+                      Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
+                      const SizedBox(width: 5),
+                      Expanded(
+                        child: Text(live(x),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: col, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                      ),
+                    ]),
+                  ]),
+                ),
+              ),
             ),
           );
-          final onCount = inds.where((x) => x.on).length;
-          // King: بدل الاختيار — نجوم على كل إشارة حسب قوتها
-          final kingOpts = optBox([
-            const Text(
-              'نجوم King = قوة الإشارة',
-              style: TextStyle(
-                color: AppColors.text,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
+        }
+
+        Widget grid(List<String> names) => GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: 8,
+              crossAxisSpacing: 8,
+              childAspectRatio: 1.25,
+              children: [for (final n in names) if (byName[n] != null) card(byName[n]!)],
+            );
+        Widget optBox(List<Widget> kids) => Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.gold.withOpacity(0.4), width: 0.8),
               ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: kids),
+            );
+        final onCount = inds.where((x) => x.on).length;
+        // King: بدل الاختيار — نجوم على كل إشارة حسب قوتها
+        final kingOpts = optBox([
+          const Text('نجوم King = قوة الإشارة', style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          for (final (st0, acc, lt) in const [('⭐', '56%', '64%'), ('⭐⭐', '61%', '67%'), ('⭐⭐⭐', '64%', '74%')])
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(children: [
+                SizedBox(width: 52, child: Text(st0, style: const TextStyle(fontSize: 12))),
+                Text('الدقة ~$acc', style: const TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text('1M/5M ~$lt', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+              ]),
             ),
-            const SizedBox(height: 6),
-            for (final (st0, acc, lt) in const [
-              ('⭐', '56%', '64%'),
-              ('⭐⭐', '61%', '67%'),
-              ('⭐⭐⭐', '64%', '74%'),
-            ])
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  children: [
-                    SizedBox(
-                      width: 52,
-                      child: Text(st0, style: const TextStyle(fontSize: 12)),
-                    ),
-                    Text(
-                      'الدقة ~$acc',
-                      style: const TextStyle(
-                        color: AppColors.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '1M/5M ~$lt',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const Text(
-              'كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 11,
-                height: 1.4,
-              ),
-            ),
-          ]);
-          final starOpts = optBox([
-            Row(
-              children: [
-                const Text(
-                  'أقل عدد نجوم:',
-                  style: TextStyle(
-                    color: AppColors.text,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _seg(
-                  const [('0', 'الكل'), ('1', '1'), ('2', '2'), ('3', '3')],
-                  '${st.starMin}',
-                  (v) {
-                    st.setStarMin(int.parse(v));
-                    setSheet(() {});
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-          ]);
+          const Text('كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
+              style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+        ]);
+        final starOpts = optBox([
+          Row(children: [
+            const Text('أقل عدد نجوم:', style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+            const SizedBox(width: 8),
+            _seg(const [('0', 'الكل'), ('1', '1'), ('2', '2'), ('3', '3')], '${st.starMin}', (v) {
+              st.setStarMin(int.parse(v));
+              setSheet(() {});
+            }),
+          ]),
+          const SizedBox(height: 6),
+        ]);
           final zaOpts = optBox([
             const Text(
               'منطق ZA الثابت — بلا مرشحات اختيارية',
@@ -1542,207 +1237,101 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
           ]);
 
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.85,
-            maxChildSize: 0.95,
-            builder: (_, ctl) => ListView(
-              controller: ctl,
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.border,
-                      borderRadius: BorderRadius.circular(2),
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.85,
+          maxChildSize: 0.95,
+          builder: (_, ctl) => ListView(
+            controller: ctl,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+            children: [
+              Center(
+                child: Container(
+                    width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+              ),
+              const SizedBox(height: 10),
+              Row(children: [
+                const Icon(Icons.auto_graph_rounded, color: AppColors.gold, size: 22),
+                const SizedBox(width: 8),
+                const Text('المؤشرات', style: TextStyle(color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(width: 8),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.gold.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
+                  child: Text('مشغّل: $onCount', style: const TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800)),
+                ),
+                if (onCount > 0)
+                  TextButton(
+                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 30)),
+                    onPressed: () {
+                      setState(() {
+                        for (final x in inds) {
+                          if (x.on) x.toggle();
+                        }
+                      });
+                      setSheet(() {});
+                    },
+                    child: const Text('إيقاف الكل', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                  ),
+              ]),
+              const SizedBox(height: 4),
+              Text('${st.symbol.code} • ${st.tf.toUpperCase()} — النسبة = دقته في الاختبار على سنين لم يرها. السطر الملوّن = أداؤه الآن على هذا السوق.',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+              const SizedBox(height: 10),
+              // أوضاع جاهزة بلمسة
+              Row(children: [
+                for (final (name, sub, icon, names) in <(String, String, IconData, Set<String>)>[
+                  ('الأدق', 'AK + KM', Icons.gps_fixed_rounded, {'AK', 'KM'}),
+                  ('متوازن', 'King + MTF', Icons.balance_rounded, {'King', 'MTF'}),
+                  ('إشارات كثيرة', 'الإجماع + Fast', Icons.bolt_rounded, {'الإجماع', 'Fast'}),
+                ])
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: Material(
+                        color: AppColors.card,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11), side: BorderSide(color: AppColors.gold.withOpacity(0.5), width: 0.9)),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(11),
+                          onTap: () => preset(names),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                            child: Column(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(icon, size: 19, color: AppColors.gold),
+                              const SizedBox(height: 2),
+                              Text(name, style: const TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+                              Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 9.5)),
+                            ]),
+                          ),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_graph_rounded,
-                      color: AppColors.gold,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 8),
-                    const Text(
-                      'المؤشرات',
-                      style: TextStyle(
-                        color: AppColors.text,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.gold.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'مشغّل: $onCount',
-                        style: const TextStyle(
-                          color: AppColors.gold,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    if (onCount > 0)
-                      TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          minimumSize: const Size(0, 30),
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            for (final x in inds) {
-                              if (x.on) x.toggle();
-                            }
-                          });
-                          setSheet(() {});
-                        },
-                        child: const Text(
-                          'إيقاف الكل',
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 11.5,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '${st.symbol.code} • ${st.tf.toUpperCase()} — النسبة = دقته في الاختبار على سنين لم يرها. السطر الملوّن = أداؤه الآن على هذا السوق.',
-                  style: const TextStyle(
-                    color: AppColors.muted,
-                    fontSize: 11,
-                    height: 1.4,
+              ]),
+              for (final (title, hint, icon, names) in groups) ...[
+                const SizedBox(height: 16),
+                Row(children: [
+                  Icon(icon, size: 17, color: AppColors.gold),
+                  const SizedBox(width: 6),
+                  Text(title, style: const TextStyle(color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(hint,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
                   ),
-                ),
-                const SizedBox(height: 10),
-                // أوضاع جاهزة بلمسة
-                Row(
-                  children: [
-                    for (final (name, sub, icon, names)
-                        in <(String, String, IconData, Set<String>)>[
-                          (
-                            'الأدق',
-                            'AK + KM',
-                            Icons.gps_fixed_rounded,
-                            {'AK', 'KM'},
-                          ),
-                          (
-                            'متوازن',
-                            'King + MTF',
-                            Icons.balance_rounded,
-                            {'King', 'MTF'},
-                          ),
-                          (
-                            'إشارات كثيرة',
-                            'الإجماع + Fast',
-                            Icons.bolt_rounded,
-                            {'الإجماع', 'Fast'},
-                          ),
-                        ])
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          child: Material(
-                            color: AppColors.card,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(11),
-                              side: BorderSide(
-                                color: AppColors.gold.withOpacity(0.5),
-                                width: 0.9,
-                              ),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(11),
-                              onTap: () => preset(names),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                  horizontal: 4,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(icon, size: 19, color: AppColors.gold),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      name,
-                                      style: const TextStyle(
-                                        color: AppColors.text,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
-                                    Text(
-                                      sub,
-                                      style: const TextStyle(
-                                        color: AppColors.muted,
-                                        fontSize: 9.5,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                for (final (title, hint, icon, names) in groups) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Icon(icon, size: 17, color: AppColors.gold),
-                      const SizedBox(width: 6),
-                      Text(
-                        title,
-                        style: const TextStyle(
-                          color: AppColors.text,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          hint,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  grid(names),
-                  if (names.contains('King') && layers.king) kingOpts,
-                  if (names.contains('نجوم') && layers.star) starOpts,
-                  if (names.contains('ZA')) zaOpts,
-                ],
+                ]),
+                const SizedBox(height: 8),
+                grid(names),
+                if (names.contains('King') && layers.king) kingOpts,
+                if (names.contains('نجوم') && layers.star) starOpts,
+                if (names.contains('ZA')) zaOpts,
               ],
-            ),
-          );
-        },
-      ),
+            ],
+          ),
+        );
+      }),
     );
   }
 
