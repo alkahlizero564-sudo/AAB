@@ -2256,11 +2256,12 @@ class _Painter extends CustomPainter {
         if (math.max(yTop, yBottom) < 0 || math.min(yTop, yBottom) > h) continue;
         final band = Rect.fromLTRB(x0, math.min(yTop, yBottom).clamp(0.0, h).toDouble(),
             x1, math.max(yTop, yBottom).clamp(0.0, h).toDouble());
-        cv.drawRect(band, Paint()..color = color.withOpacity(pool.swept ? 0.06 : 0.13));
-        _dashed(cv, x0, x1, yOf(pool.price), Paint()..color = color.withOpacity(0.86)..strokeWidth = 1, dash: 4, gap: 3);
+        final strong = pool.isStrong;
+        cv.drawRect(band, Paint()..color = color.withOpacity(pool.swept ? 0.05 : strong ? 0.23 : 0.08));
+        _dashed(cv, x0, x1, yOf(pool.price), Paint()..color = color.withOpacity(strong ? 0.98 : 0.52)..strokeWidth = strong ? 1.8 : 0.8, dash: 4, gap: 3);
         final tag = pool.side > 0 ? 'LO BSL' : 'LO SSL';
-        _txt(cv, '$tag ×${pool.touches} ${sym.fmt(pool.price)}', Offset(x1 - 3, yOf(pool.price) - 10),
-            color: color, size: 8, bold: true, endAt: true);
+        _txt(cv, '$tag ×${pool.touches}${strong ? ' قوي' : ''} ${sym.fmt(pool.price)}', Offset(x1 - 3, yOf(pool.price) - 10),
+            color: color, size: strong ? 9 : 8, bold: strong, endAt: true);
       }
 
       LiquidityTrade? latestTrade;
@@ -2281,7 +2282,7 @@ class _Painter extends CustomPainter {
           arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
         }
         cv.drawPath(arrow, Paint()..color = color);
-        _txt(cv, buy ? 'LO BUY' : 'LO SELL', Offset(x - 15, buy ? y + 10 : y - 23),
+        _txt(cv, buy ? 'LO BUY قوي' : 'LO SELL قوي', Offset(x - 22, buy ? y + 10 : y - 23),
             color: Colors.white, size: 8, bold: true, bg: color);
       }
 

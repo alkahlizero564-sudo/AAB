@@ -25,6 +25,7 @@ class LiquidityPool {
 
   double get top => price + halfWidth;
   double get bottom => price - halfWidth;
+  bool get isStrong => touches >= 3;
 }
 
 /// Confirmed sweep-and-reclaim trade, with chart levels only (not execution fills).
@@ -58,7 +59,7 @@ class LOResult {
 
 /// LO (Liquidity Observer): confirmed equal-high/low pools and wick-sweep reclaims.
 /// Pivots use left/right confirmation; signals only use completed candles.
-LOResult buildLo(List<Candle> candles) {
+LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3}) {
   const pivotLeft = 3;
   const pivotRight = 3;
   const atrLen = 14;
@@ -133,7 +134,7 @@ LOResult buildLo(List<Candle> candles) {
     // Only pools confirmed before this bar can be swept on this bar.
     final sweptNow = <LiquidityPool>[];
     for (final pool in pools) {
-      if (pool.swept || pool.touches < 2) continue;
+      if (pool.swept || pool.touches < minTouchesForSignal) continue;
       final didSweep = pool.side > 0
           ? candles[i].high > pool.top && candles[i].close < pool.price
           : candles[i].low < pool.bottom && candles[i].close > pool.price;
@@ -145,9 +146,14 @@ LOResult buildLo(List<Candle> candles) {
     }
 
     if (!hadTradeAtStart && activeTrade < 0 && sweptNow.isNotEmpty && !atrValues[i].isNaN && atrValues[i] > 0) {
-      // Prefer the pool nearest to the sweep extreme when one candle clears several pools.
+      // Prefer the strongest pool first when one candle sweeps several zones;
+      // use zone tightness and proximity as deterministic tie-breakers.
       sweptNow.sort((a, b) {
         final extreme = a.side > 0 ? candles[i].high : candles[i].low;
+        final byTouches = b.touches.compareTo(a.touches);
+        if (byTouches != 0) return byTouches;
+        final byWidth = a.halfWidth.compareTo(b.halfWidth);
+        if (byWidth != 0) return byWidth;
         return (a.price - extreme).abs().compareTo((b.price - extreme).abs());
       });
       final swept = sweptNow.first;
