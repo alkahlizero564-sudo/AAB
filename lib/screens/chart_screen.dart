@@ -433,6 +433,14 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
+          name: 'Elgo',
+          emoji: '📈',
+          desc: 'إشارات اتجاه بحساسية 2.5، شراء/بيع مع الدخول والوقف وTP1–TP3؛ الأداء غير مثبت',
+          health: null,
+          on: layers.elgo,
+          toggle: () => layers.elgo = !layers.elgo
+        ),
+        (
           name: 'ZA',
           emoji: '🎯',
           desc: 'سحب سيولة + رفض FVG/OB؛ ويمكن تأكيد الاتجاه بدوائر الهيكل أو فلاتر أخرى',
@@ -690,7 +698,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['Elgo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -713,6 +721,13 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
+          if (x.name == 'Elgo') {
+            final result = st.elgo;
+            if (result == null) return 'جاري الحساب…';
+            return result.signals.isEmpty
+                ? 'لا توجد إشارات ضمن البيانات الحالية • الأداء غير مثبت'
+                : '${result.signals.length} إشارة ضمن البيانات • الأداء غير مثبت';
+          }
           if (x.name == 'ZA') {
             return zaResultFor(st, requireFib: layers.zaFib, requireCandleConfirmation: layers.zaCandle, requireZDirection: layers.zaZDirection, requireNearSwing: layers.zaNearSwing)?.status ?? 'جاري حساب ZA…';
           }
@@ -763,7 +778,9 @@ class _ChartScreenState extends State<ChartScreen> {
           final a = acc[x.name] ?? 50;
           final barCol = a >= 60 ? AppColors.up : a >= 55 ? AppColors.gold : AppColors.muted;
           final f = freq[x.name];
-          final (fTxt, fCol) = switch (f) {
+          final (fTxt, fCol) = x.name == 'Elgo'
+              ? ('مستويات صفقة', AppColors.accent)
+              : switch (f) {
             3 => ('إشارات كثيرة', AppColors.up),
             2 => ('متوسطة', AppColors.gold),
             1 => ('قليلة', AppColors.accent),
@@ -1463,6 +1480,7 @@ class _ChartScreenState extends State<ChartScreen> {
               signal: s,
               forecast: st.forecast,
               algo: st.algo,
+              elgo: st.elgo,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,

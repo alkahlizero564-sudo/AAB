@@ -28,6 +28,7 @@ class ChartLayers {
   bool fib = false, vp = false, zones = false, vwap = false, levels = false, ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
+  bool elgo = false; // Elgo: إشارات شراء/بيع مع الدخول والوقف والأهداف
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
   bool mp = false; // مؤشر Mp: دمج مؤشراتنا الأربعة (ALL + 0.1) — الأقوى
@@ -62,7 +63,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'zaFib': zaFib,
@@ -72,7 +73,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -86,7 +87,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..zones = zones
@@ -98,6 +99,7 @@ class ChartLayers {
     ..pats = pats
     ..ema = ema
     ..algo = algo
+    ..elgo = elgo ?? this.elgo
     ..alka = alka ?? this.alka
     ..all = all ?? this.all
     ..zero = zero ?? this.zero
@@ -154,6 +156,7 @@ class NativeChart extends StatefulWidget {
   final TradeSignal? signal;
   final Forecast? forecast;
   final AlgoResult? algo;
+  final AlgoResult? elgo;
   final AlkaResult? alka;
   final AllResult? allR;
   final ZeroResult? zero;
@@ -186,6 +189,7 @@ class NativeChart extends StatefulWidget {
     required this.signal,
     this.forecast,
     this.algo,
+    this.elgo,
     this.alka,
     this.allR,
     this.zero,
@@ -425,7 +429,7 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo),
             ),
           ),
         ),
@@ -487,6 +491,7 @@ class _Painter extends CustomPainter {
   final double yZoom;
   final DateTime now;
   final AlgoResult? al;
+  final AlgoResult? eg;
   final AlkaResult? ak;
   final AllResult? ar;
   final ZeroResult? zr;
@@ -510,12 +515,15 @@ class _Painter extends CustomPainter {
   final ZResult? zres;
   final List<ChartMark>? zam;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
   bool get _algoOn =>
       L.algo && al != null && al!.trend.length <= c.length && al!.trend.length >= c.length - 3;
+
+  bool get _elgoOn =>
+      L.elgo && eg != null && eg!.trend.length <= c.length && eg!.trend.length >= c.length - 3;
 
   // ألوان AAB Algo حسب الاتجاه وقوته
   static const _algoUp = [Color(0xFF2E7D6B), Color(0xFF16C784), Color(0xFF00E676)];
@@ -2014,6 +2022,71 @@ class _Painter extends CustomPainter {
         } else {
           _txt(cv, 'مفتوحة', Offset(xe - 34, yE - 14),
               color: AppColors.onAccent, size: 9, bg: AppColors.accent, rtl: true);
+        }
+      }
+    }
+
+    // Elgo مستقل عن طبقة AAB Algo: يعرض أحدث صفقة ضمن مدى الشارت ومستوياتها.
+    if (_elgoOn && eg!.signals.isNotEmpty) {
+      AlgoSignal? latest;
+      for (final candidate in eg!.signals) {
+        if (candidate.i < 0 || candidate.i >= n || candidate.i > i1) continue;
+        final end = candidate.exitI < 0 ? n - 1 : candidate.exitI;
+        if (end >= i0) latest = candidate;
+      }
+      if (latest != null) {
+        final trade = latest;
+        final buy = trade.dir > 0;
+        final col = buy ? _up : _down;
+        final trailingStop = trade.result >= 2
+            ? trade.tp1
+            : trade.result == 1
+                ? trade.entry
+                : trade.sl;
+        if (trade.i >= i0 && trade.i <= i1) {
+          final x = xOf(trade.i.toDouble());
+          final candle = c[trade.i];
+          final y = buy ? yOf(candle.low) + 5 : yOf(candle.high) - 5;
+          final arrow = Path();
+          if (buy) {
+            arrow
+              ..moveTo(x, y)
+              ..lineTo(x - 6, y + 10)
+              ..lineTo(x + 6, y + 10)
+              ..close();
+          } else {
+            arrow
+              ..moveTo(x, y)
+              ..lineTo(x - 6, y - 10)
+              ..lineTo(x + 6, y - 10)
+              ..close();
+          }
+          cv.drawPath(arrow, Paint()..color = col);
+          _txt(cv, buy ? 'Elgo شراء' : 'Elgo بيع',
+              Offset(x - 8, buy ? y + 11 : y - 24),
+              color: Colors.white, size: 8, bold: true, bg: col, rtl: true);
+        }
+
+        final endI = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        final startI = math.max(i0, math.min(trade.i + 1, i1));
+        if (endI >= startI) {
+          final xStart = xOf(startI.toDouble());
+          final xEnd = math.min(w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
+          void level(double price, String tag, Color color) {
+            if (!price.isFinite || !inY(price)) return;
+            final y = yOf(price);
+            _dashed(cv, xStart, xEnd, y, Paint()
+              ..color = color.withOpacity(0.82)
+              ..strokeWidth = 1, dash: 4, gap: 3);
+            _txt(cv, 'Elgo $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
+                color: color, size: 8, bold: true, endAt: true);
+          }
+
+          level(trade.entry, 'دخول', const Color(0xFFD8DEE9));
+          level(trailingStop, 'وقف', _down);
+          level(trade.tp1, 'TP1', _up);
+          level(trade.tp2, 'TP2', _up);
+          level(trade.tp3, 'TP3', _up);
         }
       }
     }
