@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+
 import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
 import '../analysis/aab_algo.dart';
@@ -23,11 +25,17 @@ import '../analysis/q_model.dart' show qH;
 import '../analysis/z_indicator.dart' show ZResult;
 import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
+import '../analysis/za_indicator.dart' show zaProfileForTimeframe;
 import '../models.dart';
 import '../theme.dart';
 
 class ChartLayers {
-  bool fib = false, vp = false, zones = false, vwap = false, levels = false, ce = false;
+  bool fib = false,
+      vp = false,
+      zones = false,
+      vwap = false,
+      levels = false,
+      ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
@@ -40,7 +48,8 @@ class ChartLayers {
   bool star = false; // مؤشر النجوم: كل إشارات Mp مع نجوم بعدد المؤشرات الموافقة (SM و KM و ST و DM)
   bool st = false; // مؤشر ST: إشارات Mp عالية الثقة حسب النموذج المتعلّم
   bool km = false; // مؤشر KM: إشارات SM في السوق الهادئ (الأدق، صفقات قليلة)
-  bool sm = false; // مؤشر SM: إشارات Mp التي يوافقها شريط المتوسطات + رسم الشريط
+  bool sm =
+      false; // مؤشر SM: إشارات Mp التي يوافقها شريط المتوسطات + رسم الشريط
   bool zero = false; // مؤشر 0.1: مصيدة سيولة + شمعة رفض (أزرق شراء، أصفر بيع)
   bool vol = true; // أعمدة الحجم أسفل الشارت
   bool sr = false; // مستويات الدعم والمقاومة (زر في أعلى الشارت)
@@ -55,11 +64,7 @@ class ChartLayers {
   bool fast = false; // Fast: King أعلى 50% من 5m و15m و1h — إشارات كثيرة
   bool mtf = false; // King متعدد الفريمات (5m و15m و1h): علامات شراء/بيع فقط
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
-  bool za = false; // مؤشر ZA: سحب سيولة مع رفض FVG أو Order Block
-  bool zaFib = false; // تأكيد Fibonacci لعلامات ZA (اختياري لتصفية أقوى)
-  bool zaCandle = false; // تأكيد جسم وإغلاق قويين للشمعة
-  bool zaZDirection = false; // محاذاة إشارة ZA مع حالة الدوائر المؤكدة
-  bool zaNearSwing = false; // دخول قريب من قمة/قاع آخر 5 شموع ضمن 0.75 ATR
+  bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
@@ -70,8 +75,6 @@ class ChartLayers {
         'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'lo': lo, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
-        'zaFib': zaFib,
-        'zaCandle': zaCandle, 'zaZDirection': zaZDirection, 'zaNearSwing': zaNearSwing,
         'structureDots': structureDots, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
@@ -82,9 +85,6 @@ class ChartLayers {
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
-    zaFib = b('zaFib', false); zaCandle = b('zaCandle', zaCandle);
-    zaZDirection = b('zaZDirection', false);
-    zaNearSwing = b('zaNearSwing', false);
     structureDots = b('structureDots', structureDots);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
@@ -128,10 +128,6 @@ class ChartLayers {
     ..vote = vote
     ..zz = zz
     ..za = za
-    ..zaFib = zaFib
-    ..zaCandle = zaCandle
-    ..zaZDirection = zaZDirection
-    ..zaNearSwing = zaNearSwing
     ..structureDots = structureDots
     ..tz = tz
     ..type = type
@@ -144,14 +140,30 @@ const zeroUp = Color(0xFF2E8BFF), zeroDown = Color(0xFFFFD60A);
 /// خط الكتابة في الشارت (null = خط النظام). يُغيَّر في اختبارات لقطات الشاشة فقط.
 String? chartFont = 'Cairo';
 
-const _tfMin = {'1m': 1, '5m': 5, '15m': 15, '30m': 30, '1h': 60, '4h': 240, '1d': 1440};
+const _tfMin = {
+  '1m': 1,
+  '5m': 5,
+  '15m': 15,
+  '30m': 30,
+  '1h': 60,
+  '4h': 240,
+  '1d': 1440,
+};
 
 /// خطوة "جميلة" للمحور (1 ، 2 ، 2.5 ، 5 × 10^n).
 double _niceStep(double raw) {
   if (raw <= 0 || raw.isNaN) return 1;
   final e = math.pow(10, (math.log(raw) / math.ln10).floor()).toDouble();
   final f = raw / e;
-  final m = f <= 1 ? 1.0 : f <= 2 ? 2.0 : f <= 2.5 ? 2.5 : f <= 5 ? 5.0 : 10.0;
+  final m = f <= 1
+      ? 1.0
+      : f <= 2
+      ? 2.0
+      : f <= 2.5
+      ? 2.5
+      : f <= 5
+      ? 5.0
+      : 10.0;
   return m * e;
 }
 
@@ -189,7 +201,8 @@ class NativeChart extends StatefulWidget {
   final MarketSymbol sym;
   final String tf;
   final ChartLayers layers;
-  final ValueChanged<int?>? onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
+  final ValueChanged<int?>?
+  onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
   final Listenable? repaint; // يعيد الرسم فوراً مع كل سعر لحظي
   const NativeChart({
     super.key,
@@ -243,7 +256,8 @@ class _Smooth {
   VoidCallback? onMove;
 }
 
-class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin {
+class _NativeChartState extends State<NativeChart>
+    with TickerProviderStateMixin {
   static const _homeShift = -6.0;
   double visible = 70, shift = _homeShift, _baseVisible = 70;
   double yZoom = 1, _baseYZoom = 1; // تكبير عمودي يدوي (اسحب على محور السعر)
@@ -281,15 +295,18 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
       });
     };
     // رجوع ناعم لآخر سعر (نقرتان أو زر "آخر سعر")
-    _home = AnimationController(vsync: this, duration: const Duration(milliseconds: 380))
-      ..addListener(() {
-        final t = Curves.easeOutCubic.transform(_home.value);
-        setState(() {
-          shift = _hs0 + (_hs1 - _hs0) * t;
-          visible = _hv0 + (_hv1 - _hv0) * t;
-          yZoom = _hy0 + (_hy1 - _hy0) * t;
+    _home =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 380),
+        )..addListener(() {
+          final t = Curves.easeOutCubic.transform(_home.value);
+          setState(() {
+            shift = _hs0 + (_hs1 - _hs0) * t;
+            visible = _hv0 + (_hv1 - _hv0) * t;
+            yZoom = _hy0 + (_hy1 - _hy0) * t;
+          });
         });
-      });
     // تحديث العدّاد التنازلي لإغلاق الشمعة كل ثانية
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && cross == null) setState(() {});
@@ -357,7 +374,10 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
       final n = widget.candles.length;
       final barW = _chartW / visible;
       final left = n - 1 - shift - visible + 1;
-      idx = (p.dx.clamp(0.0, _chartW) / barW + left - 0.5).round().clamp(0, n - 1).toInt();
+      idx = (p.dx.clamp(0.0, _chartW) / barW + left - 0.5)
+          .round()
+          .clamp(0, n - 1)
+          .toInt();
     }
     if (idx != _lastSel) {
       _lastSel = idx;
@@ -372,41 +392,64 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) {
-      _chartW = math.max(1.0, box.maxWidth - _Painter.axisW);
-      return Stack(children: [
-        Positioned.fill(
-          child: GestureDetector(
-            onScaleStart: (d) {
-              _stopFling();
-              _baseVisible = visible;
-              _baseYZoom = yZoom;
-              _axisDrag = d.pointerCount == 1 && d.localFocalPoint.dx > _chartW;
-            },
-            onScaleUpdate: (d) {
-              final n = widget.candles.length;
-              setState(() {
-                if (_axisDrag) {
-                  // سحب عمودي على محور السعر = تكبير/تصغير السعر
-                  yZoom = (yZoom * math.exp(d.focalPointDelta.dy / 150))
-                      .clamp(0.2, 6.0)
-                      .toDouble();
-                  return;
-                }
-                final barW0 = _chartW / visible;
-                if (d.pointerCount >= 2) {
-                  // تكبير حول نقطة الإصبعين: الشمعة تحت الأصابع تبقى مكانها
-                  final fx = d.localFocalPoint.dx.clamp(0.0, _chartW);
-                  final right0 = n - 1 - shift;
-                  final left0 = right0 - visible + 1;
-                  final idxF = left0 + fx / barW0 - 0.5;
-                  visible = (_baseVisible / d.horizontalScale).clamp(20.0, 320.0).toDouble();
-                  final bw = _chartW / visible;
-                  final left1 = idxF - fx / bw + 0.5;
-                  shift = n - 1 - (left1 + visible - 1);
-                  if (d.verticalScale > 0 && (d.verticalScale - 1).abs() > 0.15 &&
-                      (d.horizontalScale - 1).abs() < 0.05) {
-                    yZoom = (_baseYZoom / d.verticalScale).clamp(0.2, 6.0).toDouble();
+    return LayoutBuilder(
+      builder: (context, box) {
+        _chartW = math.max(1.0, box.maxWidth - _Painter.axisW);
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: GestureDetector(
+                onScaleStart: (d) {
+                  _stopFling();
+                  _baseVisible = visible;
+                  _baseYZoom = yZoom;
+                  _axisDrag =
+                      d.pointerCount == 1 && d.localFocalPoint.dx > _chartW;
+                },
+                onScaleUpdate: (d) {
+                  final n = widget.candles.length;
+                  setState(() {
+                    if (_axisDrag) {
+                      // سحب عمودي على محور السعر = تكبير/تصغير السعر
+                      yZoom = (yZoom * math.exp(d.focalPointDelta.dy / 150))
+                          .clamp(0.2, 6.0)
+                          .toDouble();
+                      return;
+                    }
+                    final barW0 = _chartW / visible;
+                    if (d.pointerCount >= 2) {
+                      // تكبير حول نقطة الإصبعين: الشمعة تحت الأصابع تبقى مكانها
+                      final fx = d.localFocalPoint.dx.clamp(0.0, _chartW);
+                      final right0 = n - 1 - shift;
+                      final left0 = right0 - visible + 1;
+                      final idxF = left0 + fx / barW0 - 0.5;
+                      visible = (_baseVisible / d.horizontalScale)
+                          .clamp(20.0, 320.0)
+                          .toDouble();
+                      final bw = _chartW / visible;
+                      final left1 = idxF - fx / bw + 0.5;
+                      shift = n - 1 - (left1 + visible - 1);
+                      if (d.verticalScale > 0 &&
+                          (d.verticalScale - 1).abs() > 0.15 &&
+                          (d.horizontalScale - 1).abs() < 0.05) {
+                        yZoom = (_baseYZoom / d.verticalScale)
+                            .clamp(0.2, 6.0)
+                            .toDouble();
+                      }
+                    }
+                    final barW = _chartW / visible;
+                    shift = (shift + d.focalPointDelta.dx / barW)
+                        .clamp(-12.0, _maxShift)
+                        .toDouble();
+                  });
+                },
+                onScaleEnd: (d) {
+                  if (_axisDrag || d.pointerCount > 0) return;
+                  final barW = _chartW / visible;
+                  _vel = d.velocity.pixelsPerSecond.dx / barW;
+                  if (_vel.abs() > 8) {
+                    _lastTick = Duration.zero;
+                    _ticker.start();
                   }
                 }
                 final barW = _chartW / visible;
@@ -464,27 +507,74 @@ class _NativeChartState extends State<NativeChart> with TickerProviderStateMixin
                 ),
               ),
             ),
-          ),
-        // الضغط مطولاً يُبقي المؤشر ظاهراً؛ زر لإخفائه
-        if (cross != null)
-          Positioned(
-            left: 6,
-            bottom: _Painter.timeH + 8,
-            child: Material(
-              color: AppColors.card.withOpacity(0.92),
-              shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () => setState(() => _setCross(null)),
-                child: const Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(Icons.close, size: 16, color: AppColors.muted),
+            // زر الرجوع لآخر سعر عند التمرير للخلف
+            if (shift > 4)
+              Positioned(
+                right: _Painter.axisW + 8,
+                bottom: _Painter.timeH + 8,
+                child: Material(
+                  color: AppColors.card.withOpacity(0.92),
+                  shape: const StadiumBorder(
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => _goHome(),
+                    child: const Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'آخر سعر',
+                            style: TextStyle(
+                              color: AppColors.text,
+                              fontSize: 11,
+                            ),
+                          ),
+                          SizedBox(width: 4),
+                          Icon(
+                            Icons.keyboard_double_arrow_right,
+                            size: 16,
+                            color: AppColors.accent,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-      ]);
-    });
+            // الضغط مطولاً يُبقي المؤشر ظاهراً؛ زر لإخفائه
+            if (cross != null)
+              Positioned(
+                left: 6,
+                bottom: _Painter.timeH + 8,
+                child: Material(
+                  color: AppColors.card.withOpacity(0.92),
+                  shape: const CircleBorder(
+                    side: BorderSide(color: AppColors.border),
+                  ),
+                  child: InkWell(
+                    customBorder: const CircleBorder(),
+                    onTap: () => setState(() => _setCross(null)),
+                    child: const Padding(
+                      padding: EdgeInsets.all(6),
+                      child: Icon(
+                        Icons.close,
+                        size: 16,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -532,48 +622,78 @@ class _Painter extends CustomPainter {
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
   bool get _algoOn =>
-      L.algo && al != null && al!.trend.length <= c.length && al!.trend.length >= c.length - 3;
+      L.algo &&
+      al != null &&
+      al!.trend.length <= c.length &&
+      al!.trend.length >= c.length - 3;
 
   bool get _elgoOn =>
       L.elgo && eg != null && eg!.trend.length <= c.length && eg!.trend.length >= c.length - 3;
 
   // ألوان AAB Algo حسب الاتجاه وقوته
-  static const _algoUp = [Color(0xFF2E7D6B), Color(0xFF16C784), Color(0xFF00E676)];
-  static const _algoDn = [Color(0xFF8E3B46), Color(0xFFEA3943), Color(0xFFFF1744)];
+  static const _algoUp = [
+    Color(0xFF2E7D6B),
+    Color(0xFF16C784),
+    Color(0xFF00E676),
+  ];
+  static const _algoDn = [
+    Color(0xFF8E3B46),
+    Color(0xFFEA3943),
+    Color(0xFFFF1744),
+  ];
 
   static const _up = AppColors.up, _down = AppColors.down;
 
   /// علامات النجوم: «ضغط» و«قاع أعلى»/«قمة أدنى» و«+» للإشارة الإضافية
   String _starTag(StarResult r, int i, int d, bool extra) => [
-        if (r.isHot(i, d)) 'ضغط',
-        if (r.isHeld(i, d)) d > 0 ? 'قاع أعلى' : 'قمة أدنى',
-        if (r.isNear(i, d)) 'ممتاز',
-        if (extra) '+',
-      ].join(' ');
+    if (r.isHot(i, d)) 'ضغط',
+    if (r.isHeld(i, d)) d > 0 ? 'قاع أعلى' : 'قمة أدنى',
+    if (r.isNear(i, d)) 'ممتاز',
+    if (extra) '+',
+  ].join(' ');
 
-  void _txt(Canvas cv, String t, Offset o,
-      {Color color = AppColors.muted, double size = 10, Color? bg, bool bold = false,
-      bool rtl = false, bool endAt = false}) {
+  void _txt(
+    Canvas cv,
+    String t,
+    Offset o, {
+    Color color = AppColors.muted,
+    double size = 10,
+    Color? bg,
+    bool bold = false,
+    bool rtl = false,
+    bool endAt = false,
+  }) {
     final tp = TextPainter(
       text: TextSpan(
-          text: t,
-          style: TextStyle(
-              fontFamily: chartFont,
-              color: color,
-              fontSize: size,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
+        text: t,
+        style: TextStyle(
+          fontFamily: chartFont,
+          color: color,
+          fontSize: size,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w400,
+        ),
+      ),
       textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
     )..layout();
     if (endAt) o = Offset(o.dx - tp.width, o.dy); // o = نهاية النص (يمينه)
     if (bg != null) {
-      cv.drawRect(Rect.fromLTWH(o.dx - 2, o.dy - 1, tp.width + 4, tp.height + 2),
-          Paint()..color = bg);
+      cv.drawRect(
+        Rect.fromLTWH(o.dx - 2, o.dy - 1, tp.width + 4, tp.height + 2),
+        Paint()..color = bg,
+      );
     }
     tp.paint(cv, o);
   }
 
-  void _dashed(Canvas cv, double x1, double x2, double y, Paint p,
-      {double dash = 5, double gap = 4}) {
+  void _dashed(
+    Canvas cv,
+    double x1,
+    double x2,
+    double y,
+    Paint p, {
+    double dash = 5,
+    double gap = 4,
+  }) {
     var x = x1;
     while (x < x2) {
       cv.drawLine(Offset(x, y), Offset(math.min(x + dash, x2), y), p);
@@ -625,8 +745,57 @@ class _Painter extends CustomPainter {
     return lo;
   }
 
+  double _zaVwmaAt(int i, {int? period}) {
+    final window = period ?? zaProfileForTimeframe(tf).vwmaPeriod;
+    final from = math.max(0, i - window + 1).toInt();
+    var weighted = 0.0, volume = 0.0, simple = 0.0;
+    var count = 0;
+    for (var j = from; j <= i; j++) {
+      final q = c[j];
+      final price = (q.open + q.high + q.low + q.close) / 4;
+      if (!price.isFinite) continue;
+      simple += price;
+      count++;
+      if (q.volume.isFinite && q.volume > 0) {
+        weighted += price * q.volume;
+        volume += q.volume;
+      }
+    }
+    if (volume > 0) return weighted / volume;
+    return count > 0 ? simple / count : double.nan;
+  }
+
+  double _zaAtrAt(int i, {int? period}) {
+    if (i < 1) return double.nan;
+    final window = period ?? zaProfileForTimeframe(tf).atrPeriod;
+    final from = math.max(1, i - window + 1).toInt();
+    var total = 0.0, count = 0;
+    for (var j = from; j <= i; j++) {
+      final q = c[j], prev = c[j - 1];
+      final tr = math.max(
+        q.high - q.low,
+        math.max((q.high - prev.close).abs(), (q.low - prev.close).abs()),
+      );
+      if (!tr.isFinite) continue;
+      total += tr;
+      count++;
+    }
+    return count > 0 ? total / count : double.nan;
+  }
+
+  int _zaTrendAt(int i) {
+    final slopeBars = zaProfileForTimeframe(tf).trendSlopeBars;
+    if (i < slopeBars) return 0;
+    final mid = _zaVwmaAt(i), prev = _zaVwmaAt(i - slopeBars);
+    if (!mid.isFinite || !prev.isFinite) return 0;
+    if (c[i].close > mid && mid > prev) return 1;
+    if (c[i].close < mid && mid < prev) return -1;
+    return 0;
+  }
+
   String _time(DateTime t) {
-    if (tf == '1d') return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}';
+    if (tf == '1d')
+      return '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}';
     return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
   }
 
@@ -640,8 +809,12 @@ class _Painter extends CustomPainter {
     canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.bg);
     final n = c.length;
     if (n < 2) {
-      _txt(canvas, 'جاري تحميل البيانات…', Offset(size.width / 2 - 55, size.height / 2),
-          size: 12);
+      _txt(
+        canvas,
+        'جاري تحميل البيانات…',
+        Offset(size.width / 2 - 55, size.height / 2),
+        size: 12,
+      );
       return;
     }
     final fullH = size.height - timeH;
@@ -651,8 +824,13 @@ class _Painter extends CustomPainter {
     final leftIdx = rightIdx - visible + 1;
     final barW = w / visible;
     double xOf(double i) => (i - leftIdx + 0.5) * barW;
-    final i0 = math.max(0, leftIdx.floor()), i1 = math.min(n - 1, rightIdx.ceil());
+    final i0 = math.max(0, leftIdx.floor()),
+        i1 = math.min(n - 1, rightIdx.ceil());
     if (i0 > i1) return;
+    final zaProfile = zaProfileForTimeframe(tf);
+    final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
+    final zaEma20 = L.za ? ema(zaClose, zaProfile.triggerEmaPeriod) : <double>[];
+    final zaEma50 = L.za ? ema(zaClose, zaProfile.directionEmaPeriod) : <double>[];
 
     // الشموع المعروضة: عادية أو Heikin Ashi
     final k = L.type == 'ha' ? _heikin() : c;
@@ -713,18 +891,23 @@ class _Painter extends CustomPainter {
 
     // خلفية بتدرج خفيف جداً
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, w, fullH),
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF111117), AppColors.bg],
-          ).createShader(Rect.fromLTWH(0, 0, w, fullH)));
+      Rect.fromLTWH(0, 0, w, fullH),
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF111117), AppColors.bg],
+        ).createShader(Rect.fromLTWH(0, 0, w, fullH)),
+    );
     // ── منطقة الاتجاه (هيكل السوق): صندوق بين آخر قمة وآخر قاع، لونه أخضر (صاعد) / أحمر (هابط) / رمادي (متذبذب)
     if (L.tz) {
       final td = trendZoneCached(c);
       final z = td.zone;
-      Color colOf(int v) => v > 0 ? const Color(0xFF00C853) : v < 0 ? const Color(0xFFFF8A3D) : const Color(0xFF9E9EAE);
+      Color colOf(int v) => v > 0
+          ? const Color(0xFF00C853)
+          : v < 0
+          ? const Color(0xFFFF8A3D)
+          : const Color(0xFF9E9EAE);
       final chs = futureChannels(c);
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
@@ -733,7 +916,8 @@ class _Painter extends CustomPainter {
         final a0 = ch.from, b0 = cur ? n - 1 + 20 : ch.to;
         if (b0 < i0 || a0 > i1 + 20) continue;
         final col = colOf(ch.dir);
-        final xa = xOf(a0.toDouble()) - barW / 2, xb = xOf(b0.toDouble()) + barW / 2;
+        final xa = xOf(a0.toDouble()) - barW / 2,
+            xb = xOf(b0.toDouble()) + barW / 2;
         double ya(double off) => yOf(ch.mid(a0.toDouble()) + off);
         double yb(double off) => yOf(ch.mid(b0.toDouble()) + off);
         final path = Path()
@@ -742,17 +926,27 @@ class _Painter extends CustomPainter {
           ..lineTo(xb, yb(-ch.w))
           ..lineTo(xa, ya(-ch.w))
           ..close();
-        canvas.drawPath(path, Paint()..color = col.withOpacity(cur ? 0.14 : 0.08));
+        canvas.drawPath(
+          path,
+          Paint()..color = col.withOpacity(cur ? 0.14 : 0.08),
+        );
         final ln = Paint()
           ..color = col.withOpacity(cur ? 0.9 : 0.55)
           ..strokeWidth = 1.1;
         canvas.drawLine(Offset(xa, ya(ch.w)), Offset(xb, yb(ch.w)), ln);
         canvas.drawLine(Offset(xa, ya(-ch.w)), Offset(xb, yb(-ch.w)), ln);
-        canvas.drawLine(Offset(xa, ya(0)), Offset(xb, yb(0)), Paint()
-          ..color = col.withOpacity(0.5)
-          ..strokeWidth = 0.9);
+        canvas.drawLine(
+          Offset(xa, ya(0)),
+          Offset(xb, yb(0)),
+          Paint()
+            ..color = col.withOpacity(0.5)
+            ..strokeWidth = 0.9,
+        );
         // ◆ عند بداية الترند
-        final px0 = xOf(a0.toDouble()), py0 = yOf(ch.dir > 0 ? c[a0].low : c[a0].high) + (ch.dir > 0 ? 9 : -9);
+        final px0 = xOf(a0.toDouble()),
+            py0 =
+                yOf(ch.dir > 0 ? c[a0].low : c[a0].high) +
+                (ch.dir > 0 ? 9 : -9);
         final dm = Path()
           ..moveTo(px0, py0 - 5)
           ..lineTo(px0 + 5, py0)
@@ -763,35 +957,80 @@ class _Painter extends CustomPainter {
         if (cur) {
           final fp = ch.mid(b0.toDouble());
           final t = TextPainter(
-              text: TextSpan(
-                  text: 'السعر المتوقع ${fp.toStringAsFixed(fp > 100 ? 2 : 5)}',
-                  style: TextStyle(fontFamily: chartFont, color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
-              textDirection: TextDirection.rtl)
-            ..layout();
-          final ty = (yb(0) - t.height / 2).clamp(2.0, h - t.height - 4).toDouble();
-          final r = Rect.fromLTWH(w - t.width - 14, ty - 2, t.width + 10, t.height + 4);
-          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)), Paint()..color = const Color(0xFF2A2F3A));
+            text: TextSpan(
+              text: 'السعر المتوقع ${fp.toStringAsFixed(fp > 100 ? 2 : 5)}',
+              style: TextStyle(
+                fontFamily: chartFont,
+                color: Colors.white,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            textDirection: TextDirection.rtl,
+          )..layout();
+          final ty = (yb(0) - t.height / 2)
+              .clamp(2.0, h - t.height - 4)
+              .toDouble();
+          final r = Rect.fromLTWH(
+            w - t.width - 14,
+            ty - 2,
+            t.width + 10,
+            t.height + 4,
+          );
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(r, const Radius.circular(5)),
+            Paint()..color = const Color(0xFF2A2F3A),
+          );
           t.paint(canvas, Offset(r.left + 5, r.top + 2));
         }
       }
       canvas.restore();
       final now = chs.isEmpty ? z[n - 1] : chs.last.dir;
-      final txt = now > 0 ? 'السوق صاعد' : now < 0 ? 'السوق هابط' : 'السوق متذبذب';
+      final txt = now > 0
+          ? 'السوق صاعد'
+          : now < 0
+          ? 'السوق هابط'
+          : 'السوق متذبذب';
       final col = colOf(now);
       final tpn = TextPainter(
-          text: TextSpan(text: txt, style: TextStyle(fontFamily: chartFont, color: col, fontSize: 11, fontWeight: FontWeight.w800)),
-          textDirection: TextDirection.rtl)
-        ..layout();
-      final r = Rect.fromLTWH(w - tpn.width - 22, 26, tpn.width + 16, tpn.height + 6);
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(7)), Paint()..color = AppColors.bg.withOpacity(0.85));
-      canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(7)), Paint()
-        ..color = col.withOpacity(0.8)
-        ..style = PaintingStyle.stroke);
+        text: TextSpan(
+          text: txt,
+          style: TextStyle(
+            fontFamily: chartFont,
+            color: col,
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        textDirection: TextDirection.rtl,
+      )..layout();
+      final r = Rect.fromLTWH(
+        w - tpn.width - 22,
+        26,
+        tpn.width + 16,
+        tpn.height + 6,
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(7)),
+        Paint()..color = AppColors.bg.withOpacity(0.85),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r, const Radius.circular(7)),
+        Paint()
+          ..color = col.withOpacity(0.8)
+          ..style = PaintingStyle.stroke,
+      );
       tpn.paint(canvas, Offset(r.left + 8, r.top + 3));
     }
     // ── علامة مائية
-    _txt(canvas, '${sym.code}  ${tf.toUpperCase()}', Offset(w / 2 - 70, h / 2 - 16),
-        color: AppColors.accent.withOpacity(0.045), size: 26, bold: true);
+    _txt(
+      canvas,
+      '${sym.code}  ${tf.toUpperCase()}',
+      Offset(w / 2 - 70, h / 2 - 16),
+      color: AppColors.accent.withOpacity(0.045),
+      size: 26,
+      bold: true,
+    );
 
     // ── شبكة + محور السعر بخطوات منتظمة
     // شبكة أهدأ
@@ -817,8 +1056,13 @@ class _Painter extends CustomPainter {
       canvas.drawLine(Offset(x, 0), Offset(x, fullH), gridP);
       final t = c[i].time;
       final newDay = prevLabel != null && prevLabel.day != t.day;
-      _txt(canvas, newDay && tf != '1d' ? _date(t) : _time(t), Offset(x - 14, fullH + 4),
-          color: newDay ? AppColors.text : AppColors.muted, bold: newDay);
+      _txt(
+        canvas,
+        newDay && tf != '1d' ? _date(t) : _time(t),
+        Offset(x - 14, fullH + 4),
+        color: newDay ? AppColors.text : AppColors.muted,
+        bold: newDay,
+      );
       prevLabel = t;
     }
     // فاصل الأيام (على الفريمات اليومية الداخلية): خط متقطع خفيف عند بداية كل يوم
@@ -830,13 +1074,25 @@ class _Painter extends CustomPainter {
         if (c[i].time.day == c[i - 1].time.day) continue;
         final x = xOf(i - 0.5);
         for (var y = 0.0; y < fullH; y += 8) {
-          canvas.drawLine(Offset(x, y), Offset(x, math.min(y + 4, fullH)), sepP);
+          canvas.drawLine(
+            Offset(x, y),
+            Offset(x, math.min(y + 4, fullH)),
+            sepP,
+          );
         }
       }
     }
-    canvas.drawLine(Offset(w, 0), Offset(w, fullH), Paint()..color = AppColors.border);
+    canvas.drawLine(
+      Offset(w, 0),
+      Offset(w, fullH),
+      Paint()..color = AppColors.border,
+    );
     if (subH > 0) {
-      canvas.drawLine(Offset(0, h), Offset(size.width, h), Paint()..color = AppColors.border);
+      canvas.drawLine(
+        Offset(0, h),
+        Offset(size.width, h),
+        Paint()..color = AppColors.border,
+      );
     }
 
     canvas.save();
@@ -853,9 +1109,14 @@ class _Painter extends CustomPainter {
         final x = xOf(i.toDouble());
         final vh = h * 0.16 * c[i].volume / maxV;
         canvas.drawRRect(
-            RRect.fromRectAndCorners(Rect.fromLTRB(x - vw / 2, h - vh, x + vw / 2, h),
-                topLeft: const Radius.circular(1.5), topRight: const Radius.circular(1.5)),
-            Paint()..color = (c[i].close >= c[i].open ? _up : _down).withOpacity(0.22));
+          RRect.fromRectAndCorners(
+            Rect.fromLTRB(x - vw / 2, h - vh, x + vw / 2, h),
+            topLeft: const Radius.circular(1.5),
+            topRight: const Radius.circular(1.5),
+          ),
+          Paint()
+            ..color = (c[i].close >= c[i].open ? _up : _down).withOpacity(0.22),
+        );
       }
     }
 
@@ -899,10 +1160,11 @@ class _Painter extends CustomPainter {
         final r = Rect.fromLTRB(x1, y1, w, math.max(y2, y1 + 2));
         canvas.drawRect(r, Paint()..color = col.withOpacity(0.16));
         canvas.drawRect(
-            r,
-            Paint()
-              ..color = col.withOpacity(0.7)
-              ..style = PaintingStyle.stroke);
+          r,
+          Paint()
+            ..color = col.withOpacity(0.7)
+            ..style = PaintingStyle.stroke,
+        );
         _txt(canvas, z.label, Offset(x1 + 4, y1 + 1), color: col, size: 9);
       }
     }
@@ -916,23 +1178,31 @@ class _Painter extends CustomPainter {
       }
       if (p618 != null && p786 != null) {
         final y1 = yOf(math.max(p618, p786)), y2 = yOf(math.min(p618, p786));
-        canvas.drawRect(Rect.fromLTRB(0, y1, w, y2),
-            Paint()..color = AppColors.gold.withOpacity(0.08));
+        canvas.drawRect(
+          Rect.fromLTRB(0, y1, w, y2),
+          Paint()..color = AppColors.gold.withOpacity(0.08),
+        );
       }
       for (final f in s!.fibs) {
         if (!inY(f.price)) continue;
         final y = yOf(f.price);
         final key = f.ratio == 0.5 || f.ratio == 0.618 || f.ratio == 0.786;
         _dashed(
-            canvas,
-            0,
-            w,
-            y,
-            Paint()
-              ..color = AppColors.gold.withOpacity(key ? 0.8 : 0.4)
-              ..strokeWidth = key ? 1.2 : 0.8);
-        _txt(canvas, 'Fib ${f.ratio}  ${sym.fmt(f.price)}', Offset(4, y - 11),
-            color: AppColors.gold.withOpacity(0.9), size: 9);
+          canvas,
+          0,
+          w,
+          y,
+          Paint()
+            ..color = AppColors.gold.withOpacity(key ? 0.8 : 0.4)
+            ..strokeWidth = key ? 1.2 : 0.8,
+        );
+        _txt(
+          canvas,
+          'Fib ${f.ratio}  ${sym.fmt(f.price)}',
+          Offset(4, y - 11),
+          color: AppColors.gold.withOpacity(0.9),
+          size: 9,
+        );
       }
     }
 
@@ -940,25 +1210,56 @@ class _Painter extends CustomPainter {
     if (L.sr && c.length >= 40) {
       for (final l in srLevels(c)) {
         final col = l.resistance ? _down : _up;
-        final name = l.major ? (l.resistance ? 'مقاومة عليا' : 'دعم سفلي') : (l.resistance ? 'مقاومة' : 'دعم');
-        final label = '$name ${sym.fmt(l.price)}${l.touches > 1 ? '  ×${l.touches}' : ''}';
+        final name = l.major
+            ? (l.resistance ? 'مقاومة عليا' : 'دعم سفلي')
+            : (l.resistance ? 'مقاومة' : 'دعم');
+        final label =
+            '$name ${sym.fmt(l.price)}${l.touches > 1 ? '  ×${l.touches}' : ''}';
         if (!inY(l.price)) {
           if (!l.major) continue;
           // خارج المدى المرئي: علامة على الحافة
           final above = l.price > hi;
           final yy = above ? 50.0 : h - 20;
-          _txt(canvas, '$label (${above ? 'فوق' : 'تحت'} الشاشة)', Offset(w - 72, yy), color: col, size: 10, bold: true, rtl: true, bg: Colors.black87, endAt: true);
+          _txt(
+            canvas,
+            '$label (${above ? 'فوق' : 'تحت'} الشاشة)',
+            Offset(w - 72, yy),
+            color: col,
+            size: 10,
+            bold: true,
+            rtl: true,
+            bg: Colors.black87,
+            endAt: true,
+          );
           continue;
         }
         final yT = yOf(l.hi), yB = yOf(l.lo);
-        canvas.drawRect(Rect.fromLTRB(0, math.min(yT, yB) - 1.5, w, math.max(yT, yB) + 1.5),
-            Paint()..color = col.withOpacity(l.major ? 0.22 : 0.08 + 0.03 * math.min(3, l.touches - 1)));
+        canvas.drawRect(
+          Rect.fromLTRB(0, math.min(yT, yB) - 1.5, w, math.max(yT, yB) + 1.5),
+          Paint()
+            ..color = col.withOpacity(
+              l.major ? 0.22 : 0.08 + 0.03 * math.min(3, l.touches - 1),
+            ),
+        );
         final y = yOf(l.price);
-        canvas.drawLine(Offset(0, y), Offset(w, y), Paint()
-          ..color = col.withOpacity(l.major ? 1 : 0.6)
-          ..strokeWidth = l.major ? 2.2 : (l.touches >= 3 ? 1.3 : 0.9));
-        _txt(canvas, label, Offset(w - 72, y - (l.major ? 15 : 13)),
-            color: col, size: l.major ? 11 : 9.5, bold: true, rtl: true, bg: Colors.black54, endAt: true);
+        canvas.drawLine(
+          Offset(0, y),
+          Offset(w, y),
+          Paint()
+            ..color = col.withOpacity(l.major ? 1 : 0.6)
+            ..strokeWidth = l.major ? 2.2 : (l.touches >= 3 ? 1.3 : 0.9),
+        );
+        _txt(
+          canvas,
+          label,
+          Offset(w - 72, y - (l.major ? 15 : 13)),
+          color: col,
+          size: l.major ? 11 : 9.5,
+          bold: true,
+          rtl: true,
+          bg: Colors.black54,
+          endAt: true,
+        );
       }
     }
 
@@ -969,12 +1270,20 @@ class _Painter extends CustomPainter {
         final col = k.kind == 'vp'
             ? const Color(0xFFA06BFF)
             : k.kind == 'session'
-                ? const Color(0xFF4FC3F7)
-                : AppColors.muted;
+            ? const Color(0xFF4FC3F7)
+            : AppColors.muted;
         final y = yOf(k.price);
-        _dashed(canvas, 0, w, y, Paint()
-          ..color = col.withOpacity(0.8)
-          ..strokeWidth = 1, dash: 2, gap: 3);
+        _dashed(
+          canvas,
+          0,
+          w,
+          y,
+          Paint()
+            ..color = col.withOpacity(0.8)
+            ..strokeWidth = 1,
+          dash: 2,
+          gap: 3,
+        );
         _txt(canvas, k.name, Offset(w - 62, y - 11), color: col, size: 9);
       }
     }
@@ -998,11 +1307,12 @@ class _Painter extends CustomPainter {
         }
       }
       canvas.drawPath(
-          path,
-          Paint()
-            ..color = const Color(0xFFFFD54F)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.6);
+        path,
+        Paint()
+          ..color = const Color(0xFFFFD54F)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6,
+      );
     }
 
     // ── Chandelier Exit lines
@@ -1025,11 +1335,12 @@ class _Painter extends CustomPainter {
           }
         }
         canvas.drawPath(
-            path,
-            Paint()
-              ..color = col
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2);
+          path,
+          Paint()
+            ..color = col
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2,
+        );
       }
 
       line(s!.ceLong, _up);
@@ -1056,11 +1367,12 @@ class _Painter extends CustomPainter {
           }
         }
         canvas.drawPath(
-            path,
-            Paint()
-              ..color = col
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = sw);
+          path,
+          Paint()
+            ..color = col
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = sw,
+        );
       }
 
       ln(f!.ema20, const Color(0xFF4FC3F7), 1.2);
@@ -1075,10 +1387,13 @@ class _Painter extends CustomPainter {
       Color col(int i) => rd[i] > 0
           ? const Color(0xFF00C853)
           : rd[i] < 0
-              ? const Color(0xFFFF1744)
-              : AppColors.muted;
+          ? const Color(0xFFFF1744)
+          : AppColors.muted;
       for (var i = math.max(i0, 1); i <= i1; i++) {
-        final top = rib.first[i], bot = rib.last[i], top0 = rib.first[i - 1], bot0 = rib.last[i - 1];
+        final top = rib.first[i],
+            bot = rib.last[i],
+            top0 = rib.first[i - 1],
+            bot0 = rib.last[i - 1];
         if (top.isNaN || bot.isNaN || top0.isNaN || bot0.isNaN) continue;
         final x0 = xOf(i - 1.0), x1 = xOf(i.toDouble());
         final fill = Path()
@@ -1100,34 +1415,59 @@ class _Painter extends CustomPainter {
           if (prev == -rd[i]) {
             final up = rd[i] > 0;
             final cc = up ? const Color(0xFF00C853) : const Color(0xFFFF1744);
-            final yy = up ? yOf(math.min(bot, c[i].low)) + 10 : yOf(math.max(top, c[i].high)) - 10;
+            final yy = up
+                ? yOf(math.min(bot, c[i].low)) + 10
+                : yOf(math.max(top, c[i].high)) - 10;
             final tri = Path();
             if (up) {
-              tri..moveTo(x1, yy)..lineTo(x1 - 6, yy + 9)..lineTo(x1 + 6, yy + 9)..close();
+              tri
+                ..moveTo(x1, yy)
+                ..lineTo(x1 - 6, yy + 9)
+                ..lineTo(x1 + 6, yy + 9)
+                ..close();
             } else {
-              tri..moveTo(x1, yy)..lineTo(x1 - 6, yy - 9)..lineTo(x1 + 6, yy - 9)..close();
+              tri
+                ..moveTo(x1, yy)
+                ..lineTo(x1 - 6, yy - 9)
+                ..lineTo(x1 + 6, yy - 9)
+                ..close();
             }
             canvas.drawPath(tri, Paint()..color = cc);
             final tp = TextPainter(
-                text: TextSpan(
-                    text: up ? 'بداية صعود' : 'بداية هبوط',
-                    style: TextStyle(fontFamily: chartFont, color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
-                textDirection: TextDirection.rtl)
-              ..layout();
+              text: TextSpan(
+                text: up ? 'بداية صعود' : 'بداية هبوط',
+                style: TextStyle(
+                  fontFamily: chartFont,
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              textDirection: TextDirection.rtl,
+            )..layout();
             final ty = up ? yy + 11 : yy - 11 - tp.height - 2;
-            final tx = (x1 - tp.width / 2).clamp(4.0, math.max(4.0, w - tp.width - 4)).toDouble();
+            final tx = (x1 - tp.width / 2)
+                .clamp(4.0, math.max(4.0, w - tp.width - 4))
+                .toDouble();
             canvas.drawRRect(
-                RRect.fromRectAndRadius(Rect.fromLTWH(tx - 4, ty, tp.width + 8, tp.height + 2), const Radius.circular(4)),
-                Paint()..color = cc.withOpacity(0.85));
+              RRect.fromRectAndRadius(
+                Rect.fromLTWH(tx - 4, ty, tp.width + 8, tp.height + 2),
+                const Radius.circular(4),
+              ),
+              Paint()..color = cc.withOpacity(0.85),
+            );
             tp.paint(canvas, Offset(tx, ty + 1));
           }
         }
         for (final r in rib) {
           if (r[i].isNaN || r[i - 1].isNaN) continue;
-          canvas.drawLine(Offset(x0, yOf(r[i - 1])), Offset(x1, yOf(r[i])),
-              Paint()
-                ..color = col(i).withOpacity(0.55)
-                ..strokeWidth = 1);
+          canvas.drawLine(
+            Offset(x0, yOf(r[i - 1])),
+            Offset(x1, yOf(r[i])),
+            Paint()
+              ..color = col(i).withOpacity(0.55)
+              ..strokeWidth = 1,
+          );
         }
       }
     }
@@ -1166,11 +1506,76 @@ class _Painter extends CustomPainter {
           ..lineTo(x0, yOf(c[i - 1].close))
           ..close();
         canvas.drawPath(fill, Paint()..color = col.withOpacity(0.07));
-        canvas.drawLine(Offset(x0, yOf(l0)), Offset(x1, yOf(l1)),
-            Paint()
-              ..color = col
-              ..strokeWidth = 2.2
-              ..strokeCap = StrokeCap.round);
+        canvas.drawLine(
+          Offset(x0, yOf(l0)),
+          Offset(x1, yOf(l1)),
+          Paint()
+            ..color = col
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+    }
+
+    // ── نطاق ZA للعرض فقط: VWMA20/ATR14 أساساً، وVWMA120/ATR84 على H4.
+    if (L.za) {
+      final firstBand = math.max(1, i0 - 1).toInt();
+      final mids = <int, double>{},
+          atrs = <int, double>{},
+          states = <int, int>{};
+      for (var i = firstBand; i <= i1; i++) {
+        mids[i] = _zaVwmaAt(i);
+        atrs[i] = _zaAtrAt(i);
+        states[i] = _zaTrendAt(i);
+      }
+      Color bandColor(int state) => state > 0
+          ? const Color(0xFF27D6A0)
+          : state < 0
+          ? const Color(0xFFFF657A)
+          : const Color(0xFF9AA4B2);
+      for (var i = math.max(firstBand + 1, i0).toInt(); i <= i1; i++) {
+        final mid0 = mids[i - 1], mid1 = mids[i];
+        final a0 = atrs[i - 1], a1 = atrs[i];
+        if (mid0 == null ||
+            mid1 == null ||
+            a0 == null ||
+            a1 == null ||
+            !mid0.isFinite ||
+            !mid1.isFinite ||
+            !a0.isFinite ||
+            !a1.isFinite)
+          continue;
+        final x0 = xOf((i - 1).toDouble()), x1 = xOf(i.toDouble());
+        final width0 = a0 * 0.75, width1 = a1 * 0.75;
+        final fill = Path()
+          ..moveTo(x0, yOf(mid0 + width0))
+          ..lineTo(x1, yOf(mid1 + width1))
+          ..lineTo(x1, yOf(mid1 - width1))
+          ..lineTo(x0, yOf(mid0 - width0))
+          ..close();
+        final color = bandColor(states[i] ?? 0);
+        canvas.drawPath(fill, Paint()..color = color.withOpacity(0.075));
+        canvas.drawLine(
+          Offset(x0, yOf(mid0)),
+          Offset(x1, yOf(mid1)),
+          Paint()
+            ..color = color.withOpacity(0.82)
+            ..strokeWidth = 1.35,
+        );
+        canvas.drawLine(
+          Offset(x0, yOf(mid0 + width0)),
+          Offset(x1, yOf(mid1 + width1)),
+          Paint()
+            ..color = color.withOpacity(0.38)
+            ..strokeWidth = 0.8,
+        );
+        canvas.drawLine(
+          Offset(x0, yOf(mid0 - width0)),
+          Offset(x1, yOf(mid1 - width1)),
+          Paint()
+            ..color = color.withOpacity(0.38)
+            ..strokeWidth = 0.8,
+        );
       }
     }
 
@@ -1191,19 +1596,24 @@ class _Painter extends CustomPainter {
       area.lineTo(xOf(i1.toDouble()), h);
       area.close();
       canvas.drawPath(
-          area,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [AppColors.accent.withOpacity(0.28), AppColors.accent.withOpacity(0)],
-            ).createShader(Rect.fromLTWH(0, 0, w, h)));
+        area,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppColors.accent.withOpacity(0.28),
+              AppColors.accent.withOpacity(0),
+            ],
+          ).createShader(Rect.fromLTWH(0, 0, w, h)),
+      );
       canvas.drawPath(
-          path,
-          Paint()
-            ..color = AppColors.accent
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.8);
+        path,
+        Paint()
+          ..color = AppColors.accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8,
+      );
     } else {
       final bodyW = math.max(1.0, barW * 0.72);
       final upP = Paint()..color = _up, dnP = Paint()..color = _down;
@@ -1299,22 +1709,44 @@ class _Painter extends CustomPainter {
           // تلوين AAB Algo: لون الاتجاه ودرجته حسب قوته
           final col = (al!.trend[i] > 0 ? _algoUp : _algoDn)[al!.power[i]];
           final fill = Paint()..color = bull ? col : col.withOpacity(0.55);
-          canvas.drawLine(Offset(x, yOf(q.high)), Offset(x, yOf(q.low)),
-              Paint()
-                ..color = col
-                ..strokeWidth = math.max(1.0, barW * 0.08));
+          canvas.drawLine(
+            Offset(x, yOf(q.high)),
+            Offset(x, yOf(q.low)),
+            Paint()
+              ..color = col
+              ..strokeWidth = math.max(1.0, barW * 0.08),
+          );
           final yo = yOf(q.open), yc = yOf(q.close);
           final top = math.min(yo, yc), bot = math.max(yo, yc);
           canvas.drawRect(
-              Rect.fromLTRB(x - bodyW / 2, top, x + bodyW / 2, math.max(bot, top + 1)), fill);
+            Rect.fromLTRB(
+              x - bodyW / 2,
+              top,
+              x + bodyW / 2,
+              math.max(bot, top + 1),
+            ),
+            fill,
+          );
           continue;
         }
-        canvas.drawLine(Offset(x, yOf(q.high)), Offset(x, yOf(q.low)), bull ? wickUp : wickDn);
+        canvas.drawLine(
+          Offset(x, yOf(q.high)),
+          Offset(x, yOf(q.low)),
+          bull ? wickUp : wickDn,
+        );
         final yo = yOf(q.open), yc = yOf(q.close);
         final top = math.min(yo, yc), bot = math.max(yo, yc);
-        final r = Rect.fromLTRB(x - bodyW / 2, top, x + bodyW / 2, math.max(bot, top + 1));
+        final r = Rect.fromLTRB(
+          x - bodyW / 2,
+          top,
+          x + bodyW / 2,
+          math.max(bot, top + 1),
+        );
         if (barW >= 6) {
-          canvas.drawRRect(RRect.fromRectAndRadius(r, const Radius.circular(1.2)), bull ? upP : dnP);
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(r, const Radius.circular(1.2)),
+            bull ? upP : dnP,
+          );
         } else {
           canvas.drawRect(r, bull ? upP : dnP);
         }
@@ -1333,17 +1765,26 @@ class _Painter extends CustomPainter {
         final left = x > w * 0.6; // قرب الحافة اليمنى: النص على اليسار
         final tp = TextPainter(
           text: TextSpan(
-              text: sym.fmt(p),
-              style: TextStyle(fontFamily: chartFont, color: AppColors.text.withOpacity(0.85), fontSize: 9.5, fontWeight: FontWeight.w700)),
+            text: sym.fmt(p),
+            style: TextStyle(
+              fontFamily: chartFont,
+              color: AppColors.text.withOpacity(0.85),
+              fontSize: 9.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           textDirection: TextDirection.ltr,
         )..layout();
         final x2 = left ? x - 16 : x + 16;
         // لا يختبئ تحت سطر الأسعار والدقة أعلى الشارت
         final ty = math.max(58.0, y - tp.height / 2 + (top ? -2 : 2));
-        canvas.drawLine(Offset(x + (left ? -2 : 2), y), Offset(x2, ty + tp.height / 2),
-            Paint()
-              ..color = AppColors.text.withOpacity(0.5)
-              ..strokeWidth = 0.8);
+        canvas.drawLine(
+          Offset(x + (left ? -2 : 2), y),
+          Offset(x2, ty + tp.height / 2),
+          Paint()
+            ..color = AppColors.text.withOpacity(0.5)
+            ..strokeWidth = 0.8,
+        );
         tp.paint(canvas, Offset(left ? x2 - tp.width - 2 : x2 + 2, ty));
       }
 
@@ -1367,7 +1808,14 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 5, y + 9)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, m.text, Offset(x - 10, y + 10), color: col, size: 8, bold: true);
+          _txt(
+            canvas,
+            m.text,
+            Offset(x - 10, y + 10),
+            color: col,
+            size: 8,
+            bold: true,
+          );
         } else {
           final y = yOf(c[idx].high) - 5;
           path
@@ -1376,7 +1824,14 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 5, y - 9)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, m.text, Offset(x - 10, y - 20), color: col, size: 8, bold: true);
+          _txt(
+            canvas,
+            m.text,
+            Offset(x - 10, y - 20),
+            color: col,
+            size: 8,
+            bold: true,
+          );
         }
       }
     }
@@ -1397,7 +1852,14 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 6, y + 10)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, 'Z', Offset(x - 5, y + 11), color: col, size: 9, bold: true);
+          _txt(
+            canvas,
+            'Z',
+            Offset(x - 5, y + 11),
+            color: col,
+            size: 9,
+            bold: true,
+          );
         } else {
           final y = yOf(c[idx].high) - 14;
           path
@@ -1406,12 +1868,65 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 6, y - 10)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, 'Z', Offset(x - 5, y - 22), color: col, size: 9, bold: true);
+          _txt(
+            canvas,
+            'Z',
+            Offset(x - 5, y - 22),
+            color: col,
+            size: 9,
+            bold: true,
+          );
         }
       }
     }
 
-    // ── أسهم ZA: شراء بعد سحب سيولة سفلية ورفض FVG/OB، أو بيع بالعكس
+    // تعبئة الاتجاه بين EMA المحفز وبوابة الاتجاه، ثم رسم الخطين فوق الشموع.
+    if (L.za) {
+      for (var i = math.max(1, i0); i <= i1 && i < zaEma20.length; i++) {
+        final fast0 = zaEma20[i - 1], fast1 = zaEma20[i];
+        final slow0 = zaEma50[i - 1], slow1 = zaEma50[i];
+        if (![fast0, fast1, slow0, slow1].every((v) => v.isFinite)) continue;
+        final fill = Path()
+          ..moveTo(xOf((i - 1).toDouble()), yOf(fast0))
+          ..lineTo(xOf(i.toDouble()), yOf(fast1))
+          ..lineTo(xOf(i.toDouble()), yOf(slow1))
+          ..lineTo(xOf((i - 1).toDouble()), yOf(slow0))
+          ..close();
+        final color = fast1 >= slow1
+            ? const Color(0xFF27D6A0)
+            : const Color(0xFFFF657A);
+        canvas.drawPath(fill, Paint()..color = color.withOpacity(0.12));
+      }
+      void drawZaEma(List<double> values, Color color, double width) {
+        final path = Path();
+        var open = false;
+        for (var i = math.max(1, i0 - 1); i <= i1 && i < values.length; i++) {
+          final prev = values[i - 1], current = values[i];
+          if (!prev.isFinite || !current.isFinite) {
+            open = false;
+            continue;
+          }
+          final p0 = Offset(xOf((i - 1).toDouble()), yOf(prev));
+          final p1 = Offset(xOf(i.toDouble()), yOf(current));
+          if (!open) path.moveTo(p0.dx, p0.dy);
+          path.lineTo(p1.dx, p1.dy);
+          open = true;
+        }
+        canvas.drawPath(
+          path,
+          Paint()
+            ..color = color
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = width
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+
+      drawZaEma(zaEma20, const Color(0xFF35C6B0), 1.8);
+      drawZaEma(zaEma50, const Color(0xFFE5BD55), 1.8);
+    }
+
+    // ── أسهم ZA: بعد إغلاق شمعة العبور وتأكيد بوابة EMA للفريم الحالي.
     if (L.za && zam != null && zam!.isNotEmpty) {
       for (final m in zam!) {
         final idx = _idxOf(m.ts);
@@ -1427,7 +1942,15 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 6, y + 10)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, 'ZA شراء', Offset(x - 20, y + 11), color: col, size: 9, bold: true, rtl: true);
+          _txt(
+            canvas,
+            'ZA شراء',
+            Offset(x - 20, y + 11),
+            color: col,
+            size: 9,
+            bold: true,
+            rtl: true,
+          );
         } else {
           final y = yOf(c[idx].high) - 25;
           path
@@ -1436,9 +1959,141 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 6, y - 10)
             ..close();
           canvas.drawPath(path, Paint()..color = col);
-          _txt(canvas, 'ZA بيع', Offset(x - 20, y - 22), color: col, size: 9, bold: true, rtl: true);
+          _txt(
+            canvas,
+            'ZA بيع',
+            Offset(x - 20, y - 22),
+            color: col,
+            size: 9,
+            bold: true,
+            rtl: true,
+          );
         }
       }
+
+      // خطة مرجعية لآخر إشارة ظاهرة: دخول عند إغلاق شمعة الإشارة، وقف خلف ذيلها
+      // بهامش 0.1 ATR وهدف 1.5R. هذه مستويات توضيحية وليست أوامر تداول.
+      ChartMark? latestVisible;
+      var latestIndex = -1;
+      for (final m in zam!) {
+        final idx = _idxOf(m.ts);
+        if (idx >= i0 && idx <= i1 && c[idx].ts == m.ts && idx > latestIndex) {
+          latestVisible = m;
+          latestIndex = idx;
+        }
+      }
+      if (latestVisible != null) {
+        final m = latestVisible;
+        final bar = c[latestIndex];
+        final atrNow = _zaAtrAt(latestIndex);
+        final entry = bar.close;
+        final stop = m.bias > 0
+            ? bar.low - atrNow * 0.1
+            : bar.high + atrNow * 0.1;
+        final risk = (entry - stop).abs();
+        if (atrNow.isFinite && atrNow > 0 && risk.isFinite && risk > 0) {
+          final target = entry + m.bias * risk * 1.5;
+          final startX = xOf(latestIndex.toDouble());
+          final endX = math.min(
+            w - 4,
+            xOf(math.min(i1, latestIndex + 14).toDouble()),
+          );
+          void planLine(double price, String tag, Color color) {
+            final y = yOf(price);
+            if (y < 1 || y > h - 1 || endX <= startX) return;
+            _dashed(
+              canvas,
+              startX,
+              endX,
+              y,
+              Paint()
+                ..color = color.withOpacity(0.9)
+                ..strokeWidth = 1.2,
+              dash: 4,
+              gap: 3,
+            );
+            _txt(
+              canvas,
+              '$tag ${sym.fmt(price)}',
+              Offset(endX - 3, y - 11),
+              color: color,
+              size: 8.5,
+              bold: true,
+              rtl: true,
+              bg: AppColors.bg.withOpacity(0.85),
+              endAt: true,
+            );
+          }
+
+          planLine(entry, 'دخول', const Color(0xFFE8EDF2));
+          planLine(stop, 'وقف', _down);
+          planLine(target, 'هدف 1.5R', _up);
+        }
+      }
+
+      // لوحة حالة صغيرة مستقلة عن لوحة هيكل السوق العامة.
+      final closedIndex = math.max(0, c.length - 2).toInt();
+      final gateReady =
+          closedIndex >= zaProfile.directionSlopeBars &&
+          zaEma50[closedIndex].isFinite &&
+          zaEma50[closedIndex - zaProfile.directionSlopeBars].isFinite;
+      final trend = !gateReady
+          ? 0
+          : c[closedIndex].close > zaEma50[closedIndex] &&
+                zaEma50[closedIndex] >
+                    zaEma50[closedIndex - zaProfile.directionSlopeBars]
+          ? 1
+          : c[closedIndex].close < zaEma50[closedIndex] &&
+                zaEma50[closedIndex] <
+                    zaEma50[closedIndex - zaProfile.directionSlopeBars]
+          ? -1
+          : 0;
+      final trendText = trend > 0
+          ? 'صاعد'
+          : trend < 0
+          ? 'هابط'
+          : 'غير متوافق';
+      final trendColor = trend > 0
+          ? const Color(0xFF27D6A0)
+          : trend < 0
+          ? const Color(0xFFFF657A)
+          : const Color(0xFF9AA4B2);
+      final panel = Rect.fromLTWH(8, 27, 176, 55);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(panel, const Radius.circular(7)),
+        Paint()..color = const Color(0xDD11141B),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(panel, const Radius.circular(7)),
+        Paint()
+          ..color = trendColor.withOpacity(0.65)
+          ..style = PaintingStyle.stroke,
+      );
+      _txt(
+        canvas,
+        'ZA  •  بوابة EMA${zaProfile.directionEmaPeriod}: $trendText',
+        Offset(15, 31),
+        color: trendColor,
+        size: 10,
+        bold: true,
+        rtl: true,
+      );
+      _txt(
+        canvas,
+        'EMA${zaProfile.triggerEmaPeriod}: زناد الإغلاق',
+        Offset(15, 48),
+        color: const Color(0xFF35C6B0),
+        size: 8.5,
+        rtl: true,
+      );
+      _txt(
+        canvas,
+        'EMA${zaProfile.directionEmaPeriod}: بوابة الاتجاه',
+        Offset(15, 63),
+        color: const Color(0xFFE5BD55),
+        size: 8.5,
+        rtl: true,
+      );
     }
 
     // ── مستويات Z الحالية: دخول ووقف وTP1 وTP2 + سهم الاتجاه على آخر شمعة
@@ -1457,9 +2112,23 @@ class _Painter extends CustomPainter {
         void level(double v, Color col, String tag) {
           if (v.isNaN || v == 0) return;
           final y = yOf(v);
-          canvas.drawLine(Offset(xs, y), Offset(xe, y), Paint()..color = col..strokeWidth = 1);
-          _txt(canvas, '$tag ${sym.fmt(v)}', Offset(xe - 84, y - 12), color: col, size: 9, bold: true);
+          canvas.drawLine(
+            Offset(xs, y),
+            Offset(xe, y),
+            Paint()
+              ..color = col
+              ..strokeWidth = 1,
+          );
+          _txt(
+            canvas,
+            '$tag ${sym.fmt(v)}',
+            Offset(xe - 84, y - 12),
+            color: col,
+            size: 9,
+            bold: true,
+          );
         }
+
         level(zrz.entry, const Color(0xFFE6E6E6).withOpacity(alpha), 'دخول');
         level(zrz.sl, _down.withOpacity(alpha), 'وقف');
         level(zrz.tp1, _up.withOpacity(alpha), 'TP1');
@@ -1476,7 +2145,14 @@ class _Painter extends CustomPainter {
           ..lineTo(x + 6, y + 10)
           ..close();
         canvas.drawPath(path, Paint()..color = dirCol);
-        _txt(canvas, 'Z شراء', Offset(x - 18, y + 11), color: dirCol, size: 9, bold: true);
+        _txt(
+          canvas,
+          'Z شراء',
+          Offset(x - 18, y + 11),
+          color: dirCol,
+          size: 9,
+          bold: true,
+        );
       } else {
         final y = yOf(c[lastI].high) - 14;
         path
@@ -1485,16 +2161,49 @@ class _Painter extends CustomPainter {
           ..lineTo(x + 6, y - 10)
           ..close();
         canvas.drawPath(path, Paint()..color = dirCol);
-        _txt(canvas, 'Z بيع', Offset(x - 18, y - 22), color: dirCol, size: 9, bold: true);
+        _txt(
+          canvas,
+          'Z بيع',
+          Offset(x - 18, y - 22),
+          color: dirCol,
+          size: 9,
+          bold: true,
+        );
       }
     }
 
     if (f != null) _paintForecast(canvas, w, h, barW, xOf, yOf, inY, i0, i1);
     if (L.alka && ak != null) {
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, ak!.signals, ak!.pending, 'Alka', null);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        ak!.signals,
+        ak!.pending,
+        'Alka',
+        null,
+      );
     }
     if (L.all && ar != null) {
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, ar!.signals, ar!.pending, 'ALL', AppColors.gold);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        ar!.signals,
+        ar!.pending,
+        'ALL',
+        AppColors.gold,
+      );
     }
     // صندوق صفقة SM المفتوحة (مثل DTC): أحمر للوقف، أخضر للأهداف
     // ── Mp / SM / KM / DM: نفس الإشارات بعد فلترة → علامة واحدة مشتركة على كل شمعة تذكر كل
@@ -1523,7 +2232,11 @@ class _Painter extends CustomPainter {
           final key = (p.i, p.dir);
           final cur = byPend[key];
           if (cur == null) {
-            byPend[key] = (p, q < r.pendingSrc.length ? r.pendingSrc[q] : '', [tag]);
+            byPend[key] = (
+              p,
+              q < r.pendingSrc.length ? r.pendingSrc[q] : '',
+              [tag],
+            );
           } else {
             cur.$3.add(tag);
           }
@@ -1533,10 +2246,15 @@ class _Painter extends CustomPainter {
       const order = ['Mp', 'SM', 'ST', 'DM', 'KM'];
       // ST يُظهر درجة ثقته بعد الأسماء (مثل "Mp·ST 58%")
       String nameOf(List<String> t, int i) {
-        final j = (List.of(t)..sort((x, y) => order.indexOf(x).compareTo(order.indexOf(y)))).join('·');
+        final j =
+            (List.of(
+                  t,
+                )..sort((x, y) => order.indexOf(x).compareTo(order.indexOf(y))))
+                .join('·');
         final cf = t.contains('ST') ? str?.conf[i] : null;
         return cf == null ? j : '$j ${(cf * 100).round()}%';
       }
+
       final keys = bySig.keys.toList()..sort((x, y) => x.$1.compareTo(y.$1));
       final sigs = [for (final k in keys) bySig[k]!.$1];
       final srcs = [for (final k in keys) bySig[k]!.$2];
@@ -1544,47 +2262,103 @@ class _Painter extends CustomPainter {
       final smRib = L.sm && starr != null ? smRibbon(c) : null;
       final smAt = smRib == null ? null : atr(c, 14);
       bool strong(int i, int d, List<String> tags) =>
-          smRib != null && tags.contains('SM') && smStrong(c, smRib, smAt!, starr!, i, d);
+          smRib != null &&
+          tags.contains('SM') &&
+          smStrong(c, smRib, smAt!, starr!, i, d);
       final names = [
         for (final k in keys)
-          '${(mr?.extra.contains(k.$1) ?? false) ? '+ ' : ''}${nameOf(bySig[k]!.$3, k.$1)}${strong(k.$1, k.$2, bySig[k]!.$3) ? ' قوي' : ''}'
+          '${(mr?.extra.contains(k.$1) ?? false) ? '+ ' : ''}${nameOf(bySig[k]!.$3, k.$1)}${strong(k.$1, k.$2, bySig[k]!.$3) ? ' قوي' : ''}',
       ];
       final pk = byPend.keys.toList();
       final pends = [for (final k in pk) byPend[k]!.$1];
       final pSrcs = [for (final k in pk) byPend[k]!.$2];
       final pNames = [for (final k in pk) nameOf(byPend[k]!.$3, k.$1)];
       // صندوق الصفقة المفتوحة (مرة واحدة)
-      for (final sg in sigs.where((x) => x.exitI < 0 && (L.sm || L.km || L.dm || L.st))) {
+      for (final sg in sigs.where(
+        (x) => x.exitI < 0 && (L.sm || L.km || L.dm || L.st),
+      )) {
         final x0 = math.max(0.0, math.min(xOf(sg.i.toDouble()), w - 110));
         if (x0 < w) {
           final st = sg.curStop.isNaN ? sg.sl : sg.curStop;
           final yE = yOf(sg.entry), yS = yOf(st), yT = yOf(sg.tp2);
-          canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
-              Paint()..color = _down.withOpacity(0.13));
-          canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
-              Paint()..color = _up.withOpacity(0.11));
+          canvas.drawRect(
+            Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
+            Paint()..color = _down.withOpacity(0.13),
+          );
+          canvas.drawRect(
+            Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
+            Paint()..color = _up.withOpacity(0.11),
+          );
         }
       }
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, sigs, pends, groups.first.$1, AppColors.gold,
-          sources: srcs, pendingSrc: pSrcs, tagPer: names, pendTagPer: pNames);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        sigs,
+        pends,
+        groups.first.$1,
+        AppColors.gold,
+        sources: srcs,
+        pendingSrc: pSrcs,
+        tagPer: names,
+        pendTagPer: pNames,
+      );
     }
     if (L.star && starr != null) {
       final r = starr!.res;
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, r.signals, r.pending, 'نجوم', AppColors.gold,
-          sources: r.sources,
-          pendingSrc: r.pendingSrc,
-          tagPer: [for (final sg in r.signals) _starTag(starr!, sg.i, sg.dir, (mr?.extra.contains(sg.i) ?? false))],
-          pendTagPer: [for (final p in r.pending) '${_starTag(starr!, p.i, p.dir, false)} نجوم ${starr!.of(p.i, p.dir)}'.trim()],
-          starsPer: [for (final sg in r.signals) starr!.of(sg.i, sg.dir)]);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        r.signals,
+        r.pending,
+        'نجوم',
+        AppColors.gold,
+        sources: r.sources,
+        pendingSrc: r.pendingSrc,
+        tagPer: [
+          for (final sg in r.signals)
+            _starTag(starr!, sg.i, sg.dir, (mr?.extra.contains(sg.i) ?? false)),
+        ],
+        pendTagPer: [
+          for (final p in r.pending)
+            '${_starTag(starr!, p.i, p.dir, false)} نجوم ${starr!.of(p.i, p.dir)}'
+                .trim(),
+        ],
+        starsPer: [for (final sg in r.signals) starr!.of(sg.i, sg.dir)],
+      );
     }
     // أحدث صفقة مفتوحة عبر الطبقات المشغّلة: الصفقات المفتوحة العكسية الأقدم «انعكست» ولا تُرسم خطوطها
     _newestDir = 0;
     var newestI = -1;
     for (final (on, l) in <(bool, List<PastSignal>?)>[
-      (L.king, kingr?.res.signals), (L.mtf, mtfr?.signals), (L.fast, fastr?.signals), (L.vote, voter?.signals),
-      (L.aiak, akr?.signals), (L.star, starr?.res.signals), (L.pq, pqr?.signals), (L.km, kmr?.signals),
-      (L.dm, dmr?.signals), (L.st, str?.res.signals), (L.sm, smr?.signals), (L.mp, mr?.signals),
-      (L.all, ar?.signals), (L.zero, zr?.signals), (L.alka, ak?.signals), (L.fz, fzr?.res.signals),
+      (L.king, kingr?.res.signals),
+      (L.mtf, mtfr?.signals),
+      (L.fast, fastr?.signals),
+      (L.vote, voter?.signals),
+      (L.aiak, akr?.signals),
+      (L.star, starr?.res.signals),
+      (L.pq, pqr?.signals),
+      (L.km, kmr?.signals),
+      (L.dm, dmr?.signals),
+      (L.st, str?.res.signals),
+      (L.sm, smr?.signals),
+      (L.mp, mr?.signals),
+      (L.all, ar?.signals),
+      (L.zero, zr?.signals),
+      (L.alka, ak?.signals),
+      (L.fz, fzr?.res.signals),
     ]) {
       if (!on) continue;
       for (final x in l ?? const <PastSignal>[]) {
@@ -1596,7 +2370,10 @@ class _Painter extends CustomPainter {
     }
     // إشارة واحدة لكل (شمعة، اتجاه): ما يرسمه King لا يُعاد في MTF والإجماع و Fast و AK (لا علامات فوق بعض)
     final shown = <(int, int)>{};
-    (List<PastSignal>, List<int>) fresh(List<PastSignal> sg, int Function(int q) stars) {
+    (List<PastSignal>, List<int>) fresh(
+      List<PastSignal> sg,
+      int Function(int q) stars,
+    ) {
       final out = <PastSignal>[], st = <int>[];
       for (var q = 0; q < sg.length; q++) {
         final k = (sg[q].i, sg[q].dir);
@@ -1616,38 +2393,107 @@ class _Painter extends CustomPainter {
       for (final x in r.signals) {
         shown.add((x.i, x.dir));
       }
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, r.signals, r.pending, 'King', AppColors.gold,
-          tagPer: List.filled(r.signals.length, 'King'),
-          starsPer: [for (final sg in r.signals) math.max(1, kingr!.stars(sg.i, sg.dir))],
-          pendTagPer: [for (final p in r.pending) 'King ${'⭐' * math.max(1, kingr!.stars(p.i, p.dir))}']);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        r.signals,
+        r.pending,
+        'King',
+        AppColors.gold,
+        tagPer: List.filled(r.signals.length, 'King'),
+        starsPer: [
+          for (final sg in r.signals) math.max(1, kingr!.stars(sg.i, sg.dir)),
+        ],
+        pendTagPer: [
+          for (final p in r.pending)
+            'King ${'⭐' * math.max(1, kingr!.stars(p.i, p.dir))}',
+        ],
+      );
     }
     // ── PQ: نفس إشارات النجوم و SM و Alka مجتمعة في مؤشر واحد (أخضر شراء، أحمر بيع)
     if (L.pq && pqr != null) {
       final r = pqr!;
-      final smKeys = {for (final x in smr?.signals ?? const <PastSignal>[]) (x.i, x.dir)};
-      final stK = starr == null ? const <(int, int)>{} : starr!.stars.keys.toSet();
+      final smKeys = {
+        for (final x in smr?.signals ?? const <PastSignal>[]) (x.i, x.dir),
+      };
+      final stK = starr == null
+          ? const <(int, int)>{}
+          : starr!.stars.keys.toSet();
       bool inStars(PastSignal sg) => stK.contains((sg.i, sg.dir));
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, r.signals, r.pending, 'PQ', null,
-          tagPer: [
-            for (final sg in r.signals)
-              'PQ${starr != null && inStars(sg) ? ' ${_starTag(starr!, sg.i, sg.dir, false)}' : ''}${smKeys.contains((sg.i, sg.dir)) ? ' SM' : ''}'.trim()
-          ],
-          pendTagPer: [for (final _ in r.pending) 'PQ'],
-          starsPer: starr == null ? null : [for (final sg in r.signals) inStars(sg) ? starr!.of(sg.i, sg.dir) : -1]);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        r.signals,
+        r.pending,
+        'PQ',
+        null,
+        tagPer: [
+          for (final sg in r.signals)
+            'PQ${starr != null && inStars(sg) ? ' ${_starTag(starr!, sg.i, sg.dir, false)}' : ''}${smKeys.contains((sg.i, sg.dir)) ? ' SM' : ''}'
+                .trim(),
+        ],
+        pendTagPer: [for (final _ in r.pending) 'PQ'],
+        starsPer: starr == null
+            ? null
+            : [
+                for (final sg in r.signals)
+                  inStars(sg) ? starr!.of(sg.i, sg.dir) : -1,
+              ],
+      );
     }
     // ── King متعدد الفريمات: «شراء» أو «بيع» فقط
     if (L.mtf && mtfr != null) {
       final r = mtfr!;
       final (sg, stars) = fresh(r.signals, (q) => mtfStarsOf(r, q));
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, sg, const [], '', null,
-          tagPer: List.filled(sg.length, ''), starsPer: stars);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        sg,
+        const [],
+        '',
+        null,
+        tagPer: List.filled(sg.length, ''),
+        starsPer: stars,
+      );
     }
     // ── الإجماع: «شراء» أو «بيع» مع نجوم (5 / 6 / 7 مؤشرات متفقة)
     if (L.vote && voter != null) {
       final r = voter!;
       final (sg, stars) = fresh(r.signals, (q) => voteStarsOf(r, q));
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, sg, const [], '', null,
-          tagPer: List.filled(sg.length, ''), starsPer: stars);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        sg,
+        const [],
+        '',
+        null,
+        tagPer: List.filled(sg.length, ''),
+        starsPer: stars,
+      );
     }
     // ── FZ: مناطق الفيبوناتشي — خضراء بعد موجة صاعدة، حمراء بعد موجة هابطة، وخط متقطع عند 0.786
     if (L.fz && fzr != null) {
@@ -1662,32 +2508,80 @@ class _Painter extends CustomPainter {
         final y1 = yOf(top), y2 = yOf(bot);
         final r = Rect.fromLTRB(x1, y1, x2, math.max(y2, y1 + 2));
         canvas.drawRect(r, Paint()..color = col.withOpacity(0.18));
-        canvas.drawRect(r, Paint()
-          ..color = col.withOpacity(0.75)
-          ..style = PaintingStyle.stroke);
+        canvas.drawRect(
+          r,
+          Paint()
+            ..color = col.withOpacity(0.75)
+            ..style = PaintingStyle.stroke,
+        );
         final y7 = yOf(z.z786);
         for (var x = x1; x < x2; x += 6) {
-          canvas.drawLine(Offset(x, y7), Offset(math.min(x + 3, x2), y7), Paint()
-            ..color = col.withOpacity(0.6)
-            ..strokeWidth = 1);
+          canvas.drawLine(
+            Offset(x, y7),
+            Offset(math.min(x + 3, x2), y7),
+            Paint()
+              ..color = col.withOpacity(0.6)
+              ..strokeWidth = 1,
+          );
         }
       }
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, f.res.signals, const [], '', null,
-          tagPer: List.filled(f.res.signals.length, ''));
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        f.res.signals,
+        const [],
+        '',
+        null,
+        tagPer: List.filled(f.res.signals.length, ''),
+      );
     }
     // ── Fast: «شراء» أو «بيع» فقط (النجوم للإشارات الأقوى)
     if (L.fast && fastr != null) {
       final r = fastr!;
       final (sg, stars) = fresh(r.signals, (q) => mtfStarsOf(r, q));
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, sg, const [], '', null,
-          tagPer: List.filled(sg.length, ''), starsPer: stars);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        sg,
+        const [],
+        '',
+        null,
+        tagPer: List.filled(sg.length, ''),
+        starsPer: stars,
+      );
     }
     // ── AK: علامات شراء (أخضر) وبيع (أحمر) — توصيات AAB في أعلى 15% حسب King
     if (L.aiak && akr != null) {
       final r = akr!;
       final (sg, _) = fresh(r.signals, (q) => 0);
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, sg, r.pending, 'AK', null,
-          tagPer: [for (final _ in sg) 'AK'], pendTagPer: [for (final _ in r.pending) 'AK']);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        sg,
+        r.pending,
+        'AK',
+        null,
+        tagPer: [for (final _ in sg) 'AK'],
+        pendTagPer: [for (final _ in r.pending) 'AK'],
+      );
     }
     // ── Q (مبسّط): صندوق «السعر غالباً سيكون هنا» بخطين: أعلى متوقع وأدنى متوقع
     if (L.q && qr != null && qr!.i < n) {
@@ -1699,7 +2593,10 @@ class _Painter extends CustomPainter {
       final gold = AppColors.gold;
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
-      final box = RRect.fromRectAndRadius(Rect.fromLTRB(x0, yT, xe, yB), const Radius.circular(6));
+      final box = RRect.fromRectAndRadius(
+        Rect.fromLTRB(x0, yT, xe, yB),
+        const Radius.circular(6),
+      );
       canvas.drawRRect(box, Paint()..color = gold.withOpacity(0.12));
       final lp = Paint()
         ..color = gold
@@ -1709,13 +2606,18 @@ class _Painter extends CustomPainter {
       // سهم الاتجاه في وسط الصندوق (فقط إذا الميل واضح)
       if (q.leanUp || q.leanDown) {
         final up = q.leanUp;
-        final cx = (x0 + xe) / 2, cy = (yT + yB) / 2, s0 = math.min(10.0, (yB - yT) / 4);
+        final cx = (x0 + xe) / 2,
+            cy = (yT + yB) / 2,
+            s0 = math.min(10.0, (yB - yT) / 4);
         final path = Path()
           ..moveTo(cx, cy + (up ? -s0 : s0))
           ..lineTo(cx - s0, cy + (up ? s0 : -s0) * 0.6)
           ..lineTo(cx + s0, cy + (up ? s0 : -s0) * 0.6)
           ..close();
-        canvas.drawPath(path, Paint()..color = (up ? _up : _down).withOpacity(0.85));
+        canvas.drawPath(
+          path,
+          Paint()..color = (up ? _up : _down).withOpacity(0.85),
+        );
       }
       canvas.restore();
       // أسهم Q السابقة على الشموع مع ✓ (صح) أو ✗ (خطأ)
@@ -1740,27 +2642,82 @@ class _Painter extends CustomPainter {
             ..strokeWidth = 2
             ..strokeCap = StrokeCap.round
             ..style = PaintingStyle.stroke;
-          canvas.drawCircle(Offset(x, cy), 6.5, Paint()..color = AppColors.bg.withOpacity(0.85));
+          canvas.drawCircle(
+            Offset(x, cy),
+            6.5,
+            Paint()..color = AppColors.bg.withOpacity(0.85),
+          );
           if (ok) {
-            canvas.drawPath(Path()..moveTo(x - 3.5, cy)..lineTo(x - 1, cy + 3)..lineTo(x + 4, cy - 3), pen);
+            canvas.drawPath(
+              Path()
+                ..moveTo(x - 3.5, cy)
+                ..lineTo(x - 1, cy + 3)
+                ..lineTo(x + 4, cy - 3),
+              pen,
+            );
           } else {
             canvas.drawLine(Offset(x - 3, cy - 3), Offset(x + 3, cy + 3), pen);
             canvas.drawLine(Offset(x + 3, cy - 3), Offset(x - 3, cy + 3), pen);
           }
         }
       }
-      if (inY(top)) _txt(canvas, 'أعلى متوقع ${sym.fmt(top)}', Offset(math.max(4, xe - 118), yT - 15), color: gold, size: 9, bold: true);
-      if (inY(bot)) _txt(canvas, 'أدنى متوقع ${sym.fmt(bot)}', Offset(math.max(4, xe - 118), yB + 3), color: gold, size: 9, bold: true);
+      if (inY(top))
+        _txt(
+          canvas,
+          'أعلى متوقع ${sym.fmt(top)}',
+          Offset(math.max(4, xe - 118), yT - 15),
+          color: gold,
+          size: 9,
+          bold: true,
+        );
+      if (inY(bot))
+        _txt(
+          canvas,
+          'أدنى متوقع ${sym.fmt(bot)}',
+          Offset(math.max(4, xe - 118), yB + 3),
+          color: gold,
+          size: 9,
+          bold: true,
+        );
     }
     // ── LT بعيد المدى: يُرسم على الفريم اليومي فقط
     if (L.lt && ltr != null && tf == '1d') {
       final r = ltr!;
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, r.signals, r.pending, 'LT', const Color(0xFF4FC3F7),
-          sources: r.sources, tagPer: [for (final x in r.sources) 'LT $x']);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        r.signals,
+        r.pending,
+        'LT',
+        const Color(0xFF4FC3F7),
+        sources: r.sources,
+        tagPer: [for (final x in r.sources) 'LT $x'],
+      );
     }
     if (L.zero && zr != null) {
-      _paintTagged(canvas, w, barW, xOf, yOf, inY, i0, i1, zr!.signals, zr!.pending, '0.1', null,
-          upCol: zeroUp, downCol: zeroDown, darkText: true);
+      _paintTagged(
+        canvas,
+        w,
+        barW,
+        xOf,
+        yOf,
+        inY,
+        i0,
+        i1,
+        zr!.signals,
+        zr!.pending,
+        '0.1',
+        null,
+        upCol: zeroUp,
+        downCol: zeroDown,
+        darkText: true,
+      );
     }
 
     // ── trade box (Entry / SL / TP1-3) like the QNA style
@@ -1768,19 +2725,32 @@ class _Painter extends CustomPainter {
       final x0 = math.max(0.0, xOf((n - 1).toDouble()) - barW / 2);
       if (x0 < w) {
         final yE = yOf(s!.entry), yS = yOf(s!.stopLoss), yT = yOf(s!.tp3);
-        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
-            Paint()..color = _up.withOpacity(0.14));
-        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
-            Paint()..color = _down.withOpacity(0.16));
+        canvas.drawRect(
+          Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
+          Paint()..color = _up.withOpacity(0.14),
+        );
+        canvas.drawRect(
+          Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
+          Paint()..color = _down.withOpacity(0.16),
+        );
         void tag(String name, double p, Color col) {
           if (!inY(p)) return;
           final y = yOf(p);
-          canvas.drawLine(Offset(x0, y), Offset(w, y),
-              Paint()
-                ..color = col
-                ..strokeWidth = 1.3);
-          _txt(canvas, '$name ${sym.fmt(p)}', Offset(w - 92, y - 12),
-              color: Colors.white, size: 9, bg: col.withOpacity(0.85));
+          canvas.drawLine(
+            Offset(x0, y),
+            Offset(w, y),
+            Paint()
+              ..color = col
+              ..strokeWidth = 1.3,
+          );
+          _txt(
+            canvas,
+            '$name ${sym.fmt(p)}',
+            Offset(w - 92, y - 12),
+            color: Colors.white,
+            size: 9,
+            bg: col.withOpacity(0.85),
+          );
         }
 
         tag('ENTRY', s!.entry, const Color(0xFF9AA5B8));
@@ -1795,14 +2765,23 @@ class _Painter extends CustomPainter {
     final last = c.last.close;
     final lastCol = c.last.close >= c.last.open ? _up : _down;
     if (inY(last)) {
-      _dashed(canvas, 0, w, yOf(last), Paint()
-        ..color = lastCol.withOpacity(0.75)
-        ..strokeWidth = 1, dash: 3, gap: 3);
+      _dashed(
+        canvas,
+        0,
+        w,
+        yOf(last),
+        Paint()
+          ..color = lastCol.withOpacity(0.75)
+          ..strokeWidth = 1,
+        dash: 3,
+        gap: 3,
+      );
     }
     canvas.restore();
 
     // ── اللوحة السفلية (RSI / MACD)
-    if (subH > 0) _paintSub(canvas, Rect.fromLTWH(0, h, w, subH), xOf, barW, i0, i1);
+    if (subH > 0)
+      _paintSub(canvas, Rect.fromLTWH(0, h, w, subH), xOf, barW, i0, i1);
 
     // ── سعر آخر شمعة + العد التنازلي لإغلاقها
     final ly = yOf(last).clamp(0.0, h - 26).toDouble();
@@ -1826,7 +2805,10 @@ class _Painter extends CustomPainter {
     int? cIdx;
     double? cx, cy;
     if (cross != null) {
-      cIdx = ((cross!.dx.clamp(0.0, w)) / barW + leftIdx - 0.5).round().clamp(i0, i1).toInt();
+      cIdx = ((cross!.dx.clamp(0.0, w)) / barW + leftIdx - 0.5)
+          .round()
+          .clamp(i0, i1)
+          .toInt();
       cx = xOf(cIdx.toDouble()); // التصاق بمنتصف الشمعة
       cy = cross!.dy.clamp(0.0, fullH).toDouble();
     }
@@ -1848,17 +2830,31 @@ class _Painter extends CustomPainter {
         final price = hi - cy / h * (hi - lo);
         _pill(canvas, sym.fmt(price), Offset(w + 1, cy - 7), AppColors.accent);
         // نقطة التقاطع + بطاقة صغيرة: البعد عن السعر الحالي (%) وعدد الشموع من الآن
-        canvas.drawCircle(Offset(cx!, cy), 6, Paint()..color = AppColors.accent.withOpacity(0.22));
-        canvas.drawCircle(Offset(cx, cy), 2.6, Paint()..color = AppColors.accent);
+        canvas.drawCircle(
+          Offset(cx!, cy),
+          6,
+          Paint()..color = AppColors.accent.withOpacity(0.22),
+        );
+        canvas.drawCircle(
+          Offset(cx, cy),
+          2.6,
+          Paint()..color = AppColors.accent,
+        );
         final last = c[n - 1].close;
         final pct = (price - last) / last * 100;
         final bars = n - 1 - cIdx;
-        final txt = '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%${bars > 0 ? '  ·  $bars شمعة' : ''}';
+        final txt =
+            '${pct >= 0 ? '+' : ''}${pct.toStringAsFixed(2)}%${bars > 0 ? '  ·  $bars شمعة' : ''}';
         final tp = TextPainter(
           text: TextSpan(
-              text: txt,
-              style: TextStyle(
-                  fontFamily: chartFont, color: pct >= 0 ? AppColors.up : AppColors.down, fontSize: 10, fontWeight: FontWeight.w700)),
+            text: txt,
+            style: TextStyle(
+              fontFamily: chartFont,
+              color: pct >= 0 ? AppColors.up : AppColors.down,
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
           textDirection: TextDirection.ltr,
         )..layout();
         final bw = tp.width + 12, bh = tp.height + 6;
@@ -1866,36 +2862,52 @@ class _Painter extends CustomPainter {
         if (bx + bw > w - 4) bx = cx - 10 - bw;
         var by = cy - bh - 10;
         if (by < 4) by = cy + 10;
-        final r = RRect.fromRectAndRadius(Rect.fromLTWH(bx, by, bw, bh), const Radius.circular(6));
+        final r = RRect.fromRectAndRadius(
+          Rect.fromLTWH(bx, by, bw, bh),
+          const Radius.circular(6),
+        );
         canvas.drawRRect(r, Paint()..color = AppColors.card.withOpacity(0.94));
         canvas.drawRRect(
-            r,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.8
-              ..color = AppColors.border);
+          r,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = AppColors.border,
+        );
         tp.paint(canvas, Offset(bx + 6, by + 3));
       }
       final t = c[cIdx].time;
-      _pill(canvas, '${_date(t)} ${_time(t)}', Offset(cx! - 34, fullH + 2), AppColors.accent);
+      _pill(
+        canvas,
+        '${_date(t)} ${_time(t)}',
+        Offset(cx! - 34, fullH + 2),
+        AppColors.accent,
+      );
     }
   }
 
   void _pill(Canvas cv, String t, Offset o, Color bg, {bool bold = false}) {
     final tp = TextPainter(
       text: TextSpan(
-          text: t,
-          style: TextStyle(
-              fontFamily: chartFont,
-              color: bg.computeLuminance() > 0.35 ? AppColors.onAccent : Colors.white,
-              fontSize: 10,
-              fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+        text: t,
+        style: TextStyle(
+          fontFamily: chartFont,
+          color: bg.computeLuminance() > 0.35
+              ? AppColors.onAccent
+              : Colors.white,
+          fontSize: 10,
+          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
+        ),
+      ),
       textDirection: TextDirection.ltr,
     )..layout();
     cv.drawRRect(
-        RRect.fromRectAndRadius(
-            Rect.fromLTWH(o.dx, o.dy - 1, tp.width + 8, tp.height + 2), const Radius.circular(3)),
-        Paint()..color = bg);
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(o.dx, o.dy - 1, tp.width + 8, tp.height + 2),
+        const Radius.circular(3),
+      ),
+      Paint()..color = bg,
+    );
     tp.paint(cv, Offset(o.dx + 4, o.dy));
   }
 
@@ -1915,28 +2927,62 @@ class _Painter extends CustomPainter {
     final ch = prev == 0 ? 0.0 : (q.close - prev) / prev * 100;
     final col = q.close >= q.open ? _up : _down;
     final spans = <TextSpan>[
-      const TextSpan(text: 'O ', style: TextStyle(color: AppColors.muted)),
-      TextSpan(text: '${sym.fmt(q.open)}  ', style: TextStyle(color: col)),
-      const TextSpan(text: 'H ', style: TextStyle(color: AppColors.muted)),
-      TextSpan(text: '${sym.fmt(q.high)}  ', style: TextStyle(color: col)),
-      const TextSpan(text: 'L ', style: TextStyle(color: AppColors.muted)),
-      TextSpan(text: '${sym.fmt(q.low)}  ', style: TextStyle(color: col)),
-      const TextSpan(text: 'C ', style: TextStyle(color: AppColors.muted)),
-      TextSpan(text: '${sym.fmt(q.close)}  ', style: TextStyle(color: col)),
+      const TextSpan(
+        text: 'O ',
+        style: TextStyle(color: AppColors.muted),
+      ),
       TextSpan(
-          text: '${ch >= 0 ? '+' : ''}${ch.toStringAsFixed(2)}%',
-          style: TextStyle(color: col, fontWeight: FontWeight.w700)),
+        text: '${sym.fmt(q.open)}  ',
+        style: TextStyle(color: col),
+      ),
+      const TextSpan(
+        text: 'H ',
+        style: TextStyle(color: AppColors.muted),
+      ),
+      TextSpan(
+        text: '${sym.fmt(q.high)}  ',
+        style: TextStyle(color: col),
+      ),
+      const TextSpan(
+        text: 'L ',
+        style: TextStyle(color: AppColors.muted),
+      ),
+      TextSpan(
+        text: '${sym.fmt(q.low)}  ',
+        style: TextStyle(color: col),
+      ),
+      const TextSpan(
+        text: 'C ',
+        style: TextStyle(color: AppColors.muted),
+      ),
+      TextSpan(
+        text: '${sym.fmt(q.close)}  ',
+        style: TextStyle(color: col),
+      ),
+      TextSpan(
+        text: '${ch >= 0 ? '+' : ''}${ch.toStringAsFixed(2)}%',
+        style: TextStyle(color: col, fontWeight: FontWeight.w700),
+      ),
       if (q.volume > 0)
-        TextSpan(text: '   Vol ${_vol(q.volume)}', style: const TextStyle(color: AppColors.muted)),
+        TextSpan(
+          text: '   Vol ${_vol(q.volume)}',
+          style: const TextStyle(color: AppColors.muted),
+        ),
     ];
     final tp = TextPainter(
-      text: TextSpan(style: TextStyle(fontFamily: chartFont, fontSize: 10), children: spans),
+      text: TextSpan(
+        style: TextStyle(fontFamily: chartFont, fontSize: 10),
+        children: spans,
+      ),
       textDirection: TextDirection.ltr,
       maxLines: 1,
       ellipsis: '…',
     )..layout(maxWidth: w - 8);
     // شريط كامل بخلفية شبه معتمة حتى لا تغطيه العلامات
-    cv.drawRect(Rect.fromLTWH(0, 0, w, tp.height + 7), Paint()..color = AppColors.bg.withOpacity(0.92));
+    cv.drawRect(
+      Rect.fromLTWH(0, 0, w, tp.height + 7),
+      Paint()..color = AppColors.bg.withOpacity(0.92),
+    );
     tp.paint(cv, const Offset(6, 4));
   }
 
@@ -1950,13 +2996,28 @@ class _Painter extends CustomPainter {
         o = (o + cl) / 2;
         cl = (q.open + q.high + q.low + q.close) / 4;
       }
-      out.add(Candle(q.time, o, math.max(q.high, math.max(o, cl)),
-          math.min(q.low, math.min(o, cl)), cl, q.volume));
+      out.add(
+        Candle(
+          q.time,
+          o,
+          math.max(q.high, math.max(o, cl)),
+          math.min(q.low, math.min(o, cl)),
+          cl,
+          q.volume,
+        ),
+      );
     }
     return out;
   }
 
-  void _paintSub(Canvas cv, Rect r, double Function(double) xOf, double barW, int i0, int i1) {
+  void _paintSub(
+    Canvas cv,
+    Rect r,
+    double Function(double) xOf,
+    double barW,
+    int i0,
+    int i1,
+  ) {
     final cl = c.map((e) => e.close).toList();
     cv.save();
     cv.clipRect(r);
@@ -1990,8 +3051,10 @@ class _Painter extends CustomPainter {
     if (L.sub == 'rsi') {
       final v = rsi(cl, 14);
       double y(double x) => r.top + 4 + (r.height - 8) * (100 - x) / 100;
-      cv.drawRect(Rect.fromLTRB(r.left, y(70), r.right, y(30)),
-          Paint()..color = const Color(0xFF7E57C2).withOpacity(0.10));
+      cv.drawRect(
+        Rect.fromLTRB(r.left, y(70), r.right, y(30)),
+        Paint()..color = const Color(0xFF7E57C2).withOpacity(0.10),
+      );
       for (final lv in [70.0, 50.0, 30.0]) {
         _dashed(cv, r.left, r.right, y(lv), gp, dash: 3, gap: 4);
       }
@@ -2017,11 +3080,19 @@ class _Painter extends CustomPainter {
       for (var i = i0; i <= i1; i++) {
         final hv = m.hist[i];
         if (hv.isNaN) continue;
-        final grow = i > 0 && !m.hist[i - 1].isNaN && hv.abs() >= m.hist[i - 1].abs();
+        final grow =
+            i > 0 && !m.hist[i - 1].isNaN && hv.abs() >= m.hist[i - 1].abs();
         final col = hv >= 0 ? _up : _down;
         final x = xOf(i.toDouble());
-        cv.drawRect(Rect.fromLTRB(x - bw / 2, math.min(y(0), y(hv)), x + bw / 2, math.max(y(0), y(hv))),
-            Paint()..color = col.withOpacity(grow ? 0.75 : 0.35));
+        cv.drawRect(
+          Rect.fromLTRB(
+            x - bw / 2,
+            math.min(y(0), y(hv)),
+            x + bw / 2,
+            math.max(y(0), y(hv)),
+          ),
+          Paint()..color = col.withOpacity(grow ? 0.75 : 0.35),
+        );
       }
       cv.drawPath(line(m.line, y), stroke(const Color(0xFF4FC3F7), 1.3));
       cv.drawPath(line(m.signal, y), stroke(const Color(0xFFFFB74D), 1.3));
@@ -2029,12 +3100,26 @@ class _Painter extends CustomPainter {
       label = 'MACD 12 26 9  ${h.isNaN ? '-' : h.toStringAsPrecision(3)}';
       cv.restore();
     }
-    _txt(cv, label, Offset(r.left + 6, r.top + 3), color: AppColors.text, size: 10);
+    _txt(
+      cv,
+      label,
+      Offset(r.left + 6, r.top + 3),
+      color: AppColors.text,
+      size: 10,
+    );
   }
 
-  void _paintForecast(Canvas cv, double w, double h, double barW,
-      double Function(double) xOf, double Function(double) yOf,
-      bool Function(double) inY, int i0, int i1) {
+  void _paintForecast(
+    Canvas cv,
+    double w,
+    double h,
+    double barW,
+    double Function(double) xOf,
+    double Function(double) yOf,
+    bool Function(double) inY,
+    int i0,
+    int i1,
+  ) {
     final fc = f!;
     final n = c.length;
 
@@ -2053,11 +3138,23 @@ class _Painter extends CustomPainter {
         }
         final col = (p.bias > 0 ? _up : _down).withOpacity(0.85);
         if (p.bias > 0) {
-          _txt(cv, p.label, Offset(x - 12, yOf(c[p.i].low) + 24),
-              color: col, size: 8, rtl: true);
+          _txt(
+            cv,
+            p.label,
+            Offset(x - 12, yOf(c[p.i].low) + 24),
+            color: col,
+            size: 8,
+            rtl: true,
+          );
         } else {
-          _txt(cv, p.label, Offset(x - 12, yOf(c[p.i].high) - 34),
-              color: col, size: 8, rtl: true);
+          _txt(
+            cv,
+            p.label,
+            Offset(x - 12, yOf(c[p.i].high) - 34),
+            color: col,
+            size: 8,
+            rtl: true,
+          );
         }
       }
     }
@@ -2072,17 +3169,32 @@ class _Painter extends CustomPainter {
         final xs = xOf(sg.i.toDouble()), xe = xOf(exitI.toDouble()) + barW / 2;
         // صندوق الصفقة: أخضر للهدف ، أحمر للوقف
         final yE = yOf(sg.entry), yS = yOf(sg.sl), yT = yOf(sg.tp2);
-        cv.drawRect(Rect.fromLTRB(xs, math.min(yE, yT), xe, math.max(yE, yT)),
-            Paint()..color = _up.withOpacity(0.08));
-        cv.drawRect(Rect.fromLTRB(xs, math.min(yE, yS), xe, math.max(yE, yS)),
-            Paint()..color = _down.withOpacity(0.08));
-        cv.drawLine(Offset(xs, yE), Offset(xe, yE),
-            Paint()
-              ..color = Colors.white54
-              ..strokeWidth = 1);
-        _dashed(cv, xs, xe, yOf(sg.tp1), Paint()
-          ..color = _up.withOpacity(0.6)
-          ..strokeWidth = 1, dash: 3, gap: 3);
+        cv.drawRect(
+          Rect.fromLTRB(xs, math.min(yE, yT), xe, math.max(yE, yT)),
+          Paint()..color = _up.withOpacity(0.08),
+        );
+        cv.drawRect(
+          Rect.fromLTRB(xs, math.min(yE, yS), xe, math.max(yE, yS)),
+          Paint()..color = _down.withOpacity(0.08),
+        );
+        cv.drawLine(
+          Offset(xs, yE),
+          Offset(xe, yE),
+          Paint()
+            ..color = Colors.white54
+            ..strokeWidth = 1,
+        );
+        _dashed(
+          cv,
+          xs,
+          xe,
+          yOf(sg.tp1),
+          Paint()
+            ..color = _up.withOpacity(0.6)
+            ..strokeWidth = 1,
+          dash: 3,
+          gap: 3,
+        );
         // سهم كبير عند شمعة الإشارة
         final k = c[sg.i];
         final path = Path();
@@ -2101,34 +3213,66 @@ class _Painter extends CustomPainter {
             ..lineTo(xs + 7, y - 12)
             ..close();
         }
-        cv.drawPath(path, Paint()..color = sg.strong ? col : col.withOpacity(0.6));
-        _txt(cv, buy ? 'شراء' : 'بيع',
-            Offset(xs - 10, buy ? yOf(k.low) + 14 : math.max(40.0, yOf(k.high) - 28)),
-            color: Colors.white, size: 8, bold: true, bg: col, rtl: true);
+        cv.drawPath(
+          path,
+          Paint()..color = sg.strong ? col : col.withOpacity(0.6),
+        );
+        _txt(
+          cv,
+          buy ? 'شراء' : 'بيع',
+          Offset(
+            xs - 10,
+            buy ? yOf(k.low) + 14 : math.max(40.0, yOf(k.high) - 28),
+          ),
+          color: Colors.white,
+          size: 8,
+          bold: true,
+          bg: col,
+          rtl: true,
+        );
         if (sg.total > 0) {
-          _txt(cv, '${sg.agree}/${sg.total}',
-              Offset(xs - 8, buy ? yOf(k.low) + 28 : yOf(k.high) - 40),
-              color: col, size: 8);
+          _txt(
+            cv,
+            '${sg.agree}/${sg.total}',
+            Offset(xs - 8, buy ? yOf(k.low) + 28 : yOf(k.high) - 40),
+            color: col,
+            size: 8,
+          );
         }
         // النتيجة
         if (sg.exitI >= 0 || sg.result != 0) {
           final rm = sg.rMultiple;
           final res = sg.result >= 1
               ? '${rm >= 0 ? '+' : ''}${rm.toStringAsFixed(1)}R'
-                  : sg.result == -2
-                      ? '⌛ انتهت المهلة'
-                      : 'SL';
+              : sg.result == -2
+              ? '⌛ انتهت المهلة'
+              : 'SL';
           final rc = sg.result > 0
               ? _up
               : sg.result == -2
-                  ? AppColors.muted
-                  : _down;
+              ? AppColors.muted
+              : _down;
           final ry = sg.result > 0 ? yOf(sg.result == 2 ? sg.tp2 : sg.tp1) : yS;
-          _txt(cv, res, Offset(xe - 28, ry - 14),
-              color: Colors.white, size: 9, bold: true, bg: rc, rtl: sg.result == -2);
+          _txt(
+            cv,
+            res,
+            Offset(xe - 28, ry - 14),
+            color: Colors.white,
+            size: 9,
+            bold: true,
+            bg: rc,
+            rtl: sg.result == -2,
+          );
         } else {
-          _txt(cv, 'مفتوحة', Offset(xe - 34, yE - 14),
-              color: AppColors.onAccent, size: 9, bg: AppColors.accent, rtl: true);
+          _txt(
+            cv,
+            'مفتوحة',
+            Offset(xe - 34, yE - 14),
+            color: AppColors.onAccent,
+            size: 9,
+            bg: AppColors.accent,
+            rtl: true,
+          );
         }
       }
     }
@@ -2333,8 +3477,10 @@ class _Painter extends CustomPainter {
       final v = fc.predHits[i];
       if (v == 0) continue;
       final x = xOf(i.toDouble());
-      cv.drawRect(Rect.fromLTWH(x - barW * 0.35, h - 4, barW * 0.7, 3),
-          Paint()..color = (v > 0 ? _up : _down).withOpacity(0.8));
+      cv.drawRect(
+        Rect.fromLTWH(x - barW * 0.35, h - 4, barW * 0.7, 3),
+        Paint()..color = (v > 0 ? _up : _down).withOpacity(0.8),
+      );
     }
 
     // الإشارات المرتقبة قبل حدوثها
@@ -2343,23 +3489,53 @@ class _Painter extends CustomPainter {
       final col = p.dir > 0 ? _up : _down;
       if (inY(p.trigger)) {
         final y = yOf(p.trigger);
-        _dashed(cv, xLast - barW * 6, w, y, Paint()
-          ..color = col
-          ..strokeWidth = 1.4, dash: 6, gap: 3);
-        _txt(cv,
-            '${p.dir > 0 ? 'شراء فوق' : 'بيع تحت'} ${sym.fmt(p.trigger)}',
-            Offset(xLast - barW * 6, y - 13),
-            color: Colors.white, size: 9, bold: true, bg: col.withOpacity(0.85), rtl: true);
+        _dashed(
+          cv,
+          xLast - barW * 6,
+          w,
+          y,
+          Paint()
+            ..color = col
+            ..strokeWidth = 1.4,
+          dash: 6,
+          gap: 3,
+        );
+        _txt(
+          cv,
+          '${p.dir > 0 ? 'شراء فوق' : 'بيع تحت'} ${sym.fmt(p.trigger)}',
+          Offset(xLast - barW * 6, y - 13),
+          color: Colors.white,
+          size: 9,
+          bold: true,
+          bg: col.withOpacity(0.85),
+          rtl: true,
+        );
       }
       if (inY(p.sl)) {
-        _dashed(cv, xLast + barW, w, yOf(p.sl), Paint()
-          ..color = _down.withOpacity(0.6)
-          ..strokeWidth = 1, dash: 2, gap: 3);
+        _dashed(
+          cv,
+          xLast + barW,
+          w,
+          yOf(p.sl),
+          Paint()
+            ..color = _down.withOpacity(0.6)
+            ..strokeWidth = 1,
+          dash: 2,
+          gap: 3,
+        );
       }
       if (inY(p.tp1)) {
-        _dashed(cv, xLast + barW, w, yOf(p.tp1), Paint()
-          ..color = _up.withOpacity(0.6)
-          ..strokeWidth = 1, dash: 2, gap: 3);
+        _dashed(
+          cv,
+          xLast + barW,
+          w,
+          yOf(p.tp1),
+          Paint()
+            ..color = _up.withOpacity(0.6)
+            ..strokeWidth = 1,
+          dash: 2,
+          gap: 3,
+        );
       }
     }
 
@@ -2371,24 +3547,37 @@ class _Painter extends CustomPainter {
         final up = nb.pUp >= 0.5;
         final col = !nb.clear ? AppColors.muted : (up ? _up : _down);
         final bw = math.max(2.0, barW * 0.7);
-        cv.drawLine(Offset(x, yOf(nb.high)), Offset(x, yOf(nb.low)),
-            Paint()
-              ..color = col.withOpacity(0.5)
-              ..strokeWidth = 1);
+        cv.drawLine(
+          Offset(x, yOf(nb.high)),
+          Offset(x, yOf(nb.low)),
+          Paint()
+            ..color = col.withOpacity(0.5)
+            ..strokeWidth = 1,
+        );
         final yo = yOf(nb.open), yc = yOf(nb.close);
-        final r = Rect.fromLTRB(x - bw / 2, math.min(yo, yc), x + bw / 2,
-            math.max(math.max(yo, yc), math.min(yo, yc) + 2));
+        final r = Rect.fromLTRB(
+          x - bw / 2,
+          math.min(yo, yc),
+          x + bw / 2,
+          math.max(math.max(yo, yc), math.min(yo, yc) + 2),
+        );
         cv.drawRect(r, Paint()..color = col.withOpacity(0.3));
         cv.drawRect(
-            r,
-            Paint()
-              ..color = col
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
+          r,
+          Paint()
+            ..color = col
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1,
+        );
         final pct = ((up ? nb.pUp : 1 - nb.pUp) * 100).toStringAsFixed(0);
-        _txt(cv, nb.clear ? '${up ? '+' : '-'} $pct%' : '؟',
-            Offset(x - 12, up ? yOf(nb.high) - 14 : yOf(nb.low) + 3),
-            color: col, size: 10, bold: true);
+        _txt(
+          cv,
+          nb.clear ? '${up ? '+' : '-'} $pct%' : '؟',
+          Offset(x - 12, up ? yOf(nb.high) - 14 : yOf(nb.low) + 3),
+          color: col,
+          size: 10,
+          bold: true,
+        );
       }
     }
   }
@@ -2398,18 +3587,29 @@ class _Painter extends CustomPainter {
   /// مع نتيجة الصفقة، وخطوط الصفقة المفتوحة، والإشارة المنتظرة. [border] لون إطار مميز (ALL ذهبي).
   int _newestDir = 0; // اتجاه أحدث صفقة مفتوحة في الطبقات المرسومة
 
-  void _paintTagged(Canvas cv, double w, double barW, double Function(double) xOf,
-      double Function(double) yOf, bool Function(double) inY, int i0, int i1,
-      List<PastSignal> signals, List<PendingSetup> pending, String tag, Color? border,
-      {Color upCol = const Color(0xFF00C853),
-      Color downCol = const Color(0xFFFF1744),
-      bool darkText = false,
-      List<String>? sources,
-      List<String>? pendingSrc,
-      List<String>? tagPer,
-      List<String>? pendTagPer,
-      List<int>? starsPer,
-      List<bool>? weakPer}) {
+  void _paintTagged(
+    Canvas cv,
+    double w,
+    double barW,
+    double Function(double) xOf,
+    double Function(double) yOf,
+    bool Function(double) inY,
+    int i0,
+    int i1,
+    List<PastSignal> signals,
+    List<PendingSetup> pending,
+    String tag,
+    Color? border, {
+    Color upCol = const Color(0xFF00C853),
+    Color downCol = const Color(0xFFFF1744),
+    bool darkText = false,
+    List<String>? sources,
+    List<String>? pendingSrc,
+    List<String>? tagPer,
+    List<String>? pendTagPer,
+    List<int>? starsPer,
+    List<bool>? weakPer,
+  }) {
     final n = c.length;
     final placed = <Rect>[]; // لافتات مرسومة: نزيح الجديدة حتى لا تتراكب
     for (final (si, sg) in signals.indexed) {
@@ -2420,15 +3620,26 @@ class _Painter extends CustomPainter {
       final weak = weakPer != null && si < weakPer.length && weakPer[si];
       final col0 = z ? (buy ? zeroUp : zeroDown) : (buy ? upCol : downCol);
       // الإشارة الضعيفة: باهتة
-      final col = weak ? Color.alphaBlend(col0.withOpacity(0.38), AppColors.bg) : col0;
-      final txtCol = weak ? Colors.white70 : ((darkText || z) && !buy ? AppColors.onAccent : Colors.white);
+      final col = weak
+          ? Color.alphaBlend(col0.withOpacity(0.38), AppColors.bg)
+          : col0;
+      final txtCol = weak
+          ? Colors.white70
+          : ((darkText || z) && !buy ? AppColors.onAccent : Colors.white);
       final x = xOf(sg.i.toDouble());
       final k = c[sg.i];
       final tp = TextPainter(
         text: TextSpan(
-            text: '${tagPer != null && si < tagPer.length ? tagPer[si] : tag} ${buy ? 'شراء' : 'بيع'}'.trim(),
-            style: TextStyle(
-                fontFamily: chartFont, color: txtCol, fontSize: 10, fontWeight: FontWeight.w800)),
+          text:
+              '${tagPer != null && si < tagPer.length ? tagPer[si] : tag} ${buy ? 'شراء' : 'بيع'}'
+                  .trim(),
+          style: TextStyle(
+            fontFamily: chartFont,
+            color: txtCol,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         textDirection: TextDirection.rtl,
       )..layout();
       // نجوم الثقة (مرسومة كأشكال حتى لا تعتمد على خط الإيموجي)
@@ -2444,23 +3655,33 @@ class _Painter extends CustomPainter {
         final rr = Rect.fromLTWH(x - bw / 2, boxY, bw, bh + 13);
         final hit = placed.where((p) => p.overlaps(rr)).toList();
         if (hit.isEmpty) break;
-        boxY = buy ? hit.map((p) => p.bottom).reduce(math.max) + 2 : hit.map((p) => p.top).reduce(math.min) - bh - 15;
+        boxY = buy
+            ? hit.map((p) => p.bottom).reduce(math.max) + 2
+            : hit.map((p) => p.top).reduce(math.min) - bh - 15;
       }
-      placed.add(Rect.fromLTWH(x - bw / 2, buy ? boxY : boxY - 13, bw, bh + 13));
+      placed.add(
+        Rect.fromLTWH(x - bw / 2, buy ? boxY : boxY - 13, bw, bh + 13),
+      );
       final arrow = Path()
         ..moveTo(x, tipY)
         ..lineTo(x - 5, buy ? tipY + 7 : tipY - 7)
         ..lineTo(x + 5, buy ? tipY + 7 : tipY - 7)
         ..close();
       cv.drawPath(arrow, Paint()..color = col);
-      final r = RRect.fromRectAndRadius(Rect.fromLTWH(x - bw / 2, boxY, bw, bh), const Radius.circular(5));
+      final r = RRect.fromRectAndRadius(
+        Rect.fromLTWH(x - bw / 2, boxY, bw, bh),
+        const Radius.circular(5),
+      );
       cv.drawRRect(r, Paint()..color = col);
       cv.drawRRect(
-          r,
-          Paint()
-            ..color = weak ? col0.withOpacity(0.7) : (border ?? Colors.white.withOpacity(0.85))
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = border == null || weak ? 1 : 2);
+        r,
+        Paint()
+          ..color = weak
+              ? col0.withOpacity(0.7)
+              : (border ?? Colors.white.withOpacity(0.85))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = border == null || weak ? 1 : 2,
+      );
       tp.paint(cv, Offset(x + bw / 2 - 5 - tp.width, boxY + 2));
       if (ns >= 0) {
         // النجوم يسار النص: ذهبية ممتلئة، أو نجمة فارغة واحدة لإشارة بلا موافقة
@@ -2468,16 +3689,22 @@ class _Painter extends CustomPainter {
           final cx = x - bw / 2 + 5 + starW / 2 + q * starW, cy = boxY + bh / 2;
           final path = _starPath(cx, cy, 4.6);
           if (ns == 0) {
-            cv.drawPath(path, Paint()
-              ..color = Colors.white.withOpacity(0.8)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1);
+            cv.drawPath(
+              path,
+              Paint()
+                ..color = Colors.white.withOpacity(0.8)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 1,
+            );
           } else {
             cv.drawPath(path, Paint()..color = const Color(0xFFFFD54F));
-            cv.drawPath(path, Paint()
-              ..color = Colors.black.withOpacity(0.35)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 0.6);
+            cv.drawPath(
+              path,
+              Paint()
+                ..color = Colors.black.withOpacity(0.35)
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 0.6,
+            );
           }
         }
       }
@@ -2485,22 +3712,47 @@ class _Painter extends CustomPainter {
       if (sg.result != 0 || sg.exitI >= 0) {
         final rm = sg.rMultiple;
         final txt = '${rm >= 0 ? '+' : ''}${rm.toStringAsFixed(1)}R';
-        _txt(cv, txt, Offset(x - 18, buy ? boxY + bh + 2 : boxY - 13),
-            color: sg.result > 0 ? const Color(0xFF00E676) : const Color(0xFFFF8A80), size: 9, bold: true);
+        _txt(
+          cv,
+          txt,
+          Offset(x - 18, buy ? boxY + bh + 2 : boxY - 13),
+          color: sg.result > 0
+              ? const Color(0xFF00E676)
+              : const Color(0xFFFF8A80),
+          size: 9,
+          bold: true,
+        );
       } else {
         final rev = _newestDir != 0 && sg.dir != _newestDir;
-        _txt(cv, rev ? 'انعكست' : 'مفتوحة', Offset(x - 16, buy ? boxY + bh + 2 : boxY - 13),
-            color: rev ? AppColors.muted : AppColors.gold, size: 9, bold: true, rtl: true);
+        _txt(
+          cv,
+          rev ? 'انعكست' : 'مفتوحة',
+          Offset(x - 16, buy ? boxY + bh + 2 : boxY - 13),
+          color: rev ? AppColors.muted : AppColors.gold,
+          size: 9,
+          bold: true,
+          rtl: true,
+        );
       }
     }
     // صفقات مفتوحة (قد تكون صفقتان: شراء + بيع): خطوط الدخول والوقف والهدف
-    for (final sg in signals.where((x) => x.exitI < 0 && (_newestDir == 0 || x.dir == _newestDir))) {
+    for (final sg in signals.where(
+      (x) => x.exitI < 0 && (_newestDir == 0 || x.dir == _newestDir),
+    )) {
       final x0 = math.max(0.0, xOf(sg.i.toDouble()));
       void ln(double p, Color col, String t) {
         if (!inY(p)) return;
-        _dashed(cv, x0, w, yOf(p), Paint()
-          ..color = col
-          ..strokeWidth = 1.2, dash: 5, gap: 3);
+        _dashed(
+          cv,
+          x0,
+          w,
+          yOf(p),
+          Paint()
+            ..color = col
+            ..strokeWidth = 1.2,
+          dash: 5,
+          gap: 3,
+        );
         _axis.add((yOf(p), sym.fmt(p), t, col));
       }
 
@@ -2511,26 +3763,64 @@ class _Painter extends CustomPainter {
     }
     for (final (pi, p) in pending.indexed) {
       if (!inY(p.trigger)) continue;
-      final pz = pendingSrc != null && pi < pendingSrc.length && pendingSrc[pi] == '0.1';
-      final col = pz ? (p.dir > 0 ? zeroUp : zeroDown) : (p.dir > 0 ? upCol : downCol);
+      final pz =
+          pendingSrc != null &&
+          pi < pendingSrc.length &&
+          pendingSrc[pi] == '0.1';
+      final col = pz
+          ? (p.dir > 0 ? zeroUp : zeroDown)
+          : (p.dir > 0 ? upCol : downCol);
       final xl = xOf((n - 1).toDouble()) - barW * 6;
-      _dashed(cv, xl, w, yOf(p.trigger), Paint()
-        ..color = col
-        ..strokeWidth = 1.4, dash: 6, gap: 3);
-      _txt(cv, '${pendTagPer != null && pi < pendTagPer.length ? pendTagPer[pi] : tag} ${p.dir > 0 ? 'شراء فوق' : 'بيع تحت'}',
-          Offset(xl, yOf(p.trigger) - 13),
-          color: (darkText || pz) && p.dir < 0 ? AppColors.onAccent : Colors.white, size: 9, bold: true, bg: col.withOpacity(0.85), rtl: true);
+      _dashed(
+        cv,
+        xl,
+        w,
+        yOf(p.trigger),
+        Paint()
+          ..color = col
+          ..strokeWidth = 1.4,
+        dash: 6,
+        gap: 3,
+      );
+      _txt(
+        cv,
+        '${pendTagPer != null && pi < pendTagPer.length ? pendTagPer[pi] : tag} ${p.dir > 0 ? 'شراء فوق' : 'بيع تحت'}',
+        Offset(xl, yOf(p.trigger) - 13),
+        color: (darkText || pz) && p.dir < 0
+            ? AppColors.onAccent
+            : Colors.white,
+        size: 9,
+        bold: true,
+        bg: col.withOpacity(0.85),
+        rtl: true,
+      );
       _axis.add((yOf(p.trigger), sym.fmt(p.trigger), 'دخول', col));
       if (inY(p.sl)) {
-        _dashed(cv, xl, w, yOf(p.sl), Paint()
-          ..color = _down.withOpacity(0.6)
-          ..strokeWidth = 1, dash: 3, gap: 3);
+        _dashed(
+          cv,
+          xl,
+          w,
+          yOf(p.sl),
+          Paint()
+            ..color = _down.withOpacity(0.6)
+            ..strokeWidth = 1,
+          dash: 3,
+          gap: 3,
+        );
         _axis.add((yOf(p.sl), sym.fmt(p.sl), 'وقف', _down));
       }
       if (inY(p.tp1)) {
-        _dashed(cv, xl, w, yOf(p.tp1), Paint()
-          ..color = _up.withOpacity(0.6)
-          ..strokeWidth = 1, dash: 3, gap: 3);
+        _dashed(
+          cv,
+          xl,
+          w,
+          yOf(p.tp1),
+          Paint()
+            ..color = _up.withOpacity(0.6)
+            ..strokeWidth = 1,
+          dash: 3,
+          gap: 3,
+        );
         _axis.add((yOf(p.tp1), sym.fmt(p.tp1), 'TP1', _up));
       }
     }
@@ -2557,14 +3847,18 @@ class _Painter extends CustomPainter {
     if (_axis.isEmpty) return;
     // نفس المستوى من أكثر من مؤشر (مثل النجوم و SM لنفس الصفقة) يُرسم مرة واحدة
     final seen = <String>{};
-    final tags = [for (final t in _axis) if (seen.add('${t.$3}|${t.$2}')) t]..sort((a, b) => a.$1.compareTo(b.$1));
+    final tags = [
+      for (final t in _axis)
+        if (seen.add('${t.$3}|${t.$2}')) t,
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
     const gap = 16.0;
     final ys = <double>[];
     for (final t in tags) {
       var y = t.$1.clamp(30.0, h - 10).toDouble();
       if (ys.isNotEmpty && y < ys.last + gap) y = ys.last + gap;
       // تجنب لافتة السعر الحالي والعداد
-      if (y > lastY - 15 && y < lastY + 31) y = t.$1 < lastY + 6 ? lastY - 15 : lastY + 31;
+      if (y > lastY - 15 && y < lastY + 31)
+        y = t.$1 < lastY + 6 ? lastY - 15 : lastY + 31;
       if (ys.isNotEmpty && y < ys.last + gap) y = ys.last + gap;
       ys.add(y);
     }
@@ -2573,27 +3867,39 @@ class _Painter extends CustomPainter {
       final y = ys[i];
       // وصلة صغيرة لو أُزيحت اللافتة عن مستواها
       if ((y - py).abs() > 2) {
-        cv.drawLine(Offset(w - 2, py), Offset(w + 2, y),
-            Paint()
-              ..color = col.withOpacity(0.7)
-              ..strokeWidth = 1);
+        cv.drawLine(
+          Offset(w - 2, py),
+          Offset(w + 2, y),
+          Paint()
+            ..color = col.withOpacity(0.7)
+            ..strokeWidth = 1,
+        );
       }
       _pill(cv, price, Offset(w + 1, y - 7), col, bold: true);
       final tp = TextPainter(
         text: TextSpan(
-            text: name,
-            style: TextStyle(fontFamily: chartFont, color: col, fontSize: 9, fontWeight: FontWeight.w800)),
+          text: name,
+          style: TextStyle(
+            fontFamily: chartFont,
+            color: col,
+            fontSize: 9,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
         textDirection: TextDirection.rtl,
       )..layout();
       final r = RRect.fromRectAndRadius(
-          Rect.fromLTWH(w - tp.width - 10, y - 7, tp.width + 8, tp.height + 1), const Radius.circular(3));
+        Rect.fromLTWH(w - tp.width - 10, y - 7, tp.width + 8, tp.height + 1),
+        const Radius.circular(3),
+      );
       cv.drawRRect(r, Paint()..color = AppColors.bg.withOpacity(0.9));
       cv.drawRRect(
-          r,
-          Paint()
-            ..color = col.withOpacity(0.8)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 0.8);
+        r,
+        Paint()
+          ..color = col.withOpacity(0.8)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8,
+      );
       tp.paint(cv, Offset(w - tp.width - 6, y - 7));
     }
   }
@@ -2604,94 +3910,150 @@ class _Painter extends CustomPainter {
     final spans = <TextSpan>[];
     void part(String t, Color col) {
       if (spans.isNotEmpty) {
-        spans.add(const TextSpan(text: '  •  ', style: TextStyle(color: AppColors.muted)));
+        spans.add(
+          const TextSpan(
+            text: '  •  ',
+            style: TextStyle(color: AppColors.muted),
+          ),
+        );
       }
-      spans.add(TextSpan(text: t, style: TextStyle(color: col, fontWeight: FontWeight.w700)));
+      spans.add(
+        TextSpan(
+          text: t,
+          style: TextStyle(color: col, fontWeight: FontWeight.w700),
+        ),
+      );
     }
 
     if (L.dm && dmr != null && dmr!.closed > 0) {
       final a = dmr!;
-      part('DM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'DM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.king && kingr != null && kingr!.res.closed > 0) {
       final a = kingr!.res;
-      part('King ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})', a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'King ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.aiak && akr != null && akr!.closed > 0) {
       final a = akr!;
-      part('AK ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})', a.winRate >= 0.5 ? _up : _down);
+      part(
+        'AK ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? _up : _down,
+      );
     }
     if (L.pq && pqr != null && pqr!.closed > 0) {
       final a = pqr!;
-      part('PQ ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})', a.winRate >= 0.5 ? _up : _down);
+      part(
+        'PQ ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? _up : _down,
+      );
     }
     if (L.lt && ltr != null && tf == '1d' && ltr!.closed > 0) {
       final a = ltr!;
-      part('LT ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? const Color(0xFF4FC3F7) : _down);
+      part(
+        'LT ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? const Color(0xFF4FC3F7) : _down,
+      );
     }
     if (L.star && starr != null && starr!.res.closed > 0) {
       final a = starr!.res;
-      part('نجوم ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'نجوم ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.st && str != null && str!.res.closed > 0) {
       final a = str!.res;
-      part('ST ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'ST ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.km && kmr != null && kmr!.closed > 0) {
       final a = kmr!;
-      part('KM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'KM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.sm && smr != null && smr!.closed > 0) {
       final a = smr!;
-      part('SM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? const Color(0xFF00E676) : _down);
+      part(
+        'SM ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? const Color(0xFF00E676) : _down,
+      );
     }
     if (L.mp && mr != null && mr!.closed > 0) {
       final a = mr!;
-      part('Mp ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'Mp ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.all && ar != null && ar!.closed > 0) {
       final a = ar!;
-      part('ALL ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? AppColors.gold : _down);
+      part(
+        'ALL ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? AppColors.gold : _down,
+      );
     }
     if (L.zero && zr != null && zr!.closed > 0) {
       final a = zr!;
-      part('0.1 ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? zeroUp : _down);
+      part(
+        '0.1 ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? zeroUp : _down,
+      );
     }
     if (L.alka && ak != null && ak!.closed > 0) {
       final a = ak!;
-      part('Alka ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
-          a.winRate >= 0.5 ? const Color(0xFF00E676) : _down);
+      part(
+        'Alka ${(a.winRate * 100).toStringAsFixed(0)}% (${a.wins}/${a.closed})',
+        a.winRate >= 0.5 ? const Color(0xFF00E676) : _down,
+      );
     }
     if (L.sigs && fc.closed > 0) {
-      part('AAB ${(fc.winRate * 100).toStringAsFixed(0)}% (${fc.wins}/${fc.closed})',
-          fc.winRate >= 0.5 ? _up : _down);
+      part(
+        'AAB ${(fc.winRate * 100).toStringAsFixed(0)}% (${fc.wins}/${fc.closed})',
+        fc.winRate >= 0.5 ? _up : _down,
+      );
     }
     if (_algoOn) {
       final t = al!.trend.last, p = al!.power.last;
-      part('Algo ${t > 0 ? 'صاعد' : t < 0 ? 'هابط' : '-'} ${p == 2 ? 'قوي' : p == 1 ? 'متوسط' : 'ضعيف'}',
-          t > 0 ? _up : (t < 0 ? _down : AppColors.muted));
+      part(
+        'Algo ${t > 0
+            ? 'صاعد'
+            : t < 0
+            ? 'هابط'
+            : '-'} ${p == 2
+            ? 'قوي'
+            : p == 1
+            ? 'متوسط'
+            : 'ضعيف'}',
+        t > 0 ? _up : (t < 0 ? _down : AppColors.muted),
+      );
     }
     if (spans.isEmpty) return;
     final tp = TextPainter(
       text: TextSpan(
-          style: TextStyle(fontFamily: chartFont, fontSize: 10),
-          children: spans),
+        style: TextStyle(fontFamily: chartFont, fontSize: 10),
+        children: spans,
+      ),
       textDirection: TextDirection.rtl,
       maxLines: 2,
       ellipsis: '…',
     )..layout(maxWidth: math.max(120.0, w - 16));
     cv.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(4, 21, tp.width + 8, tp.height + 4), const Radius.circular(6)),
-        Paint()..color = AppColors.surface.withOpacity(0.92));
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(4, 21, tp.width + 8, tp.height + 4),
+        const Radius.circular(6),
+      ),
+      Paint()..color = AppColors.surface.withOpacity(0.92),
+    );
     tp.paint(cv, const Offset(8, 23));
   }
 

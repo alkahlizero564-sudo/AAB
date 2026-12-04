@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../analysis/backtest.dart';
 import '../models.dart';
 import '../services/market_data_service.dart';
@@ -68,57 +69,61 @@ class _BacktestScreenState extends State<BacktestScreen> {
       var h = <Candle>[];
       if (mode != 'za') {
         try {
-          h = await md.fetch(symbol, MarketDataService.higherTf[tf]!, s, count: 700);
+          h = await md.fetch(
+            symbol,
+            MarketDataService.higherTf[tf]!,
+            s,
+            count: 700,
+          );
         } catch (_) {}
       }
-      if (c.length < 400) throw Exception('البيانات غير كافية (${c.length} شمعة فقط)');
-      if (mounted) setState(() => phase = 'جاري الاختبار على ${c.length} شمعة…');
+      final minimumBars = mode == 'za' && tf == '4h' ? 1600 : 400;
+      if (c.length < minimumBars) {
+        final message = mode == 'za' && tf == '4h'
+            ? 'اختبار ZA على H4 يحتاج 1600 شمعة على الأقل لضمان سجل البنية المختبر (المتاح ${c.length})'
+            : 'البيانات غير كافية (${c.length} شمعة فقط)';
+        throw Exception(message);
+      }
+      if (mounted)
+        setState(() => phase = 'جاري الاختبار على ${c.length} شمعة…');
       final cfg = EngineConfig(
-          mode: mode,
-          lean: lean,
-          minAligned: minAligned,
-          minScore: 30,
-          htfGate: htfGate,
-          prune: prune,
-          minLoc: minLoc,
-          sessionOnly: sessionOnly);
+        mode: mode,
+        lean: lean,
+        minAligned: minAligned,
+        minScore: 30,
+        htfGate: htfGate,
+        prune: prune,
+        minLoc: minLoc,
+        sessionOnly: sessionOnly,
+      );
       if (mode == 'za') {
-        final variants = <(String, bool, bool, bool, bool)>[
-          ('ZA الموحد', false, false, false, false),
-          ('ZA الموحد + Fibonacci', true, false, false, false),
-          ('ZA الموحد + تأكيد الشمعة', false, true, false, false),
-          ('ZA الموحد + اتجاه الدوائر', false, false, true, false),
-          ('ZA الموحد + شرط القرب', false, false, false, true),
-        ];
-        for (var i = 0; i < variants.length; i++) {
-          final (label, fib, candle, zDirection, nearSwing) = variants[i];
-          if (mounted) setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
-          final res = await BtRunner.run(
-            BtRequest(c, h, symbol, s, cfg, tf,
-                zaMode: true,
-                zaFib: fib,
-                zaCandle: candle,
-                zaZDirection: zDirection,
-                zaNearSwing: nearSwing,
-                maxHold: 30,
-                costR: 0.05),
-            (p) {
-              final overall = (i + p) / variants.length;
-              if (mounted && (overall - progress).abs() > 0.01) {
-                setState(() => progress = overall);
-              }
-            },
-          );
-          if (mounted) setState(() => zaResults[label] = res);
-        }
+        if (mounted) setState(() => phase = 'اختبار منطق ZA الثابت بلا مرشحات إضافية…');
+        final res = await BtRunner.run(
+          BtRequest(
+            c, h, symbol, s, cfg, tf,
+            zaMode: true,
+            maxHold: tf == '4h' ? 600 : tf == '1d' ? 100 : 30,
+            costR: 0.05,
+          ),
+          (p) {
+            if (mounted && (p - progress).abs() > 0.01) {
+              setState(() => progress = p);
+            }
+          },
+        );
+        if (mounted) setState(() => zaResults['ZA — المنطق الثابت'] = res);
       } else {
-        final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (p) {
-          if (mounted && (p - progress).abs() > 0.01) setState(() => progress = p);
+        final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (
+          p,
+        ) {
+          if (mounted && (p - progress).abs() > 0.01)
+            setState(() => progress = p);
         });
         if (mounted) setState(() => result = res);
       }
     } catch (e) {
-      if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(() => error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => running = false);
     }
@@ -142,7 +147,8 @@ class _BacktestScreenState extends State<BacktestScreen> {
       final c = await md.fetch(symbol, tf, s, count: bars);
       // الإطار الأعلى يغطي نفس فترة الشموع
       final hf = MarketDataService.higherTf[tf]!;
-      final hCount = (bars *
+      final hCount =
+          (bars *
                   MarketDataService.tfMinutes[tf]! /
                   MarketDataService.tfMinutes[hf]!)
               .ceil() +
@@ -152,49 +158,70 @@ class _BacktestScreenState extends State<BacktestScreen> {
         h = await md.fetch(symbol, hf, s, count: hCount);
       } catch (_) {}
       if (c.length < 800) {
-        throw Exception('البيانات غير كافية للضبط (${c.length} شمعة). اختر 3000 أو أكثر.');
+        throw Exception(
+          'البيانات غير كافية للضبط (${c.length} شمعة). اختر 3000 أو أكثر.',
+        );
       }
       if (!mounted) return;
       await Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => SweepScreen(
-              candles: c, htf: h, sym: symbol, settings: s, tf: tf),
+          builder: (_) =>
+              SweepScreen(candles: c, htf: h, sym: symbol, settings: s, tf: tf),
         ),
       );
     } catch (e) {
-      if (mounted) setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      if (mounted)
+        setState(() => error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
       if (mounted) setState(() => running = false);
     }
   }
 
-  Widget _chips<T>(String title, List<T> values, T current, String Function(T) label,
-      void Function(T) on) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-      const SizedBox(height: 6),
-      Wrap(spacing: 8, runSpacing: 8, children: [
-        for (final v in values)
-          ChoiceChip(
-            label: Text(label(v)),
-            selected: v == current,
-            onSelected: running ? null : (_) => setState(() => on(v)),
-            selectedColor: AppColors.accent,
-            backgroundColor: AppColors.card,
-            labelStyle: TextStyle(color: v == current ? AppColors.onAccent : AppColors.muted),
-            side: const BorderSide(color: AppColors.border),
-          ),
-      ]),
-    ]);
+  Widget _chips<T>(
+    String title,
+    List<T> values,
+    T current,
+    String Function(T) label,
+    void Function(T) on,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(color: AppColors.muted, fontSize: 12),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final v in values)
+              ChoiceChip(
+                label: Text(label(v)),
+                selected: v == current,
+                onSelected: running ? null : (_) => setState(() => on(v)),
+                selectedColor: AppColors.accent,
+                backgroundColor: AppColors.card,
+                labelStyle: TextStyle(
+                  color: v == current ? AppColors.onAccent : AppColors.muted,
+                ),
+                side: const BorderSide(color: AppColors.border),
+              ),
+          ],
+        ),
+      ],
+    );
   }
 
-  Color _rc(double v) => v > 0.05 ? AppColors.up : (v < -0.05 ? AppColors.down : AppColors.gold);
+  Color _rc(double v) =>
+      v > 0.05 ? AppColors.up : (v < -0.05 ? AppColors.down : AppColors.gold);
 
   String _modeLabel(String v) {
     if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
     if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
-    if (v == 'za') return 'ZA (المنطق الموحّد + خيارات إضافية)';
+    if (v == 'za') return 'ZA (منطق ثابت بلا مرشحات إضافية)';
     return 'تصويت المؤشرات';
   }
 
@@ -204,106 +231,205 @@ class _BacktestScreenState extends State<BacktestScreen> {
     final symbol = sym ?? app.symbol;
     return Scaffold(
       appBar: AppBar(title: const Text('اختبار المحرك (Backtest)')),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
-        Panel(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              const Text('الرمز: ', style: TextStyle(color: AppColors.muted)),
-              Text(symbol.code, style: const TextStyle(fontWeight: FontWeight.bold)),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: running
-                    ? null
-                    : () async {
-                        showSymbolSheet(context);
-                      },
-                icon: const Icon(Icons.swap_horiz, size: 18),
-                label: const Text('تغيير'),
-              ),
-            ]),
-            const Text('الاختبار يستخدم الرمز المختار حالياً في التطبيق.',
-                style: TextStyle(color: AppColors.muted, fontSize: 11)),
-            const SizedBox(height: 12),
-            _chips<String>('الإطار الزمني', const ['5m', '15m', '1h', '4h', '1d'], tf,
-                (v) => v, (v) => tf = v),
-            const SizedBox(height: 12),
-            _chips<int>('عدد الشموع', const [1000, 2000, 3000, 5000], bars,
-                (v) => '$v', (v) => bars = v),
-            const SizedBox(height: 12),
-            _chips<String>('نمط القرار', const ['vote', 'pro', 'sweep', 'za'], mode,
-                _modeLabel, (v) => mode = v),
-            if (mode == 'za') ...[
-              const SizedBox(height: 8),
-              const Text('يُختبر منطق ZA الموحّد أولاً، ثم خيارات إضافية منفصلة على الفترة نفسها، مع تقسيم زمني 70% / 30% خارج العينة. مناسب تجربة عدة سنوات: اختر 1d و5000 شمعة ورمز BTC/USDT أو رمزك.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
-              const SizedBox(height: 4),
-              const Text('العملات الرقمية تُجلب من Binance؛ بقية الأسواق من مزود البيانات المفعّل. آخر شمعة تُستبعد باعتبارها غير مكتملة.',
-                  style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.35)),
-            ],
-            if (mode == 'pro') ...[
-              const SizedBox(height: 12),
-              _chips<int>('أقل عوامل توافق عند المنطقة', const [1, 2, 3, 4], minLoc,
-                  (v) => '$v', (v) => minLoc = v),
-              const SizedBox(height: 12),
-              _chips<bool>('جلسات لندن/نيويورك فقط (فوركس)', const [false, true],
-                  sessionOnly, (v) => v ? 'مفعّل' : 'متوقف', (v) => sessionOnly = v),
-            ] else if (mode == 'vote') ...[
-              const SizedBox(height: 12),
-              _chips<bool>('وضع المؤشرات', const [true, false], lean,
-                  (v) => v ? 'مبسّط (موصى به)' : 'كامل', (v) => lean = v),
-              const SizedBox(height: 12),
-              _chips<int>('أقل عدد مؤشرات متوافقة', const [3, 4, 5, 6], minAligned,
-                  (v) => '$v', (v) => minAligned = v),
-              const SizedBox(height: 12),
-              _chips<bool>('فلتر الإطار الأعلى (تداول مع اتجاهه فقط)', const [false, true],
-                  htfGate, (v) => v ? 'مفعّل' : 'متوقف', (v) => htfGate = v),
-              const SizedBox(height: 12),
-              _chips<bool>('حذف المؤشرات الضعيفة (SR Breaks وغيرها)', const [false, true],
-                  prune, (v) => v ? 'مفعّل' : 'متوقف', (v) => prune = v),
-            ],
-            const SizedBox(height: 14),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: FilledButton.icon(
-                onPressed: running ? null : () => _run(app),
-                icon: const Icon(Icons.play_arrow),
-                label: Text(running ? 'جاري التشغيل…' : 'شغّل الاختبار',
-                    style: const TextStyle(fontWeight: FontWeight.bold)),
+      body: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Text(
+                      'الرمز: ',
+                      style: TextStyle(color: AppColors.muted),
+                    ),
+                    Text(
+                      symbol.code,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    TextButton.icon(
+                      onPressed: running
+                          ? null
+                          : () async {
+                              showSymbolSheet(context);
+                            },
+                      icon: const Icon(Icons.swap_horiz, size: 18),
+                      label: const Text('تغيير'),
+                    ),
+                  ],
+                ),
+                const Text(
+                  'الاختبار يستخدم الرمز المختار حالياً في التطبيق.',
+                  style: TextStyle(color: AppColors.muted, fontSize: 11),
+                ),
+                const SizedBox(height: 12),
+                _chips<String>(
+                  'الإطار الزمني',
+                  const ['5m', '15m', '1h', '4h', '1d'],
+                  tf,
+                  (v) => v,
+                  (v) {
+                    tf = v;
+                    if (mode == 'za' && v == '4h' && bars < 2000) {
+                      bars = 2000;
+                    }
+                  },
+                ),
+                const SizedBox(height: 12),
+                _chips<int>(
+                  'عدد الشموع',
+                  mode == 'za' && tf == '4h'
+                      ? const [2000, 3000, 5000]
+                      : const [1000, 2000, 3000, 5000],
+                  bars,
+                  (v) => '$v',
+                  (v) => bars = v,
+                ),
+                const SizedBox(height: 12),
+                _chips<String>(
+                  'نمط القرار',
+                  const ['vote', 'pro', 'sweep', 'za'],
+                  mode,
+                  _modeLabel,
+                  (v) {
+                    mode = v;
+                    if (v == 'za' && tf == '4h' && bars < 2000) {
+                      bars = 2000;
+                    }
+                  },
+                ),
+                if (mode == 'za') ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'يختبر منطق ZA الثابت بلا مرشحات. على H4 تُستخدم إعدادات الأفق المكافئ لـD1: EMA120/300 بميل30 شمعة، SMA48/126، Fourier144، ATR84، sweep90، بنية1080، فجوة18، واحتفاظ600 شمعة (مقابل100 على D1). يلزم سجل لا يقل عن1600 شمعة. بقية الأطر تبقى على ملف الأساس. تقسيم 70%/30% داخل العينة ليس تحققاً مستقلاً.',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 11,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'العملات الرقمية تُجلب من Binance؛ بقية الأسواق من مزود البيانات المفعّل. آخر شمعة تُستبعد باعتبارها غير مكتملة.',
+                    style: TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+                if (mode == 'pro') ...[
+                  const SizedBox(height: 12),
+                  _chips<int>(
+                    'أقل عوامل توافق عند المنطقة',
+                    const [1, 2, 3, 4],
+                    minLoc,
+                    (v) => '$v',
+                    (v) => minLoc = v,
+                  ),
+                  const SizedBox(height: 12),
+                  _chips<bool>(
+                    'جلسات لندن/نيويورك فقط (فوركس)',
+                    const [false, true],
+                    sessionOnly,
+                    (v) => v ? 'مفعّل' : 'متوقف',
+                    (v) => sessionOnly = v,
+                  ),
+                ] else if (mode == 'vote') ...[
+                  const SizedBox(height: 12),
+                  _chips<bool>(
+                    'وضع المؤشرات',
+                    const [true, false],
+                    lean,
+                    (v) => v ? 'مبسّط (موصى به)' : 'كامل',
+                    (v) => lean = v,
+                  ),
+                  const SizedBox(height: 12),
+                  _chips<int>(
+                    'أقل عدد مؤشرات متوافقة',
+                    const [3, 4, 5, 6],
+                    minAligned,
+                    (v) => '$v',
+                    (v) => minAligned = v,
+                  ),
+                  const SizedBox(height: 12),
+                  _chips<bool>(
+                    'فلتر الإطار الأعلى (تداول مع اتجاهه فقط)',
+                    const [false, true],
+                    htfGate,
+                    (v) => v ? 'مفعّل' : 'متوقف',
+                    (v) => htfGate = v,
+                  ),
+                  const SizedBox(height: 12),
+                  _chips<bool>(
+                    'حذف المؤشرات الضعيفة (SR Breaks وغيرها)',
+                    const [false, true],
+                    prune,
+                    (v) => v ? 'مفعّل' : 'متوقف',
+                    (v) => prune = v,
+                  ),
+                ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: FilledButton.icon(
+                    onPressed: running ? null : () => _run(app),
+                    icon: const Icon(Icons.play_arrow),
+                    label: Text(
+                      running ? 'جاري التشغيل…' : 'شغّل الاختبار',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                ),
+                if (mode != 'za') ...[
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: OutlinedButton.icon(
+                      onPressed: running ? null : () => _openSweep(app),
+                      icon: const Icon(Icons.tune),
+                      label: const Text('ضبط تلقائي (تدريب + اختبار)'),
+                    ),
+                  ),
+                ],
+                if (running) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    phase,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  LinearProgressIndicator(
+                    value: progress > 0 ? progress : null,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (error != null) ErrorBanner(error!),
+          if (mode == 'za' && zaResults.isNotEmpty) ..._zaResults(zaResults),
+          if (mode != 'za' && result != null) ..._results(result!, app),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              'النتائج تاريخية ولا تضمن المستقبل. يفترض اختبار ZA الدخول عند افتتاح الشمعة التالية، ووقفاً خلف ذيل شمعة الإشارة + 0.1 ATR، وهدفاً 1.5R، وتكلفة 0.05R؛ أقصى الاحتفاظ 600 شمعة على H4، و100 على D1، و30 في الأطر الأصغر. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                height: 1.5,
               ),
             ),
-            if (mode != 'za') ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: running ? null : () => _openSweep(app),
-                  icon: const Icon(Icons.tune),
-                  label: const Text('ضبط تلقائي (تدريب + اختبار)'),
-                ),
-              ),
-            ],
-            if (running) ...[
-              const SizedBox(height: 12),
-              Text(phase, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: progress > 0 ? progress : null),
-            ],
-          ]),
-        ),
-        if (error != null) ErrorBanner(error!),
-        if (mode == 'za' && zaResults.isNotEmpty) ..._zaResults(zaResults),
-        if (mode != 'za' && result != null) ..._results(result!, app),
-        const Padding(
-          padding: EdgeInsets.symmetric(vertical: 8),
-          child: Text(
-            'النتائج تاريخية ولا تضمن المستقبل. اختبار ZA يفترض دخولاً عند افتتاح الشمعة التالية، وقفاً خلف ذيل إشارة السحب مع هامش 0.1 ATR، هدفاً ثابتاً 1.5R، مدة قصوى 30 شمعة وتكلفة مفترضة 0.05R. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً؛ Volume Profile داخل ZA تقديري من OHLCV وليس بيانات صفقات دقيقة.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.5),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 
@@ -312,13 +438,15 @@ class _BacktestScreenState extends State<BacktestScreen> {
     String verdict;
     Color vc;
     if (r.trades < 30) {
-      verdict = 'عدد الصفقات قليل (${r.trades}) — الأرقام غير موثوقة. زد عدد الشموع أو خفف الفلاتر.';
+      verdict =
+          'عدد الصفقات قليل (${r.trades}) — الأرقام غير موثوقة. زد طول الفترة أو اعتبر النتيجة غير حاسمة.';
       vc = AppColors.gold;
     } else if (best.avgR > 0.1 && best.profitFactor > 1.2) {
       verdict = 'المحرك أعطى نتيجة موجبة تاريخياً على هذه الفترة. هذا لا يضمن الاستمرار؛ اختبره على رموز وفترات أخرى.';
       vc = AppColors.up;
     } else if (best.avgR > 0) {
-      verdict = 'نتيجة موجبة ضعيفة — الميزة صغيرة وقد تختفي بعد التكاليف الحقيقية.';
+      verdict =
+          'نتيجة موجبة ضعيفة — الميزة صغيرة وقد تختفي بعد التكاليف الحقيقية.';
       vc = AppColors.gold;
     } else {
       verdict = 'المحرك خسران تاريخياً بهذه الإعدادات — لا تعتمد عليه. جرّب وضعاً آخر أو فلتراً أشد.';
@@ -329,18 +457,29 @@ class _BacktestScreenState extends State<BacktestScreen> {
     return [
       Panel(
         borderColor: vc.withOpacity(0.6),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('${r.trades} صفقة • ${r.bars} شمعة',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 2),
-          Text('${p(r.from)}  ←  ${p(r.to)}',
-              style: const TextStyle(color: AppColors.muted, fontSize: 11)),
-          const SizedBox(height: 10),
-          Text(verdict, style: TextStyle(color: vc, fontSize: 13, height: 1.5)),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${r.trades} صفقة • ${r.bars} شمعة',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              '${p(r.from)}  ←  ${p(r.to)}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 11),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              verdict,
+              style: TextStyle(color: vc, fontSize: 13, height: 1.5),
+            ),
+          ],
+        ),
       ),
       _table('نموذج الخروج', r.models),
-      if (r.byGrade.isNotEmpty) _table('حسب درجة الإشارة (خروج TP2)', r.byGrade),
+      if (r.byGrade.isNotEmpty)
+        _table('حسب درجة الإشارة (خروج TP2)', r.byGrade),
       if (r.byDir.isNotEmpty) _table('حسب الاتجاه (خروج TP2)', r.byDir),
       if (r.inds.isNotEmpty) _indTable(r),
       if (mode != 'sweep')
@@ -350,19 +489,22 @@ class _BacktestScreenState extends State<BacktestScreen> {
           child: OutlinedButton.icon(
             onPressed: () async {
               final cfg = EngineConfig(
-                  mode: mode,
-                  lean: lean,
-                  minAligned: minAligned,
-                  minScore: 30,
-                  htfGate: htfGate,
-                  prune: prune,
-                  minLoc: minLoc,
-                  sessionOnly: sessionOnly);
+                mode: mode,
+                lean: lean,
+                minAligned: minAligned,
+                minScore: 30,
+                htfGate: htfGate,
+                prune: prune,
+                minLoc: minLoc,
+                sessionOnly: sessionOnly,
+              );
               await cfg.save();
               await app.refresh();
               if (!mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('تم اعتماد هذه الإعدادات في التطبيق')),
+                const SnackBar(
+                  content: Text('تم اعتماد هذه الإعدادات في التطبيق'),
+                ),
               );
             },
             icon: const Icon(Icons.check_circle_outline),
@@ -378,138 +520,225 @@ class _BacktestScreenState extends State<BacktestScreen> {
         '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
     return [
       Panel(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('مقارنة ZA خارج العينة',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
-          const SizedBox(height: 5),
-          const Text('كل نسخة تُقاس بإعداد ثابت: أول 70% للتدريب/المعاينة، وآخر 30% للاختبار خارج العينة. لا تعبر صفقات التدريب حدّ الاختبار. صغر العينة لا يثبت تحسناً حتى لو كانت النسبة مرتفعة.',
-              style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
-        ]),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'اختبار ZA الثابت خارج العينة',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'يُقاس المنطق الثابت على أول 70% وآخر 30% زمنياً، ولا تعبر صفقات الجزء الأول إلى الجزء الثاني. هذا تقسيم داخل البيانات المتاحة وليس تحققاً مستقلاً؛ وصغر العينة لا يثبت وجود ميزة.',
+              style: TextStyle(
+                color: AppColors.muted,
+                fontSize: 11,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ),
       ),
       for (final entry in results.entries) ...[
-        Builder(builder: (_) {
-          final r = entry.value;
-          final train = r.inSample;
-          final test = r.outOfSample;
-          final lowN = test == null || test.trades < 30;
-          final border = lowN ? AppColors.gold : AppColors.border;
-          return Panel(
-            borderColor: border.withOpacity(0.65),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              const SizedBox(height: 4),
-              Text('كامل الفترة: ${r.trades} صفقة / ${r.bars} شمعة • ${p(r.from)} — ${p(r.to)}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
-              if (train != null) ...[
-                const SizedBox(height: 4),
-                Text('التدريب 70%: ${train.trades} صفقة • ${p(train.from)} — ${p(train.to)}',
-                    style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
-              ],
-              if (test != null) ...[
-                const SizedBox(height: 4),
-                Text('آخر 30% خارج العينة: ${test.trades} صفقة • ${p(test.from)} — ${p(test.to)}',
-                    style: TextStyle(color: lowN ? AppColors.gold : AppColors.muted, fontSize: 10.5)),
-                if (lowN)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 5),
-                    child: Text('عينة الاختبار صغيرة (أقل من 30 صفقة): لا يمكن اعتبارها دليلاً على تحسن موثوق.',
-                        style: TextStyle(color: AppColors.gold, fontSize: 11, height: 1.35)),
+        Builder(
+          builder: (_) {
+            final r = entry.value;
+            final train = r.inSample;
+            final test = r.outOfSample;
+            final lowN = test == null || test.trades < 30;
+            final border = lowN ? AppColors.gold : AppColors.border;
+            return Panel(
+              borderColor: border.withOpacity(0.65),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.key,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
-              ],
-              const SizedBox(height: 10),
-              _table('كامل الفترة — هدف 1.5R بعد التكلفة', r.models),
-              if (train != null) ...[
-                const SizedBox(height: 8),
-                _table('التدريب 70% — هدف 1.5R بعد التكلفة', train.models),
-              ],
-              if (test != null) ...[
-                const SizedBox(height: 8),
-                _table('خارج العينة — هدف 1.5R بعد التكلفة', test.models),
-              ],
-            ]),
-          );
-        }),
+                  const SizedBox(height: 4),
+                  Text(
+                    'كامل الفترة: ${r.trades} صفقة / ${r.bars} شمعة • ${p(r.from)} — ${p(r.to)}',
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10.5,
+                    ),
+                  ),
+                  if (train != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'التدريب 70%: ${train.trades} صفقة • ${p(train.from)} — ${p(train.to)}',
+                      style: const TextStyle(
+                        color: AppColors.muted,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                  ],
+                  if (test != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'آخر 30% خارج العينة: ${test.trades} صفقة • ${p(test.from)} — ${p(test.to)}',
+                      style: TextStyle(
+                        color: lowN ? AppColors.gold : AppColors.muted,
+                        fontSize: 10.5,
+                      ),
+                    ),
+                    if (lowN)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 5),
+                        child: Text(
+                          'عينة الاختبار صغيرة (أقل من 30 صفقة): لا يمكن اعتبارها دليلاً على تحسن موثوق.',
+                          style: TextStyle(
+                            color: AppColors.gold,
+                            fontSize: 11,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 10),
+                  _table('كامل الفترة — هدف 1.5R بعد التكلفة', r.models),
+                  if (train != null) ...[
+                    const SizedBox(height: 8),
+                    _table('التدريب 70% — هدف 1.5R بعد التكلفة', train.models),
+                  ],
+                  if (test != null) ...[
+                    const SizedBox(height: 8),
+                    _table('خارج العينة — هدف 1.5R بعد التكلفة', test.models),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
       ],
       const SizedBox(height: 8),
     ];
   }
 
   Widget _table(String title, List<ModelStats> rows) {
-    Widget cell(String t, {Color? c, bool bold = false, int flex = 2}) => Expanded(
+    Widget cell(String t, {Color? c, bool bold = false, int flex = 2}) =>
+        Expanded(
           flex: flex,
-          child: Text(t,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 11,
-                  color: c ?? AppColors.text,
-                  fontWeight: bold ? FontWeight.bold : FontWeight.normal)),
+          child: Text(
+            t,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11,
+              color: c ?? AppColors.text,
+              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            ),
+          ),
         );
     return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        const SizedBox(height: 8),
-        Row(children: [
-          cell('', flex: 3),
-          cell('صفقات', c: AppColors.muted),
-          cell('نجاح', c: AppColors.muted),
-          cell('متوسط R', c: AppColors.muted),
-          cell('PF', c: AppColors.muted),
-          cell('أقصى تراجع', c: AppColors.muted),
-        ]),
-        const Divider(color: AppColors.border, height: 14),
-        for (final m in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(children: [
-              cell(m.name, flex: 3, bold: true),
-              cell('${m.trades}'),
-              cell('${(m.winRate * 100).toStringAsFixed(0)}%'),
-              cell(m.avgR.toStringAsFixed(2), c: _rc(m.avgR), bold: true),
-              cell(m.profitFactor >= 99 ? '∞' : m.profitFactor.toStringAsFixed(2)),
-              cell('${m.maxDD.toStringAsFixed(1)}R', c: AppColors.down),
-            ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
           ),
-        const SizedBox(height: 4),
-        const Text('R = وحدة المخاطرة (المسافة إلى وقف الخسارة). PF = إجمالي الأرباح ÷ إجمالي الخسائر.',
-            style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4)),
-      ]),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              cell('', flex: 3),
+              cell('صفقات', c: AppColors.muted),
+              cell('نجاح', c: AppColors.muted),
+              cell('متوسط R', c: AppColors.muted),
+              cell('PF', c: AppColors.muted),
+              cell('أقصى تراجع', c: AppColors.muted),
+            ],
+          ),
+          const Divider(color: AppColors.border, height: 14),
+          for (final m in rows)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  cell(m.name, flex: 3, bold: true),
+                  cell('${m.trades}'),
+                  cell('${(m.winRate * 100).toStringAsFixed(0)}%'),
+                  cell(m.avgR.toStringAsFixed(2), c: _rc(m.avgR), bold: true),
+                  cell(
+                    m.profitFactor >= 99
+                        ? '∞'
+                        : m.profitFactor.toStringAsFixed(2),
+                  ),
+                  cell('${m.maxDD.toStringAsFixed(1)}R', c: AppColors.down),
+                ],
+              ),
+            ),
+          const SizedBox(height: 4),
+          const Text(
+            'R = وحدة المخاطرة (المسافة إلى وقف الخسارة). PF = إجمالي الأرباح ÷ إجمالي الخسائر.',
+            style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4),
+          ),
+        ],
+      ),
     );
   }
 
   Widget _indTable(BtResult r) {
     return Panel(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('أي مؤشر يفيد؟',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-        const SizedBox(height: 4),
-        const Text(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'أي مؤشر يفيد؟',
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
+          const SizedBox(height: 4),
+          const Text(
             'متوسط R للصفقات التي وافق فيها المؤشر الاتجاه مقابل الباقي. الفرق الموجب الكبير = مؤشر مفيد. (يظهر فقط لو فيه 30 صفقة على الأقل من كل نوع)',
-            style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4)),
-        const SizedBox(height: 8),
-        for (final s in r.inds)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(children: [
-              Expanded(
-                  flex: 4,
-                  child: Text(s.name,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
-              Expanded(
-                  flex: 3,
-                  child: Text('${s.nAgree} / ${s.nOther}',
+            style: TextStyle(color: AppColors.muted, fontSize: 10, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          for (final s in r.inds)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: Text(
+                      s.name,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Text(
+                      '${s.nAgree} / ${s.nOther}',
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 11, color: AppColors.muted))),
-              Expanded(
-                  flex: 2,
-                  child: Text('${s.edge >= 0 ? '+' : ''}${s.edge.toStringAsFixed(2)}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.muted,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: Text(
+                      '${s.edge >= 0 ? '+' : ''}${s.edge.toStringAsFixed(2)}',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: _rc(s.edge)))),
-            ]),
-          ),
-      ]),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: _rc(s.edge),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
-} 
+}

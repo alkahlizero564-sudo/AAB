@@ -45,7 +45,8 @@ class AppState extends ChangeNotifier {
   String tf = '5m';
   int tab = 0;
   /// عدد الشموع المحمّلة لكل فريم
-  static int candleCount(String tf) => tf == '1m' || tf == '5m' ? 600 : 500;
+  static int candleCount(String tf) =>
+      tf == '1m' || tf == '5m' ? 600 : tf == '4h' ? 1400 : 500;
 
   bool chartFull = false; // شاشة كاملة للشارت: يخفي شريط التنقل أيضاً
 
