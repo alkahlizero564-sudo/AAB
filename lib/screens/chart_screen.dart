@@ -1749,6 +1749,15 @@ class _ChartScreenState extends State<ChartScreen> {
         }
       }
     }
+    final elgo = st.elgo;
+    if (eff.elgo && elgo != null) {
+      for (final x in elgo.signals) {
+        if (x.i < n - 3 || x.i >= n - 1) continue;
+        if (_seenSig.add('$mk|Elgo|${x.i}|${x.dir}') && !first) {
+          fresh.add('Elgo: ${x.dir > 0 ? 'شراء' : 'بيع'} الآن عند ${st.symbol.fmt(x.entry)}');
+        }
+      }
+    }
     if (fresh.isEmpty || !mounted) return;
     HapticFeedback.heavyImpact();
     ScaffoldMessenger.of(context)

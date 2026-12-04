@@ -6,6 +6,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
+import '../analysis/aab_algo.dart';
 import '../analysis/scan.dart';
 import '../analysis/za_indicator.dart';
 import '../data/symbols.dart';
@@ -13,10 +14,11 @@ import '../models.dart';
 import 'market_data_service.dart';
 import 'settings_service.dart';
 
-/// تنبيهات والتطبيق مقفول: كل 15 دقيقة يفحص المفضلة على الفريمات المختارة،
-/// وينبّه بإشارات المؤشرات، ومنها ZA بعد اكتمال شمعة الإشارة.
+/// تنبيهات والتطبيق مقفول: مهام خلفية متتابعة بفاصل مستهدف 5 دقائق.
+/// WorkManager قد يؤخرها حسب الشبكة والطاقة؛ لا يضمن توقيتاً دقيقاً.
 class AlertService {
   static const _task = 'aab-scan';
+  static const _scanInterval = Duration(minutes: 5);
   static const kOn = 'alerts_on', kTfs = 'alerts_tfs', kSent = 'alerts_sent';
   static final _n = FlutterLocalNotificationsPlugin();
   static bool _ready = false;
@@ -51,6 +53,9 @@ class AlertService {
       try {
         await Workmanager().cancelByUniqueName(_task);
       } catch (_) {}
+      try {
+        await Workmanager().cancelByTag(_task);
+      } catch (_) {}
       return true;
     }
     await _initPlugin();
@@ -61,18 +66,33 @@ class AlertService {
     return true;
   }
 
-  static Future<void> _register() => Workmanager().registerPeriodicTask(
-        _task,
-        _task,
-        frequency: const Duration(minutes: 15),
-        constraints: Constraints(networkType: NetworkType.connected),
-        existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
-      );
+  /// يوقف جدولة 15 دقيقة القديمة ويبدأ سلسلة one-off قابلة للإعادة كل 5 دقائق تقريباً.
+  static Future<void> _register() async {
+    try {
+      await Workmanager().cancelByUniqueName(_task);
+    } catch (_) {}
+    try {
+      await Workmanager().cancelByTag(_task);
+    } catch (_) {}
+    await _schedule(delay: Duration.zero);
+  }
+
+  /// اسم فريد لكل دورة كي يمكن إدراج الدورة التالية بينما الحالية ما زالت تعمل.
+  static Future<void> _schedule({required Duration delay}) async {
+    if (!(await isOn())) return;
+    await Workmanager().registerOneOffTask(
+      '$_task-${DateTime.now().microsecondsSinceEpoch}',
+      _task,
+      initialDelay: delay,
+      constraints: Constraints(networkType: NetworkType.connected),
+      tag: _task,
+    );
+  }
 
   /// تنبيه تجريبي من الإعدادات.
   static Future<void> test() async {
     await _initPlugin();
-    await _show(1, 'تنبيهات AAB تعمل', 'يفحص التطبيق الإشارات الجديدة، ومنها ZA بعد إغلاق شمعة الإشارة، على الرموز المفضلة.');
+    await _show(1, 'تنبيهات AAB تعمل', 'يفحص التطبيق إشارات Elgo وAK وKing والنجوم وZA على الرموز المفضلة بعد تأكيد الشمعة.');
   }
 
   static Future<void> _show(int id, String title, String body) => _n.show(
@@ -129,6 +149,28 @@ class AlertService {
                 'دخول ${sym.fmt(h.entry)} • وقف ${sym.fmt(h.sl)} • هدف ${sym.fmt(h.tp1)} (دقة ~${(scanAcc[h.ind] ?? 0).toStringAsFixed(0)}%)');
             count++;
           }
+          // إشارات Elgo لا تُحسب إلا بعد إغلاق شمعتها؛ افحص الأحدث فقط لمنع التنبيهات القديمة.
+          final eg = aabAlgo(c, sens: 2.5, withPanel: false);
+          final maxAge = tf == '5m' ? 3 : 1;
+          AlgoSignal? latestElgo;
+          for (final signal in eg.signals) {
+            if (signal.i < c.length - 1 - maxAge || signal.i >= c.length - 1) continue;
+            if (latestElgo == null || signal.i > latestElgo.i) latestElgo = signal;
+          }
+          if (latestElgo != null) {
+            final signal = latestElgo;
+            final key = '${sym.code}|$tf|Elgo|${c[signal.i].ts}|${signal.dir}';
+            if (!sent.contains(key)) {
+              sent.add(key);
+              final side = signal.dir > 0 ? 'شراء' : 'بيع';
+              await _show(
+                key.hashCode & 0x7fffffff,
+                'Elgo: $side ${sym.code} • ${tf.toUpperCase()}',
+                'تأكيد بعد إغلاق الشمعة • دخول ${sym.fmt(signal.entry)} • وقف ${sym.fmt(signal.sl)} • TP1 ${sym.fmt(signal.tp1)} • TP2 ${sym.fmt(signal.tp2)} • TP3 ${sym.fmt(signal.tp3)}. الأداء غير مثبت.',
+              );
+              count++;
+            }
+          }
           final za = analyzeZa(c, requireFib: zaFib,
               requireCandleConfirmation: zaCandle,
               requireZDirection: zaZDirection, requireNearSwing: zaNearSwing);
@@ -160,8 +202,13 @@ class AlertService {
 void alertDispatcher() {
   Workmanager().executeTask((task, input) async {
     WidgetsFlutterBinding.ensureInitialized();
+    final startedAt = DateTime.now();
     try {
       await AlertService.runScan();
+    } catch (_) {}
+    try {
+      final remaining = AlertService._scanInterval - DateTime.now().difference(startedAt);
+      await AlertService._schedule(delay: remaining.isNegative ? Duration.zero : remaining);
     } catch (_) {}
     return true;
   });
