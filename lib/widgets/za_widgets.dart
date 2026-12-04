@@ -41,11 +41,12 @@ Future<bool> ensureZa(AppState st) async {
   if (_zaBusyKeys.contains(key) || _zaState.value?.$2 == key) return false;
   if (st.candles.length < 2) return false;
   _zaBusyKeys.add(key);
-  final data = List<Candle>.unmodifiable(st.candles);
+  final timeframe = st.tf;
+  final data = List<Candle>.of(st.candles);
   var changed = false;
   try {
     final result = await Isolate.run(
-      () => analyzeZa(data, timeframe: st.tf),
+      () => analyzeZa(data, timeframe: timeframe),
     );
     if (_zaKey(st) == key) {
       _zaState.value = (result, key);
