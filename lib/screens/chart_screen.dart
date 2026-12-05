@@ -637,6 +637,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.lo = !layers.lo
         ),
         (
+          name: 'VO',
+          emoji: '🧬',
+          desc: 'إشارات قليلة عالية الانتقائية: سحب سيولة + كسر هيكل + اندفاع + توافق اتجاه؛ لا ضمان للنتيجة',
+          health: null,
+          on: layers.quantum,
+          toggle: () => layers.quantum = !layers.quantum
+        ),
+        (
           name: 'D',
           emoji: 'D',
           desc: 'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
@@ -950,7 +958,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['VO', 'LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -995,6 +1003,18 @@ class _ChartScreenState extends State<ChartScreen> {
             return result.trades.isEmpty
                 ? 'لا توجد إشارة D مؤكدة ضمن البيانات'
                 : '${result.trades.length} صفقة تاريخية • الأداء غير مثبت';
+          }
+          if (x.name == 'VO') {
+            final result = st.quantumResult;
+            if (result == null) return 'جاري حساب VO…';
+            final active = result.trades.where((t) => t.exitI < 0).toList();
+            if (active.isNotEmpty) {
+              final trade = active.last;
+              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} • توافق ${trade.score}/6 • ${trade.setup}';
+            }
+            return result.trades.isEmpty
+                ? 'لا توجد إشارة انتقائية الآن — وهذا مقصود'
+                : '${result.trades.length} إشارة قليلة تاريخية • راجع الاختبار';
           }
           if (x.name == 'Edge Algo') {
             final result = st.elgo;
@@ -1995,6 +2015,7 @@ class _ChartScreenState extends State<ChartScreen> {
               elgo: st.elgo,
               dResult: st.dResult,
               loResult: st.loResult,
+              quantumResult: st.quantumResult,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,

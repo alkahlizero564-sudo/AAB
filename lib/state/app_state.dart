@@ -22,6 +22,7 @@ import '../analysis/low_tf.dart';
 import '../analysis/mtf.dart';
 import '../analysis/fz_indicator.dart';
 import '../analysis/vote_indicator.dart';
+import '../analysis/quantum_indicator.dart';
 import '../analysis/signal_memory.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/signal_engine.dart';
@@ -59,6 +60,7 @@ class AppState extends ChangeNotifier {
   AlgoResult? elgo; // Elgo مستقل بحساسية 2.5؛ دقته غير مثبتة
   DResult? dResult; // D مستقل: EMA + اختراق هيكل مؤكد + مستويات ATR
   LOResult? loResult; // LO مستقل: تجمعات سيولة مؤكدة وسحب/استرداد المنطقة
+  QuantumResult? quantumResult; // Quantum Structure: توافق الاتجاه والسيولة والهيكل
   AlkaResult? alka; // مؤشر Alka (شموع الانعكاس عند الدعم/المقاومة و Volume Profile)
   AllResult? allR; // مؤشر ALL (دمج AAB و Alka + فلتر الشمعة الصغيرة)
   ZeroResult? zero; // مؤشر 0.1 (مصيدة سيولة + شمعة رفض)
@@ -530,6 +532,10 @@ class AppState extends ChangeNotifier {
     _fastSig.clear();
     _long = const [];
     algo = null;
+    elgo = null;
+    dResult = null;
+    loResult = null;
+    quantumResult = null;
     alka = null;
     allR = null;
     zero = null;
@@ -587,7 +593,7 @@ class AppState extends ChangeNotifier {
     final rr1 = settings.rr1For(symbol.category), rr2 = settings.rr2;
     final alkaTp1 = settings.alkaTp1;
     final tf0 = tf;
-    (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) res;
+    (TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult, QuantumResult) res;
     try {
       res = await Isolate.run(() => _computeAll(snap, h, s, sym, cfg, rr1, rr2, alkaTp1, tf0, s.loEma50Filter));
     } catch (_) {
@@ -612,9 +618,9 @@ class AppState extends ChangeNotifier {
         settings.rr1For(symbol.category), settings.rr2, settings.alkaTp1, tf, settings.loEma50Filter));
   }
 
-  void _apply((TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) r) {
+  void _apply((TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult, QuantumResult) r) {
     final prev = signal;
-    final (base, fc, al, eg, ak, all, z, mp, fAll, d, lo) = r;
+    final (base, fc, al, eg, ak, all, z, mp, fAll, d, lo, quantum) = r;
     _fAll = fAll;
     alka = ak;
     zero = z;
@@ -638,6 +644,7 @@ class AppState extends ChangeNotifier {
     elgo = eg;
     dResult = d;
     loResult = lo;
+    quantumResult = quantum;
     if (prev != null && prev.direction == signal!.direction) {
       signal!.aiVerdict = prev.aiVerdict;
       signal!.aiComment = prev.aiComment;
@@ -1033,7 +1040,7 @@ class AppState extends ChangeNotifier {
 }
 
 /// كل الحسابات الثقيلة (تعمل داخل Isolate): المحرك القديم، محرك التوصيات، و AAB Algo/Elgo.
-(TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult) _computeAll(List<Candle> c, List<Candle>? htf,
+(TradeSignal, Forecast, AlgoResult, AlgoResult, AlkaResult, AllResult, ZeroResult, AllResult, Forecast, DResult, LOResult, QuantumResult) _computeAll(List<Candle> c, List<Candle>? htf,
     AppSettings s, MarketSymbol sym, EngineConfig cfg, double rr1, double rr2, double alkaTp1, String tf, bool loEma50Filter) {
   // 1m و5m: إشارات الوقف القريب جداً تُحذف (السبريد يأكلها)
   final ms = c.isEmpty ? 0.0 : minStopFor(tf, c.last.close);
@@ -1044,6 +1051,7 @@ class AppState extends ChangeNotifier {
   final eg = aabAlgo(c, sens: 2.5, withPanel: false);
   final d = buildD(c);
   final lo = buildLo(c, useEma50Filter: loEma50Filter);
+  final quantum = buildQuantum(c, htf: htf);
   final ak = wideAlka(buildAlka(c, rr1: alkaTp1, rr2: rr2, sym: sym, history: hist), ms);
   // ALL و Mp (وما بُني عليها: النجوم، ST، SM، King): AAB بالإعداد الأصلي الذي تدرّبت عليه النماذج
   final fAll = wideForecast(buildForecast(c, rr1: alkaTp1, rr2: rr2, history: hist), ms);
@@ -1052,7 +1060,7 @@ class AppState extends ChangeNotifier {
   // Mp: ALL + 0.1 (إشارات 0.1 بدون فلتر الشمعة الصغيرة ولها الأولوية)
   var mp = combineAll(c, fAll.signals, fAll.pending, ak.signals, ak.pending, zero: z.signals, zeroPending: z.pending, tag: 'Mp');
   if (s.extraSameDir) mp = _withExtras(c, mp, sym, alkaTp1, rr2, hist);
-  return (base, fc, al, eg, ak, all, z, mp, fAll, d, lo);
+  return (base, fc, al, eg, ak, all, z, mp, fAll, d, lo, quantum);
 }
 
 /// إشارات إضافية في نفس اتجاه الصفقة المفتوحة، بعد أن تحقق TP1 (فتصبح الأولى بلا خطر).
