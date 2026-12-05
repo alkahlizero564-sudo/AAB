@@ -24,7 +24,6 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'lot_calc.dart';
 import '../widgets/common.dart';
-import '../widgets/aor_signal_card.dart';
 import '../widgets/native_chart.dart';
 
 /// طبقات البداية في اختبارات لقطات الشاشة فقط.
@@ -2089,15 +2088,6 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
         ]),
       ),
-      if (!fs && layers.aor)
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: AorSignalCard(
-            candles: st.candles,
-            symbol: st.symbol,
-            timeframe: st.tf,
-          ),
-        ),
       // الشاشة الكاملة: الشارت وحده بدون أي أشرطة
       if (!fs && st.forecast != null) ...[
         if (sel != null && sel! < st.candles.length)

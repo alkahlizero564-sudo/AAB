@@ -21,6 +21,7 @@ import '../analysis/mtf.dart';
 import '../analysis/fz_indicator.dart';
 import '../analysis/vote_indicator.dart';
 import '../analysis/trend_zone.dart';
+import '../analysis/aor_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/z_indicator.dart' show ZResult;
@@ -765,6 +766,11 @@ class _Painter extends CustomPainter {
     final i0 = math.max(0, leftIdx.floor()),
         i1 = math.min(n - 1, rightIdx.ceil());
     if (i0 > i1) return;
+    final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
+    AorSignal? latestVisibleAor;
+    for (final signal in aorSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleAor = signal;
+    }
     final zaProfile = zaProfileForTimeframe(tf);
     final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
     final zaEma20 = L.za ? ema(zaClose, zaProfile.triggerEmaPeriod) : <double>[];
@@ -777,6 +783,28 @@ class _Painter extends CustomPainter {
     for (var i = i0; i <= i1; i++) {
       hi = math.max(hi, k[i].high);
       lo = math.min(lo, k[i].low);
+    }
+    if (latestVisibleAor != null) {
+      hi = math.max(
+        hi,
+        math.max(
+          latestVisibleAor.zoneTop,
+          math.max(
+            latestVisibleAor.entry,
+            math.max(latestVisibleAor.stopLoss, latestVisibleAor.takeProfit),
+          ),
+        ),
+      );
+      lo = math.min(
+        lo,
+        math.min(
+          latestVisibleAor.zoneBottom,
+          math.min(
+            latestVisibleAor.entry,
+            math.min(latestVisibleAor.stopLoss, latestVisibleAor.takeProfit),
+          ),
+        ),
+      );
     }
     if (L.lo && lor != null) {
       LiquidityTrade? visibleTrade;
@@ -2696,6 +2724,112 @@ class _Painter extends CustomPainter {
         tag('TP1', s!.tp1, _up);
         tag('TP2', s!.tp2, _up);
         tag('TP3', s!.tp3, _up);
+      }
+    }
+
+    if (L.aor && aorSignalsOnChart.isNotEmpty) {
+      final visibleAor = aorSignalsOnChart
+          .where((signal) => signal.index >= i0 && signal.index <= i1)
+          .toList();
+      final latest = latestVisibleAor;
+      if (latest != null) {
+        final color = latest.isBuy ? _up : _down;
+        final zoneLeft = math.max(0.0, xOf(latest.zoneIndex.toDouble()) - barW / 2);
+        final zoneRight = math.min(w, xOf(latest.index.toDouble()) + barW / 2);
+        final zoneTop = yOf(latest.zoneTop);
+        final zoneBottom = yOf(latest.zoneBottom);
+        final zoneRect = Rect.fromLTRB(
+          zoneLeft,
+          math.min(zoneTop, zoneBottom),
+          zoneRight,
+          math.max(zoneTop, zoneBottom),
+        );
+        canvas.drawRect(zoneRect, Paint()..color = color.withValues(alpha: 0.10));
+        canvas.drawRect(
+          zoneRect,
+          Paint()
+            ..color = color.withValues(alpha: 0.55)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8,
+        );
+        _txt(
+          canvas,
+          'منطقة OB',
+          Offset(math.max(2, zoneLeft + 3), math.max(2, zoneRect.top - 13)),
+          color: color,
+          size: 8,
+          bold: true,
+          bg: AppColors.bg.withValues(alpha: 0.8),
+          rtl: true,
+        );
+
+        final levelStart = math.max(0.0, xOf(latest.index.toDouble()));
+        void level(double price, String label, Color lineColor, {bool dashed = true}) {
+          if (!inY(price) || levelStart >= w) return;
+          final y = yOf(price);
+          final pen = Paint()
+            ..color = lineColor.withValues(alpha: 0.9)
+            ..strokeWidth = label == 'دخول' ? 1.4 : 1.1;
+          if (dashed) {
+            _dashed(canvas, levelStart, w, y, pen, dash: 5, gap: 3);
+          } else {
+            canvas.drawLine(Offset(levelStart, y), Offset(w, y), pen);
+          }
+          _txt(
+            canvas,
+            'AOR $label',
+            Offset(math.max(levelStart + 2, w - 92), y - 12),
+            color: Colors.white,
+            size: 8.5,
+            bold: true,
+            bg: lineColor.withValues(alpha: 0.88),
+            rtl: true,
+          );
+          _axis.add((y, sym.fmt(price), 'AOR $label', lineColor));
+        }
+
+        level(latest.entry, 'دخول', const Color(0xFFD8DEE9), dashed: false);
+        level(latest.stopLoss, 'وقف', _down);
+        level(latest.takeProfit, 'هدف 2R', _up);
+      }
+
+      final firstMarker = visibleAor.length > 6 ? visibleAor.length - 6 : 0;
+      for (final signal in visibleAor.skip(firstMarker)) {
+        final candle = c[signal.index];
+        final buy = signal.isBuy;
+        final color = buy ? _up : _down;
+        final x = xOf(signal.index.toDouble());
+        final anchorY = (buy ? yOf(candle.low) + 6 : yOf(candle.high) - 6)
+            .clamp(10.0, h - 10)
+            .toDouble();
+        final marker = Path();
+        if (buy) {
+          marker
+            ..moveTo(x, anchorY - 6)
+            ..lineTo(x - 6, anchorY + 5)
+            ..lineTo(x + 6, anchorY + 5)
+            ..close();
+        } else {
+          marker
+            ..moveTo(x, anchorY + 6)
+            ..lineTo(x - 6, anchorY - 5)
+            ..lineTo(x + 6, anchorY - 5)
+            ..close();
+        }
+        canvas.drawPath(marker, Paint()..color = color);
+        final labelY = (buy ? anchorY + 8 : anchorY - 20)
+            .clamp(1.0, h - 15)
+            .toDouble();
+        _txt(
+          canvas,
+          buy ? 'AOR شراء' : 'AOR بيع',
+          Offset((x - 24).clamp(1.0, w - 48).toDouble(), labelY),
+          color: Colors.white,
+          size: 8,
+          bold: true,
+          bg: color,
+          rtl: true,
+        );
       }
     }
 
