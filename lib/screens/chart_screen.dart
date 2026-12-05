@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 
 import '../analysis/trend_zone.dart';
 import '../analysis/all_indicator.dart';
+import '../analysis/aor_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -23,6 +24,7 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import 'lot_calc.dart';
 import '../widgets/common.dart';
+import '../widgets/aor_signal_card.dart';
 import '../widgets/native_chart.dart';
 
 /// طبقات البداية في اختبارات لقطات الشاشة فقط.
@@ -629,6 +631,14 @@ class _ChartScreenState extends State<ChartScreen> {
           AppState st) =>
       [
         (
+          name: 'AOR',
+          emoji: '🧱',
+          desc: 'إشارات شراء وبيع مستقلة بعد كسر الهيكل وإعادة اختبار منطقة الأوردر بلوك • وقف وهدف 2R',
+          health: null,
+          on: layers.aor,
+          toggle: () => layers.aor = !layers.aor
+        ),
+        (
           name: 'LO',
           emoji: '💧',
           desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
@@ -958,9 +968,11 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['VO', 'LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['AOR', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
+          ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
+          ('الأساسية', 'المؤشرات التي بُني منها الذكاء', Icons.layers_rounded, ['Mp', 'ALL', 'Alka', '0.1']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
           ('الأساسية', 'المؤشرات التي بُني منها الذكاء', Icons.layers_rounded, ['Mp', 'ALL', 'Alka', '0.1']),
         ];
@@ -981,6 +993,16 @@ class _ChartScreenState extends State<ChartScreen> {
         }
         String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
           final h = x.health;
+          if (x.name == 'AOR') {
+            final signals = aorSignals(st.candles);
+            if (st.candles.length < 24) return 'بانتظار شموع كافية';
+            if (signals.isEmpty) return 'لا توجد إشارة شراء أو بيع مؤكدة الآن';
+            final latest = signals.last;
+            final age = st.candles.length - 1 - latest.index;
+            return age <= 2
+                ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} حديثة'
+                : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة';
+          }
           if (x.name == 'LO') {
             final result = st.loResult;
             if (result == null) return 'جاري حساب مناطق السيولة…';
@@ -1075,6 +1097,8 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
+              : x.name == 'AOR'
+                  ? ('شراء وبيع', AppColors.accent)
               : switch (f) {
             3 => ('إشارات كثيرة', AppColors.up),
             2 => ('متوسطة', AppColors.gold),
@@ -2065,6 +2089,15 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
         ]),
       ),
+      if (!fs && layers.aor)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: AorSignalCard(
+            candles: st.candles,
+            symbol: st.symbol,
+            timeframe: st.tf,
+          ),
+        ),
       // الشاشة الكاملة: الشارت وحده بدون أي أشرطة
       if (!fs && st.forecast != null) ...[
         if (sel != null && sel! < st.candles.length)

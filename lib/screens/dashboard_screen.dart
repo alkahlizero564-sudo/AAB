@@ -8,7 +8,6 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/signal_card.dart';
-import '../widgets/aor_signal_card.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -27,7 +26,6 @@ class DashboardScreen extends StatelessWidget {
           const SizedBox(height: 12),
           _PriceHero(st: st),
           const SizedBox(height: 12),
-          AorSignalCard(candles: st.candles, symbol: st.symbol, timeframe: st.tf),
           if (st.error != null) ErrorBanner(st.error!),
           if (st.loading && sig == null)
             const Padding(
