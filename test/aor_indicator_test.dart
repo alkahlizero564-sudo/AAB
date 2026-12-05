@@ -31,6 +31,14 @@ void main() {
       expect(signal.takeProfit, lessThan(signal.entry));
     });
 
+    test('requires a same-direction FVG after the displacement', () {
+      final candles = _bullishSetup();
+      // Keep the bullish BOS, but remove the three-candle bullish gap.
+      candles[24] = _candle(24, 104.0, 104.4, 100.8, 104.2);
+
+      expect(aorSignals(candles, bosLookback: 10), isEmpty);
+    });
+
     test('does not signal on an unconfirmed final candle by default', () {
       final candles = _bullishSetup()..removeLast();
       // The retest candle is now the last, potentially live candle.

@@ -52,12 +52,14 @@ class _AorZone {
 /// Rules:
 /// 1. A displacement candle (body >= [minImpulseAtr] ATR) must close beyond
 ///    the previous [bosLookback] candle range.
-/// 2. The order block is the most recent opposite-colored candle within
+/// 2. The confirming candle must leave a same-direction three-candle FVG whose
+///    size is at least [minFvgAtr] ATR.
+/// 3. The order block is the most recent opposite-colored candle within
 ///    [obSearchBars] bars before the displacement.
-/// 3. The first later retest consumes the zone. A signal is emitted only if
+/// 4. The first later retest consumes the zone. A signal is emitted only if
 ///    that retest candle closes in the zone's direction and beyond its
 ///    midpoint.
-/// 4. Stop is placed beyond the far side of the zone with an ATR buffer;
+/// 5. Stop is placed beyond the far side of the zone with an ATR buffer;
 ///    target defaults to 2R.
 ///
 /// By default the last candle is excluded because market feeds often include
@@ -69,13 +71,16 @@ List<AorSignal> aorSignals(
   int obSearchBars = 6,
   int maxZoneAge = 100,
   double minImpulseAtr = 1.2,
+  double minFvgAtr = 0.15,
   double rewardRisk = 2.0,
   double stopAtrBuffer = 0.15,
   bool includeLastCandle = false,
 }) {
   final n = candles.length;
   final out = <AorSignal>[];
-  if (bosLookback < 2 || obSearchBars < 1 || rewardRisk <= 0) return out;
+  if (bosLookback < 2 || obSearchBars < 1 || minFvgAtr < 0 || rewardRisk <= 0) {
+    return out;
+  }
   if (n < math.max(18, bosLookback + 4)) return out;
 
   final end = includeLastCandle ? n : n - 1;
@@ -162,6 +167,16 @@ List<AorSignal> aorSignals(
             : 0);
     if (direction == 0) continue;
 
+    // Require a same-direction three-candle FVG created by the confirming
+    // candle i. This uses only candles up to i and avoids future leakage.
+    final fvgAtr = candleAtr(i);
+    final hasBullFvg = candles[i].low > candles[k - 1].high &&
+        candles[i].low - candles[k - 1].high >= minFvgAtr * fvgAtr;
+    final hasBearFvg = candles[i].high < candles[k - 1].low &&
+        candles[k - 1].low - candles[i].high >= minFvgAtr * fvgAtr;
+    if ((direction > 0 && !hasBullFvg) || (direction < 0 && !hasBearFvg)) {
+      continue;
+    }
     // The most recent candle opposing the displacement defines the block.
     for (var j = k - 1; j >= math.max(0, k - obSearchBars); j--) {
       final opposite = direction > 0

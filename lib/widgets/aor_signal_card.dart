@@ -126,7 +126,8 @@ class AorSignalCard extends StatelessWidget {
           ],
           const SizedBox(height: 10),
           Text(
-            'القواعد: كسر هيكل + اندفاع ≥ 1.2 ATR + أول إعادة اختبار مع شمعة رفض. '
+            'القواعد: كسر هيكل + اندفاع ≥ 1.2 ATR + FVG من نفس الاتجاه + '
+            'أول إعادة اختبار مع شمعة رفض. '
             'إشارات AOR مستقلة ولا تغيّر توصية المحرك العام.',
             style: TextStyle(
               color: AppColors.muted.withOpacity(0.9),
