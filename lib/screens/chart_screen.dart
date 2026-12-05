@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../analysis/trend_zone.dart';
 import '../analysis/all_indicator.dart';
 import '../analysis/aor_indicator.dart';
+import '../analysis/am_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -632,10 +633,18 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'AOR',
           emoji: '🧱',
-          desc: 'إشارات شراء وبيع مستقلة بعد كسر الهيكل وإعادة اختبار منطقة الأوردر بلوك • وقف وهدف 2R',
+          desc: 'AOR ثابت: هيكل داخلي ورئيسي + CHoCH + Equal Liquidity + فريم أعلى + Premium/Discount + OB/FVG مُفلتران',
           health: null,
           on: layers.aor,
           toggle: () => layers.aor = !layers.aor
+        ),
+        (
+          name: 'AM',
+          emoji: '🎯',
+          desc: 'AM: شمعة نطاق مرجعية + سحب طرف النطاق واسترداده + تأكيد CRT داخل منطقة العرض/الطلب',
+          health: null,
+          on: layers.am,
+          toggle: () => layers.am = !layers.am
         ),
         (
           name: 'LO',
@@ -994,8 +1003,19 @@ class _ChartScreenState extends State<ChartScreen> {
           final h = x.health;
           if (x.name == 'AOR') {
             final signals = aorSignals(st.candles);
-            if (st.candles.length < 24) return 'بانتظار شموع كافية';
+            if (st.candles.length < 220) {
+              return 'بانتظار 220 شمعة لتأكيد الترند وهيكل السوق';
+            }
             if (signals.isEmpty) return 'لا توجد إشارة شراء أو بيع مؤكدة الآن';
+            final latest = signals.last;
+            final age = st.candles.length - 1 - latest.index;
+            return age <= 2
+                ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} حديثة'
+                : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة';
+          }
+          if (x.name == 'AM') {
+            final signals = amSignals(st.candles);
+            if (signals.isEmpty) return 'لا توجد إشارة AM مؤكدة الآن';
             final latest = signals.last;
             final age = st.candles.length - 1 - latest.index;
             return age <= 2
@@ -1096,7 +1116,7 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
-              : x.name == 'AOR'
+              : x.name == 'AOR' || x.name == 'AM'
                   ? ('شراء وبيع', AppColors.accent)
               : switch (f) {
             3 => ('إشارات كثيرة', AppColors.up),

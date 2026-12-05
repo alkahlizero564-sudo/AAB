@@ -1,0 +1,60 @@
+{
+  "data": {
+    "file": "/home/ubuntu/AAB/docs/research/lo_backtest/BTCUSDT_4h_binance_spot.csv",
+    "bars": 12983,
+    "start": "2021-01-01T00:00:00+00:00",
+    "end": "2026-12-04T16:00:00+00:00",
+    "symbol": "BTCUSDT",
+    "timeframe": "4h"
+  },
+  "assumptions": {
+    "initial_capital": 100.0,
+    "risk_per_trade_pct": 1.0,
+    "rr": 1.0,
+    "cost_round_trip_pct": 0.1,
+    "entry": "next bar open",
+    "same_bar_conflict": "stop first",
+    "leverage": "none stated; position sized by risk"
+  },
+  "signals": 104,
+  "all": {
+    "trades": 101,
+    "wins": 54,
+    "losses": 47,
+    "win_rate_pct": 53.47,
+    "net_pnl": 1.2923,
+    "final_equity": 101.2923,
+    "profit_factor": 1.028,
+    "max_drawdown": 14.1839,
+    "targets": 54,
+    "stops": 47,
+    "open_end": 0
+  },
+  "in_sample": {
+    "trades": 67,
+    "wins": 30,
+    "losses": 37,
+    "win_rate_pct": 44.78,
+    "net_pnl": -9.9823,
+    "final_equity": 90.0177,
+    "profit_factor": 0.724,
+    "max_drawdown": 14.1839,
+    "targets": 30,
+    "stops": 37,
+    "open_end": 0
+  },
+  "out_of_sample": {
+    "trades": 34,
+    "wins": 24,
+    "losses": 10,
+    "win_rate_pct": 70.59,
+    "net_pnl": 11.2747,
+    "final_equity": 111.2747,
+    "profit_factor": 2.11,
+    "max_drawdown": 11.062,
+    "targets": 24,
+    "stops": 10,
+    "open_end": 0
+  },
+  "max_drawdown_equity": 14.1839
+}

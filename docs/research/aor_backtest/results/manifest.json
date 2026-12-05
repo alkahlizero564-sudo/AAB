@@ -1,0 +1,30 @@
+{
+  "BTCUSDT": {
+    "rows": 12989,
+    "start": "2021-01-01T00:00:00+00:00",
+    "last_received": "2026-12-05T16:00:00+00:00"
+  },
+  "ETHUSDT": {
+    "rows": 12989,
+    "start": "2021-01-01T00:00:00+00:00",
+    "last_received": "2026-12-05T16:00:00+00:00"
+  },
+  "SOLUSDT": {
+    "rows": 12989,
+    "start": "2021-01-01T00:00:00+00:00",
+    "last_received": "2026-12-05T16:00:00+00:00"
+  },
+  "BNBUSDT": {
+    "rows": 12989,
+    "start": "2021-01-01T00:00:00+00:00",
+    "last_received": "2026-12-05T16:00:00+00:00"
+  },
+  "source": "Binance Spot REST API /api/v3/klines",
+  "url": "https://api.binance.com/api/v3/klines",
+  "interval": "4h",
+  "retrieved_utc": "2026-12-05T17:21:54.555458+00:00",
+  "cost_model": "0.10% round-trip converted to R; no leverage; one open position at a time; next-bar-open entry; stop-first on same OHLC bar",
+  "rules": "Exact current Dart AOR port; modes vary only trend/structure alignment; target RR varies; standard FVG=0.15 ATR, looser=0.05 ATR",
+  "split": "70% chronological in-sample / 30% out-of-sample",
+  "limitations": "single exchange spot OHLC; no spread/order-book/partial fills; OHLC path ambiguity uses stop-first; signals are hypothetical; not financial advice"
+}

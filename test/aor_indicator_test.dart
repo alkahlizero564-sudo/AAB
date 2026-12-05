@@ -6,7 +6,8 @@ void main() {
   group('AOR order-block rejection signals', () {
     test('emits a buy after bullish BOS and first bullish retest', () {
       final candles = _bullishSetup();
-      final signals = aorSignals(candles, bosLookback: 10);
+      final signals = aorSignals(
+          candles, bosLookback: 10, requireTrendAlignment: false);
 
       expect(signals, hasLength(1));
       final signal = signals.single;
@@ -20,7 +21,8 @@ void main() {
 
     test('emits a sell after bearish BOS and first bearish retest', () {
       final candles = _bearishSetup();
-      final signals = aorSignals(candles, bosLookback: 10);
+      final signals = aorSignals(
+          candles, bosLookback: 10, requireTrendAlignment: false);
 
       expect(signals, hasLength(1));
       final signal = signals.single;
@@ -36,15 +38,41 @@ void main() {
       // Keep the bullish BOS, but remove the three-candle bullish gap.
       candles[24] = _candle(24, 104.0, 104.4, 100.8, 104.2);
 
+      expect(
+          aorSignals(candles,
+              bosLookback: 10, requireTrendAlignment: false),
+          isEmpty);
+    });
+
+    test('requires a preceding opposite-side liquidity sweep', () {
+      final candles = _bullishSetup();
+      // Remove the sell-side sweep while keeping the BOS, FVG, and OB retest.
+      candles[21] = _candle(21, 100.2, 101, 99, 100.1);
+
+      expect(
+          aorSignals(candles,
+              bosLookback: 10, requireTrendAlignment: false),
+          isEmpty);
+    });
+
+    test('strict mode rejects setups without trend history', () {
+      final candles = _bullishSetup();
+
       expect(aorSignals(candles, bosLookback: 10), isEmpty);
     });
 
     test('does not signal on an unconfirmed final candle by default', () {
       final candles = _bullishSetup()..removeLast();
       // The retest candle is now the last, potentially live candle.
-      expect(aorSignals(candles, bosLookback: 10), isEmpty);
       expect(
-        aorSignals(candles, bosLookback: 10, includeLastCandle: true),
+          aorSignals(candles,
+              bosLookback: 10, requireTrendAlignment: false),
+          isEmpty);
+      expect(
+        aorSignals(candles,
+            bosLookback: 10,
+            includeLastCandle: true,
+            requireTrendAlignment: false),
         hasLength(1),
       );
     });
@@ -57,7 +85,10 @@ void main() {
       candles[26] = _candle(26, 100.3, 102, 99.8, 101.5); // later bullish touch
 
       expect(
-        aorSignals(candles, bosLookback: 10, includeLastCandle: true),
+        aorSignals(candles,
+            bosLookback: 10,
+            includeLastCandle: true,
+            requireTrendAlignment: false),
         isEmpty,
       );
     });
@@ -69,6 +100,7 @@ List<Candle> _bullishSetup() {
   for (var i = 0; i < 22; i++) {
     candles.add(_candle(i, 100.2, 101, 99, 100.1));
   }
+  candles[21] = _candle(21, 100.2, 101, 98.5, 100.1); // sell-side sweep
   candles.add(_candle(22, 100.8, 101, 99, 100.0)); // last bearish candle: OB
   candles.add(_candle(23, 100.5, 104.5, 100.4, 104.0)); // displacement + BOS
   candles.add(_candle(24, 104.0, 104.4, 103.9, 104.2)); // confirms the impulse
@@ -82,6 +114,7 @@ List<Candle> _bearishSetup() {
   for (var i = 0; i < 22; i++) {
     candles.add(_candle(i, 99.8, 101, 99, 99.9));
   }
+  candles[21] = _candle(21, 99.8, 101.5, 99, 99.9); // buy-side sweep
   candles.add(_candle(22, 99.2, 101, 99, 100.0)); // last bullish candle: OB
   candles.add(_candle(23, 99.5, 99.6, 95.5, 96.0)); // displacement + BOS
   candles.add(_candle(24, 96.0, 96.1, 95.6, 95.8)); // confirms the impulse

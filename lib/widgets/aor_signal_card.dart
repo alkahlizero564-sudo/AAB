@@ -20,12 +20,19 @@ class AorSignalCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const bosLookback = 20;
-    final enoughData = candles.length >= bosLookback + 4;
+    const minTrendCandles = 220;
+    final enoughData = candles.length >= minTrendCandles;
     final signals = enoughData ? aorSignals(candles) : const <AorSignal>[];
     final latest = signals.isEmpty ? null : signals.last;
     final isFresh = latest != null && candles.length - 1 - latest.index <= 2;
     final direction = latest?.isBuy == true ? Direction.buy : Direction.sell;
     final color = latest == null ? AppColors.accent : dirColor(direction);
+
+    String biasLabel(int bias) => bias > 0
+        ? 'صاعد'
+        : bias < 0
+            ? 'هابط'
+            : 'محايد/غير واضح';
 
     return Panel(
       title: 'AOR | مؤشر الأوردر بلوك',
@@ -49,7 +56,7 @@ class AorSignalCard extends StatelessWidget {
                   child: Text(
                     enoughData
                         ? 'لا توجد إشارة شراء أو بيع مؤكدة الآن'
-                        : 'AOR ينتظر تحميل شموع كافية',
+                        : 'AOR ينتظر تحميل 220 شمعة لتأكيد الترند',
                     style: const TextStyle(
                       color: AppColors.text,
                       fontWeight: FontWeight.w700,
@@ -123,11 +130,37 @@ class AorSignalCard extends StatelessWidget {
               'منطقة الأوردر بلوك: ${symbol.fmt(latest.zoneBottom)} — ${symbol.fmt(latest.zoneTop)}',
               style: const TextStyle(color: AppColors.muted, fontSize: 11.5),
             ),
+            const SizedBox(height: 6),
+            Text(
+              'الترند العام: ${biasLabel(latest.overallTrend)} • '
+              'هيكل السوق: ${biasLabel(latest.marketStructure)}',
+              style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'الهيكل الداخلي: ${biasLabel(latest.internalStructure)} • '
+              'CHoCH: ${latest.choch == 0 ? 'غير موجود' : biasLabel(latest.choch)}',
+              style: const TextStyle(
+                  color: AppColors.muted,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'الفريم الأعلى: ${biasLabel(latest.higherTimeframeBias)} • '
+              '${latest.premiumDiscount < 0 ? 'Discount' : latest.premiumDiscount > 0 ? 'Premium' : 'Equilibrium'} • '
+              'Equal Liquidity: ${latest.equalLiquidity ? 'نعم' : 'لا'}',
+              style: const TextStyle(color: AppColors.muted, fontSize: 11.5),
+            ),
           ],
           const SizedBox(height: 10),
           Text(
-            'القواعد: كسر هيكل + اندفاع ≥ 1.2 ATR + FVG من نفس الاتجاه + '
-            'أول إعادة اختبار مع شمعة رفض. '
+            'القواعد الثابتة: Equal High/Low liquidity sweep + هيكل داخلي ورئيسي + '
+            'CHoCH/BOS + فريم أعلى + Premium/Discount + اندفاع قوي + FVG وOB مُفلتران '
+            '+ أول إعادة اختبار مع شمعة رفض. '
             'إشارات AOR مستقلة ولا تغيّر توصية المحرك العام.',
             style: TextStyle(
               color: AppColors.muted.withOpacity(0.9),
