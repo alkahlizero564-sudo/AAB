@@ -68,6 +68,7 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
   const rangeLen = 20;
   const pivotLeft = 3;
   const pivotRight = 3;
+  const sweepWindow = 3;
   const minScore = 4;
   const target1R = 1.5;
   const target2R = 2.5;
@@ -114,6 +115,8 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
   int lastHighI = -1;
   int lastLowI = -1;
   var activeDir = 0;
+  var lastSweepDir = 0;
+  var lastSweepI = -1000000;
   QuantumTrade? active;
   final completedEnd = n - 2;
 
@@ -142,6 +145,10 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
     final bearishSweep = candles[i].high > rangeHigh && close[i] < rangeHigh && close[i] < candles[i].open;
     final sweep = bullishSweep ? 1 : bearishSweep ? -1 : 0;
     sweeps[i] = sweep;
+    if (sweep != 0) {
+      lastSweepDir = sweep;
+      lastSweepI = i;
+    }
 
     final body = (close[i] - candles[i].open).abs();
     final displacement = body >= a * 0.65 && body / math.max(candles[i].high - candles[i].low, a * 0.1) >= 0.55;
@@ -195,18 +202,20 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
       }
     }
 
-    // الإصدار الانتقائي لا يدخل من كسر منفرد: يلزم سحب سيولة ثم كسر هيكل
-    // في الاتجاه نفسه مع شمعة اندفاع. الحجم والإطار الأعلى بوابتان إضافيتان
-    // عندما تكون بياناتهما متاحة، وإلا لا نعاقب الرموز التي لا توفرهما.
-    final triggerDir = sweep;
+    // الإصدار الانتقائي لا يدخل من كسر منفرد: يلزم سحب سيولة أولاً ثم كسر
+    // هيكل في الاتجاه نفسه خلال نافذة قصيرة، مع شمعة اندفاع. اشتراط السحب
+    // والكسر في الشمعة نفسها كان نادراً جداً ويمنع الإشارات الصحيحة عملياً.
+    final recentSweep = i - lastSweepI <= sweepWindow ? lastSweepDir : 0;
+    final triggerDir = recentSweep;
     final coreAligned = triggerDir != 0 && bos == triggerDir && trend == triggerDir &&
         displacement && composite.abs() >= minScore && composite.sign == triggerDir;
     final optionalAligned = (!volumeReady || volumeDir == triggerDir) &&
         (higherDir == 0 || higherDir == triggerDir);
     if (active == null && coreAligned && optionalAligned) {
-      final rawStop = triggerDir > 0
-          ? math.min(candles[i].low, priorLow.isNaN ? candles[i].low : priorLow) - a * 0.15
-          : math.max(candles[i].high, priorHigh.isNaN ? candles[i].high : priorHigh) + a * 0.15;
+        final sweepCandle = candles[lastSweepI];
+        final rawStop = triggerDir > 0
+          ? math.min(sweepCandle.low, priorLow.isNaN ? sweepCandle.low : priorLow) - a * 0.15
+          : math.max(sweepCandle.high, priorHigh.isNaN ? sweepCandle.high : priorHigh) + a * 0.15;
       final risk = (close[i] - rawStop).abs();
       if (risk > a * 0.35 && risk < a * 4.0) {
         final t = QuantumTrade(
@@ -217,11 +226,13 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
           tp1: close[i] + triggerDir * risk * target1R,
           tp2: close[i] + triggerDir * risk * target2R,
           score: composite.abs(),
-          setup: sweep != 0 ? 'سحب سيولة + استعادة' : 'كسر هيكل + اندفاع',
+          setup: 'سحب سيولة + كسر هيكل + اندفاع',
         );
         trades.add(t);
         active = t;
         activeDir = triggerDir;
+        lastSweepDir = 0;
+        lastSweepI = -1000000;
       }
     }
 
