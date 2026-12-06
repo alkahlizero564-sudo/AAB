@@ -9,6 +9,7 @@ import '../analysis/king_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
+import '../analysis/fr_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/alka.dart';
@@ -49,6 +50,7 @@ class ChartLayers {
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
+  bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
@@ -83,7 +85,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
@@ -92,7 +94,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); lo = b('lo', lo); quantum = b('quantum', quantum);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -105,7 +107,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? fr, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..poc = poc ?? this.poc
@@ -123,6 +125,7 @@ class ChartLayers {
     ..aor = aor ?? this.aor
     ..am = am ?? this.am
     ..epro = epro ?? this.epro
+    ..fr = fr ?? this.fr
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..alka = alka ?? this.alka
@@ -785,7 +788,8 @@ class _Painter extends CustomPainter {
     if (i0 > i1) return;
     final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
-    final eproResult = L.epro ? buildEpro(c) : null;
+    final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
+    final frResult = L.fr ? buildFr(c) : null;
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -2972,6 +2976,89 @@ class _Painter extends CustomPainter {
           ..strokeWidth = 2,
       );
 
+      canvas.restore();
+    }
+
+    // FR — خط واحد أخضر فوق EPRO وأحمر تحته، بلا أسهم أو علامات تداول.
+    if (L.fr && frResult != null && eproResult != null) {
+      final xValues = frResult.average;
+      final eValues = eproResult.average;
+      final abovePath = Path();
+      final belowPath = Path();
+      int? priorI;
+      double priorX = 0, priorE = 0;
+      var aboveOpen = false, belowOpen = false;
+      for (var i = math.max(i0, eproInitPeriod - 1).toInt();
+          i <= i1 && i < xValues.length && i < eValues.length;
+          i++) {
+        final xValue = xValues[i], eValue = eValues[i];
+        if (!xValue.isFinite || !eValue.isFinite) {
+          priorI = null;
+          aboveOpen = false;
+          belowOpen = false;
+          continue;
+        }
+        if (priorI == null) {
+          if (xValue >= eValue) {
+            abovePath.moveTo(xOf(i.toDouble()), yOf(xValue));
+            aboveOpen = true;
+          } else {
+            belowPath.moveTo(xOf(i.toDouble()), yOf(xValue));
+            belowOpen = true;
+          }
+        } else {
+          final prevAbove = priorX >= priorE;
+          final nowAbove = xValue >= eValue;
+          final px = xOf(priorI.toDouble()), py = yOf(priorX);
+          final cx = xOf(i.toDouble()), cy = yOf(xValue);
+          if (prevAbove == nowAbove) {
+            if (nowAbove) {
+              if (!aboveOpen) abovePath.moveTo(px, py);
+              abovePath.lineTo(cx, cy);
+              aboveOpen = true;
+              belowOpen = false;
+            } else {
+              if (!belowOpen) belowPath.moveTo(px, py);
+              belowPath.lineTo(cx, cy);
+              belowOpen = true;
+              aboveOpen = false;
+            }
+          } else {
+            final prevGap = priorX - priorE;
+            final gap = xValue - eValue;
+            final fraction = (prevGap / (prevGap - gap)).clamp(0.0, 1.0);
+            final crossX = px + (cx - px) * fraction;
+            final crossY = py + (cy - py) * fraction;
+            if (prevAbove) {
+              if (!aboveOpen) abovePath.moveTo(px, py);
+              abovePath.lineTo(crossX, crossY);
+              belowPath.moveTo(crossX, crossY);
+              belowPath.lineTo(cx, cy);
+              aboveOpen = false;
+              belowOpen = true;
+            } else {
+              if (!belowOpen) belowPath.moveTo(px, py);
+              belowPath.lineTo(crossX, crossY);
+              abovePath.moveTo(crossX, crossY);
+              abovePath.lineTo(cx, cy);
+              belowOpen = false;
+              aboveOpen = true;
+            }
+          }
+        }
+        priorI = i;
+        priorX = xValue;
+        priorE = eValue;
+      }
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final paint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0;
+      paint.color = _up;
+      canvas.drawPath(abovePath, paint);
+      paint.color = _down;
+      canvas.drawPath(belowPath, paint);
       canvas.restore();
     }
 

@@ -657,6 +657,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.epro = !layers.epro
         ),
         (
+          name: 'FR',
+          emoji: '⚡',
+          desc: 'خط واحد أسرع ومتكيّف؛ يحافظ على ألوانه السابقة نسبةً إلى EPRO، بلا أسهم أو رموز إشارات. شغّل EPRO للمقارنة.',
+          health: null,
+          on: layers.fr,
+          toggle: () => layers.fr = !layers.fr
+        ),
+        (
           name: 'LO',
           emoji: '💧',
           desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
