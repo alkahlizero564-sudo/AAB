@@ -3557,11 +3557,30 @@ class _Painter extends CustomPainter {
         final crossPrice = dr!.eproAverage[crossI - 1] +
             (dr!.eproAverage[crossI] - dr!.eproAverage[crossI - 1]) * fraction;
         final y = yOf(crossPrice);
-        cv.drawCircle(Offset(x, y), 5.2,
-            Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.8);
-        cv.drawCircle(Offset(x, y), 1.7, Paint()..color = color);
-        _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x + 7, buy ? y + 6 : y - 17),
-            color: Colors.white, size: 8, bold: true, bg: color);
+        final marker = Offset(x, y);
+        // Bright layered marker: soft glow, filled core, and a white rim.
+        cv.drawCircle(marker, 14,
+            Paint()..color = color.withValues(alpha: 0.12)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+        cv.drawCircle(marker, 10,
+            Paint()..color = color.withValues(alpha: 0.28)..style = PaintingStyle.fill);
+        final triangle = Path();
+        if (buy) {
+          triangle
+            ..moveTo(x, y - 9)
+            ..lineTo(x - 8, y + 6)
+            ..lineTo(x + 8, y + 6)
+            ..close();
+        } else {
+          triangle
+            ..moveTo(x, y + 9)
+            ..lineTo(x - 8, y - 6)
+            ..lineTo(x + 8, y - 6)
+            ..close();
+        }
+        cv.drawPath(triangle, Paint()..color = color..style = PaintingStyle.fill);
+        cv.drawPath(triangle, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.2);
+        _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x + 10, buy ? y + 8 : y - 24),
+            color: Colors.white, size: 9.5, bold: true, bg: color.withValues(alpha: 0.98));
       }
 
       if (latest != null) {
