@@ -60,11 +60,13 @@ DResult buildD(List<Candle> candles) {
   final ranges = atr(candles, atrLen);
   final trend = List<int>.filled(n, 0);
   for (var i = 0; i < n; i++) {
-    if (i < slopeBars || average[i].isNaN || average[i - slopeBars].isNaN) continue;
+    if (i < slopeBars || average[i].isNaN || average[i - slopeBars].isNaN ||
+        !epro.efficiencyRatio[i].isFinite ||
+        epro.efficiencyRatio[i] < minEfficiency) continue;
     final slope = average[i] - average[i - slopeBars];
-    if (closes[i] > average[i] && slope > 0) {
+    if (slope > 0) {
       trend[i] = 1;
-    } else if (closes[i] < average[i] && slope < 0) {
+    } else if (slope < 0) {
       trend[i] = -1;
     }
   }
