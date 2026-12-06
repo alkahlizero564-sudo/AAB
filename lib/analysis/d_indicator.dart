@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models.dart';
+import 'epro_indicator.dart';
 import 'indicators.dart';
 
 /// A confirmed D trade. Prices are chart levels, not guaranteed execution fills.
@@ -29,19 +30,16 @@ class DTrade {
 }
 
 class DResult {
-  final List<double> emaFast;
-  final List<double> emaSlow;
+  final List<double> eproAverage;
   final List<int> trend;
   final List<DTrade> trades;
 
-  const DResult(this.emaFast, this.emaSlow, this.trend, this.trades);
+  const DResult(this.eproAverage, this.trend, this.trades);
 }
 
-/// D: EMA crossover entries + trend-aware exits + ATR risk levels.
+/// D: EPRO price-cross entries + trend-aware exits + ATR risk levels.
 /// Signals are emitted only for completed candles; the last (live) candle is excluded.
 DResult buildD(List<Candle> candles) {
-  const fastLen = 21;
-  const slowLen = 55;
   const slopeBars = 5;
   const rsiLen = 14;
   const pivotLeft = 3;
@@ -52,19 +50,19 @@ DResult buildD(List<Candle> candles) {
   const target2R = 2.0;
 
   final n = candles.length;
-  if (n == 0) return const DResult([], [], [], []);
+  if (n == 0) return const DResult([], [], []);
   final closes = candles.map((x) => x.close).toList();
-  final fast = ema(closes, fastLen);
-  final slow = ema(closes, slowLen);
+  final epro = buildEpro(candles);
+  final average = epro.average;
   final mom = rsi(closes, rsiLen);
   final ranges = atr(candles, atrLen);
   final trend = List<int>.filled(n, 0);
   for (var i = 0; i < n; i++) {
-    if (i < slopeBars || fast[i].isNaN || slow[i].isNaN || slow[i - slopeBars].isNaN) continue;
-    final slope = slow[i] - slow[i - slopeBars];
-    if (fast[i] > slow[i] && closes[i] > slow[i] && slope > 0) {
+    if (i < slopeBars || average[i].isNaN || average[i - slopeBars].isNaN) continue;
+    final slope = average[i] - average[i - slopeBars];
+    if (closes[i] > average[i] && slope > 0) {
       trend[i] = 1;
-    } else if (fast[i] < slow[i] && closes[i] < slow[i] && slope < 0) {
+    } else if (closes[i] < average[i] && slope < 0) {
       trend[i] = -1;
     }
   }
@@ -135,14 +133,12 @@ DResult buildD(List<Candle> candles) {
       }
     }
 
-    final crossUp = !fast[i - 1].isNaN && !slow[i - 1].isNaN &&
-        !fast[i].isNaN && !slow[i].isNaN &&
-        fast[i - 1] <= slow[i - 1] && fast[i] > slow[i];
-    final crossDown = !fast[i - 1].isNaN && !slow[i - 1].isNaN &&
-        !fast[i].isNaN && !slow[i].isNaN &&
-        fast[i - 1] >= slow[i - 1] && fast[i] < slow[i];
+    final crossUp = !average[i - 1].isNaN && !average[i].isNaN &&
+        closes[i - 1] <= average[i - 1] && closes[i] > average[i];
+    final crossDown = !average[i - 1].isNaN && !average[i].isNaN &&
+        closes[i - 1] >= average[i - 1] && closes[i] < average[i];
 
-    // An opposite crossover closes the prior virtual trade at this candle's close.
+    // An opposite EPRO crossover closes the prior virtual trade at this candle's close.
     // The new BUY/SELL marker is placed on this confirmed crossover candle.
     final reversesTrade = (tradeDir == 1 && crossDown) || (tradeDir == -1 && crossUp);
     if (reversesTrade && active != null) {
@@ -186,5 +182,5 @@ DResult buildD(List<Candle> candles) {
   // Guard against invalid prices from malformed input without altering valid trades.
   trades.removeWhere((t) => !t.entry.isFinite || !t.initialStop.isFinite ||
       !math.min(t.target1, t.target2).isFinite);
-  return DResult(fast, slow, trend, trades);
+  return DResult(average, trend, trades);
 }

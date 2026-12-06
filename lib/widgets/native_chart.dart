@@ -43,7 +43,7 @@ class ChartLayers {
   bool sigs = false, fc = false, pats = false, ema = false;
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
-  bool d = false; // D: EMA + اختراق مؤكد + إشارات ومستويات ATR
+  bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
@@ -3516,9 +3516,9 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // D — averages plus EMA crossover markers and ATR trade levels.
-    if (L.d && dr != null && dr!.emaFast.length == n && dr!.emaSlow.length == n) {
-      void drawEma(List<double> values, Color color, double width) {
+    // D — EPRO average crossover markers and ATR trade levels.
+    if (L.d && dr != null && dr!.eproAverage.length == n) {
+      void drawEpro(List<double> values, Color color, double width) {
         final path = Path();
         var open = false;
         for (var i = i0; i <= i1 && i < values.length; i++) {
@@ -3538,8 +3538,7 @@ class _Painter extends CustomPainter {
         cv.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = width);
       }
 
-      drawEma(dr!.emaFast, const Color(0xFF20C9B4), 1.35);
-      drawEma(dr!.emaSlow, const Color(0xFFFFA940), 2.0);
+      drawEpro(dr!.eproAverage, const Color(0xFF58D5FF), 2.0);
 
       DTrade? latest;
       for (final trade in dr!.trades) {
@@ -3550,13 +3549,13 @@ class _Painter extends CustomPainter {
         final buy = trade.dir > 0;
         final color = buy ? _up : _down;
         final crossI = trade.i;
-        final priorGap = dr!.emaFast[crossI - 1] - dr!.emaSlow[crossI - 1];
-        final currentGap = dr!.emaFast[crossI] - dr!.emaSlow[crossI];
+        final priorGap = c[crossI - 1].close - dr!.eproAverage[crossI - 1];
+        final currentGap = c[crossI].close - dr!.eproAverage[crossI];
         final fraction = (priorGap.abs() / (priorGap.abs() + currentGap.abs()))
             .clamp(0.0, 1.0).toDouble();
         final x = xOf(crossI - 1 + fraction);
-        final crossPrice = dr!.emaFast[crossI - 1] +
-            (dr!.emaFast[crossI] - dr!.emaFast[crossI - 1]) * fraction;
+        final crossPrice = dr!.eproAverage[crossI - 1] +
+            (dr!.eproAverage[crossI] - dr!.eproAverage[crossI - 1]) * fraction;
         final y = yOf(crossPrice);
         cv.drawCircle(Offset(x, y), 5.2,
             Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.8);

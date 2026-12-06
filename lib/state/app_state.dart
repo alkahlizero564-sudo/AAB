@@ -58,7 +58,7 @@ class AppState extends ChangeNotifier {
   Forecast? forecast; // توصيات الشارت + توقع الشمعة القادمة
   AlgoResult? algo; // مؤشر AAB Algo (تلوين الشموع + خط الاتجاه + مناطق الانعكاس)
   AlgoResult? elgo; // Elgo مستقل بحساسية 2.5؛ دقته غير مثبتة
-  DResult? dResult; // D مستقل: EMA + اختراق هيكل مؤكد + مستويات ATR
+  DResult? dResult; // D مستقل: EPRO + اختراق مؤكد + مستويات ATR
   LOResult? loResult; // LO مستقل: تجمعات سيولة مؤكدة وسحب/استرداد المنطقة
   QuantumResult? quantumResult; // Quantum Structure: توافق الاتجاه والسيولة والهيكل
   AlkaResult? alka; // مؤشر Alka (شموع الانعكاس عند الدعم/المقاومة و Volume Profile)
