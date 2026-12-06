@@ -689,6 +689,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.d = !layers.d
         ),
         (
+          name: 'TR',
+          emoji: '🔁',
+          desc: 'BOS بإغلاق فوق/تحت Swing مؤكد + FVG على شمعة الكسر + إعادة اختبار منتصف المنطقة؛ الوقف خلف Protected High/Low والأهداف 1R/2R/3R',
+          health: null,
+          on: layers.tr,
+          toggle: () => layers.tr = !layers.tr
+        ),
+        (
           name: 'Edge Algo',
           emoji: '📊',
           desc: 'مراحل السوق: تجميع/سحب سيولة/انطلاق، مع إشارات شراء وبيع ومستويات دخول ووقف و3 أهداف؛ نموذج تقريبي غير مختبر',
@@ -2103,6 +2111,7 @@ class _ChartScreenState extends State<ChartScreen> {
               algo: st.algo,
               elgo: st.elgo,
               dResult: st.dResult,
+              trResult: st.trResult,
               loResult: st.loResult,
               quantumResult: st.quantumResult,
               alka: st.alkaV,

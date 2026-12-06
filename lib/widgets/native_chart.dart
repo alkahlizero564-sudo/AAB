@@ -27,6 +27,7 @@ import '../analysis/aor_indicator.dart';
 import '../analysis/am_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
+import '../analysis/tr_indicator.dart';
 import '../analysis/z_indicator.dart' show ZResult;
 import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
@@ -47,6 +48,7 @@ class ChartLayers {
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
+  bool tr = false; // TR: BOS + FVG + إعادة الاختبار + Protected High/Low
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
@@ -85,7 +87,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
@@ -94,7 +96,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -107,7 +109,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? fr, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? aor, bool? am, bool? epro, bool? fr, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..poc = poc ?? this.poc
@@ -122,6 +124,7 @@ class ChartLayers {
     ..algo = algo
     ..elgo = elgo ?? this.elgo
     ..d = d ?? this.d
+    ..tr = tr ?? this.tr
     ..aor = aor ?? this.aor
     ..am = am ?? this.am
     ..epro = epro ?? this.epro
@@ -199,6 +202,7 @@ class NativeChart extends StatefulWidget {
   final AlgoResult? algo;
   final AlgoResult? elgo;
   final DResult? dResult;
+  final TRResult? trResult;
   final LOResult? loResult;
   final QuantumResult? quantumResult;
   final AlkaResult? alka;
@@ -237,6 +241,7 @@ class NativeChart extends StatefulWidget {
     this.algo,
     this.elgo,
     this.dResult,
+    this.trResult,
     this.loResult,
     this.quantumResult,
     this.alka,
@@ -486,7 +491,7 @@ class _NativeChartState extends State<NativeChart>
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.loResult, widget.quantumResult, widget.rsiMarks),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.trResult, widget.loResult, widget.quantumResult, widget.rsiMarks),
             ),
           ),
         ),
@@ -573,10 +578,11 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zam;
   final List<ChartMark>? rsim;
   final DResult? dr;
+  final TRResult? tr;
   final LOResult? lor;
   final QuantumResult? quantum;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.lor, this.quantum, this.rsim])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.tr, this.lor, this.quantum, this.rsim])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -3783,6 +3789,66 @@ class _Painter extends CustomPainter {
                 color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
           }
         }
+      }
+    }
+
+    // TR — BOS/FVG/retest مع منطقة الانتظار ومستويات الصفقة.
+    if (L.tr && tr != null) {
+      const trUp = Color(0xFF29D391), trDown = Color(0xFFFF6B7A);
+      for (final setup in tr!.setups) {
+        if (setup.top < lo || setup.bottom > hi) continue;
+        final start = _idxOf(setup.zoneTs);
+        final x0 = math.max(0.0, xOf(start.toDouble()) - barW / 2).toDouble();
+        if (x0 > w) continue;
+        final col = setup.dir > 0 ? trUp : trDown;
+        final rect = Rect.fromLTRB(x0, yOf(setup.top), w, math.max(yOf(setup.bottom), yOf(setup.top) + 2).toDouble());
+        canvas.drawRect(rect, Paint()..color = col.withOpacity(0.12));
+        canvas.drawRect(rect, Paint()..color = col.withOpacity(0.65)..style = PaintingStyle.stroke);
+        _txt(canvas, setup.dir > 0 ? 'TR FVG شراء' : 'TR FVG بيع', Offset(x0 + 4, yOf(setup.top) + 1), color: col, size: 8.5, bold: true);
+      }
+
+      TRTrade? latest;
+      for (final trade in tr!.trades) {
+        final end = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
+        if (trade.i > i1 || end < i0) continue;
+        latest = trade;
+        if (trade.i < i0) continue;
+        final buy = trade.dir > 0;
+        final col = buy ? trUp : trDown;
+        final x = xOf(trade.i.toDouble());
+        final y = yOf(c[trade.i].close);
+        final tri = Path();
+        if (buy) {
+          tri..moveTo(x, y - 10)..lineTo(x - 8, y + 5)..lineTo(x + 8, y + 5)..close();
+        } else {
+          tri..moveTo(x, y + 10)..lineTo(x - 8, y - 5)..lineTo(x + 8, y - 5)..close();
+        }
+        canvas.drawPath(tri, Paint()..color = col);
+        canvas.drawPath(tri, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1);
+        _txt(canvas, buy ? 'TR BUY' : 'TR SELL', Offset(x + 9, buy ? y + 7 : y - 22), color: Colors.white, size: 8.5, bold: true, bg: col.withOpacity(0.95));
+      }
+      final setup = tr!.latestSetup;
+      if (latest == null && setup != null && setup.bosI <= i1) {
+        final x = xOf(setup.bosI.toDouble());
+        final y = yOf((setup.top + setup.bottom) / 2);
+        _txt(canvas, setup.dir > 0 ? 'TR BOS ▲' : 'TR BOS ▼', Offset(x + 8, setup.dir > 0 ? y + 8 : y - 20), color: Colors.white, size: 8.5, bold: true, bg: (setup.dir > 0 ? trUp : trDown).withOpacity(0.9));
+      }
+      if (latest != null) {
+        final end = latest!.exitI < 0 ? i1 : math.min(latest!.exitI, i1);
+        final x0 = math.max(0.0, xOf(latest!.i.toDouble())).toDouble();
+        final x1 = math.min(w, math.max(x0 + 8, xOf(end.toDouble()) + barW / 2)).toDouble();
+        void level(double p, String tag, Color col, {double width = 1}) {
+          if (!p.isFinite || !inY(p)) return;
+          final y = yOf(p);
+          _dashed(canvas, x0, x1, y, Paint()..color = col.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
+          _txt(canvas, 'TR $tag ${sym.fmt(p)}', Offset(x1 - 3, y - 11), color: col, size: 8, bold: true, endAt: true);
+        }
+        level(latest!.entry, 'دخول', const Color(0xFFD8DEE9));
+        level(latest!.initialStop, 'وقف', trDown, width: 1.5);
+        level(latest!.tp1, 'TP1', trUp);
+        level(latest!.tp2, 'TP2', trUp);
+        level(latest!.tp3, 'TP3', trUp, width: 1.5);
+        if (latest!.exitI >= 0) _txt(canvas, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
       }
     }
 
