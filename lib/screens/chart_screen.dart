@@ -1848,6 +1848,13 @@ class _ChartScreenState extends State<ChartScreen> {
                     () => layers.vp = !layers.vp,
                   ),
                   tile(
+                    Icons.show_chart_rounded,
+                    'POC',
+                    'مستوى أعلى حجم تداول',
+                    layers.poc,
+                    () => layers.poc = !layers.poc,
+                  ),
+                  tile(
                     Icons.timeline_rounded,
                     'VWAP',
                     'متوسط مرجّح بالحجم',

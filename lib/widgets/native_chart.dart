@@ -36,6 +36,7 @@ import '../theme.dart';
 class ChartLayers {
   bool fib = false,
       vp = false,
+      poc = false,
       zones = false,
       vwap = false,
       levels = false,
@@ -79,7 +80,7 @@ class ChartLayers {
 
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
-        'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
+        'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
         'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
@@ -87,7 +88,7 @@ class ChartLayers {
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
-    fib = b('fib', fib); vp = b('vp', vp); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
+    fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
     ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); lo = b('lo', lo); quantum = b('quantum', quantum);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
@@ -99,9 +100,10 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
+    ..poc = poc ?? this.poc
     ..zones = zones
     ..vwap = vwap
     ..levels = levels
@@ -1117,6 +1119,33 @@ class _Painter extends CustomPainter {
       }
     }
 
+    // ── Standalone Point of Control level; independent of Volume Profile.
+    if (L.poc && s != null && s!.poc.isFinite && inY(s!.poc)) {
+      final pocY = yOf(s!.poc);
+      const pocColor = Color(0xFFB388FF);
+      _dashed(
+        canvas,
+        0,
+        w,
+        pocY,
+        Paint()
+          ..color = pocColor.withValues(alpha: 0.95)
+          ..strokeWidth = 1.7,
+        dash: 7,
+        gap: 4,
+      );
+      _txt(
+        canvas,
+        'POC',
+        Offset(w - 48, pocY - 15),
+        color: Colors.white,
+        size: 10,
+        bold: true,
+        bg: pocColor.withValues(alpha: 0.92),
+      );
+      _axis.add((pocY, sym.fmt(s!.poc), 'POC', pocColor));
+    }
+
     // ── zones (OB / FVG / S&R / EQH-EQL)
     if (L.zones && s != null) {
       for (final z in s!.zones) {
@@ -1244,7 +1273,9 @@ class _Painter extends CustomPainter {
     // ── key levels (PDH/PDL, Asia, London, POC, VWAP ...)
     if (L.levels && s != null) {
       for (final k in s!.keyLevels) {
-        if (k.kind == 'vwap' || !inY(k.price)) continue;
+        if (k.kind == 'vwap' ||
+            (L.poc && k.kind == 'vp' && k.name == 'POC') ||
+            !inY(k.price)) continue;
         final col = k.kind == 'vp'
             ? const Color(0xFFA06BFF)
             : k.kind == 'session'
