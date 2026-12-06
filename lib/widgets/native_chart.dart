@@ -3802,9 +3802,9 @@ class _Painter extends CustomPainter {
         if (x0 > w) continue;
         final col = setup.dir > 0 ? trUp : trDown;
         final rect = Rect.fromLTRB(x0, yOf(setup.top), w, math.max(yOf(setup.bottom), yOf(setup.top) + 2).toDouble());
-        canvas.drawRect(rect, Paint()..color = col.withOpacity(0.12));
-        canvas.drawRect(rect, Paint()..color = col.withOpacity(0.65)..style = PaintingStyle.stroke);
-        _txt(canvas, setup.dir > 0 ? 'TR FVG شراء' : 'TR FVG بيع', Offset(x0 + 4, yOf(setup.top) + 1), color: col, size: 8.5, bold: true);
+        cv.drawRect(rect, Paint()..color = col.withOpacity(0.12));
+        cv.drawRect(rect, Paint()..color = col.withOpacity(0.65)..style = PaintingStyle.stroke);
+        _txt(cv, setup.dir > 0 ? 'TR FVG شراء' : 'TR FVG بيع', Offset(x0 + 4, yOf(setup.top) + 1), color: col, size: 8.5, bold: true);
       }
 
       TRTrade? latest;
@@ -3823,15 +3823,15 @@ class _Painter extends CustomPainter {
         } else {
           tri..moveTo(x, y + 10)..lineTo(x - 8, y - 5)..lineTo(x + 8, y - 5)..close();
         }
-        canvas.drawPath(tri, Paint()..color = col);
-        canvas.drawPath(tri, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1);
-        _txt(canvas, buy ? 'TR BUY' : 'TR SELL', Offset(x + 9, buy ? y + 7 : y - 22), color: Colors.white, size: 8.5, bold: true, bg: col.withOpacity(0.95));
+        cv.drawPath(tri, Paint()..color = col);
+        cv.drawPath(tri, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1);
+        _txt(cv, buy ? 'TR BUY' : 'TR SELL', Offset(x + 9, buy ? y + 7 : y - 22), color: Colors.white, size: 8.5, bold: true, bg: col.withOpacity(0.95));
       }
       final setup = tr!.latestSetup;
       if (latest == null && setup != null && setup.bosI <= i1) {
         final x = xOf(setup.bosI.toDouble());
         final y = yOf((setup.top + setup.bottom) / 2);
-        _txt(canvas, setup.dir > 0 ? 'TR BOS ▲' : 'TR BOS ▼', Offset(x + 8, setup.dir > 0 ? y + 8 : y - 20), color: Colors.white, size: 8.5, bold: true, bg: (setup.dir > 0 ? trUp : trDown).withOpacity(0.9));
+        _txt(cv, setup.dir > 0 ? 'TR BOS ▲' : 'TR BOS ▼', Offset(x + 8, setup.dir > 0 ? y + 8 : y - 20), color: Colors.white, size: 8.5, bold: true, bg: (setup.dir > 0 ? trUp : trDown).withOpacity(0.9));
       }
       if (latest != null) {
         final end = latest!.exitI < 0 ? i1 : math.min(latest!.exitI, i1);
@@ -3840,15 +3840,15 @@ class _Painter extends CustomPainter {
         void level(double p, String tag, Color col, {double width = 1}) {
           if (!p.isFinite || !inY(p)) return;
           final y = yOf(p);
-          _dashed(canvas, x0, x1, y, Paint()..color = col.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
-          _txt(canvas, 'TR $tag ${sym.fmt(p)}', Offset(x1 - 3, y - 11), color: col, size: 8, bold: true, endAt: true);
+          _dashed(cv, x0, x1, y, Paint()..color = col.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
+          _txt(cv, 'TR $tag ${sym.fmt(p)}', Offset(x1 - 3, y - 11), color: col, size: 8, bold: true, endAt: true);
         }
         level(latest!.entry, 'دخول', const Color(0xFFD8DEE9));
         level(latest!.initialStop, 'وقف', trDown, width: 1.5);
         level(latest!.tp1, 'TP1', trUp);
         level(latest!.tp2, 'TP2', trUp);
         level(latest!.tp3, 'TP3', trUp, width: 1.5);
-        if (latest!.exitI >= 0) _txt(canvas, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+        if (latest!.exitI >= 0) _txt(cv, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
       }
     }
 
