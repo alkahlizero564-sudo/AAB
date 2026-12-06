@@ -41,6 +41,8 @@ class DResult {
 /// Signals are emitted only for completed candles; the last (live) candle is excluded.
 DResult buildD(List<Candle> candles) {
   const slopeBars = 5;
+  const minEfficiency = 0.15;
+  const cooldownBars = 6;
   const rsiLen = 14;
   const pivotLeft = 3;
   const pivotRight = 3;
@@ -71,6 +73,7 @@ DResult buildD(List<Candle> candles) {
   var swingHigh = double.nan;
   var swingLow = double.nan;
   var tradeDir = 0;
+  var cooldownUntil = -1;
   DTrade? active;
   final completedEnd = n - 2; // n-1 is live/unconfirmed in this app.
 
@@ -78,6 +81,7 @@ DResult buildD(List<Candle> candles) {
     final close = closes[i];
     final priorHigh = swingHigh;
     final priorLow = swingLow;
+    final wasActive = active != null;
 
     if (tradeDir == 1 && active != null) {
       if (candles[i].low <= active.activeStop) {
@@ -133,10 +137,20 @@ DResult buildD(List<Candle> candles) {
       }
     }
 
-    final crossUp = !average[i - 1].isNaN && !average[i].isNaN &&
-        closes[i - 1] <= average[i - 1] && closes[i] > average[i];
-    final crossDown = !average[i - 1].isNaN && !average[i].isNaN &&
-        closes[i - 1] >= average[i - 1] && closes[i] < average[i];
+    if (wasActive && active == null) cooldownUntil = i + cooldownBars;
+
+    final eproSlope = i >= slopeBars && average[i].isFinite &&
+            average[i - slopeBars].isFinite
+        ? average[i] - average[i - slopeBars]
+        : double.nan;
+    final validEproContext = epro.efficiencyRatio[i].isFinite &&
+        epro.efficiencyRatio[i] >= minEfficiency && eproSlope.isFinite;
+    final crossUp = validEproContext && !average[i - 1].isNaN &&
+        !average[i].isNaN && closes[i - 1] <= average[i - 1] &&
+        closes[i] > average[i] && eproSlope >= 0;
+    final crossDown = validEproContext && !average[i - 1].isNaN &&
+        !average[i].isNaN && closes[i - 1] >= average[i - 1] &&
+        closes[i] < average[i] && eproSlope <= 0;
 
     // An opposite EPRO crossover closes the prior virtual trade at this candle's close.
     // The new BUY/SELL marker is placed on this confirmed crossover candle.
@@ -148,7 +162,7 @@ DResult buildD(List<Candle> candles) {
       active = null;
     }
 
-    if (tradeDir == 0 && !ranges[i].isNaN) {
+    if (tradeDir == 0 && i >= cooldownUntil && !ranges[i].isNaN) {
       if (crossUp) {
         final risk = ranges[i] * stopAtr;
         active = DTrade(i: i, dir: 1, entry: close, initialStop: close - risk,
