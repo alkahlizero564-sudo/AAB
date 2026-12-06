@@ -3696,7 +3696,7 @@ class _Painter extends CustomPainter {
     }
 
     // VO — لا تظهر الإشارة إلا بعد اجتماع سحب السيولة وكسر الهيكل.
-    if (L.quantum && quantum != null && quantum!.emaFast.length == n) {
+    if (L.quantum && quantum != null && quantum!.eproAverage.length == n) {
       void drawQuantumLine(List<double> values, Color color, double width) {
         final path = Path();
         var open = false;
@@ -3716,8 +3716,7 @@ class _Painter extends CustomPainter {
         cv.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = width);
       }
 
-      drawQuantumLine(quantum!.emaFast, const Color(0xFFB66DFF), 1.1);
-      drawQuantumLine(quantum!.emaSlow, const Color(0xFFFFC857), 1.65);
+      drawQuantumLine(quantum!.eproAverage, const Color(0xFFB66DFF), 1.65);
       QuantumTrade? latest;
       for (final trade in quantum!.trades) {
         final end = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);

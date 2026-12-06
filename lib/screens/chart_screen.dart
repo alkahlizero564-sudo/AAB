@@ -666,7 +666,7 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'VO',
           emoji: '🧬',
-          desc: 'إشارات قليلة عالية الانتقائية: سحب سيولة + كسر هيكل + اندفاع + توافق اتجاه؛ لا ضمان للنتيجة',
+          desc: 'يعتمد الاتجاه وتوافق الفريم الأعلى على EPRO: سحب سيولة + كسر هيكل + اندفاع؛ لا ضمان للنتيجة',
           health: null,
           on: layers.quantum,
           toggle: () => layers.quantum = !layers.quantum

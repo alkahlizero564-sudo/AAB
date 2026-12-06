@@ -24,7 +24,7 @@ void main() {
       final candles = [
         for (var i = 0; i < closes.length; i++)
           // Vary OHLCV independently: EPRO must depend only on close.
-          _candle(i, closes[i], open: 900 + i, high: 1200 + i, low: 1, volume: i.toDouble()),
+          _candle(i, closes[i], open: 900.0 + i, high: 1200.0 + i, low: 1.0, volume: i.toDouble()),
       ];
       final result = buildEpro(candles, includeLastCandle: true);
       final tanhPointFour = (math.exp(0.8) - 1) / (math.exp(0.8) + 1);

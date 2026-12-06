@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../models.dart';
+import 'epro_indicator.dart';
 import 'indicators.dart';
 
 /// صفقة توضيحية ناتجة عن Quantum Structure.
@@ -33,8 +34,7 @@ class QuantumTrade {
 
 /// نتيجة المؤشر: اتجاه مركب + درجة توافق + صفقات الإشارة.
 class QuantumResult {
-  final List<double> emaFast;
-  final List<double> emaSlow;
+  final List<double> eproAverage;
   final List<int> bias;
   final List<int> score;
   final List<int> sweep;
@@ -42,8 +42,7 @@ class QuantumResult {
   final List<QuantumTrade> trades;
 
   const QuantumResult(
-    this.emaFast,
-    this.emaSlow,
+    this.eproAverage,
     this.bias,
     this.score,
     this.sweep,
@@ -53,7 +52,7 @@ class QuantumResult {
 }
 
 /// Quantum Structure:
-/// - اتجاه وميل EMA مع تطبيع ATR.
+/// - اتجاه وميل EPRO مع تطبيع ATR.
 /// - هيكل سوق من محاور مؤكدة فقط.
 /// - سحب سيولة من نطاق سابق ثم استعادة المستوى.
 /// - شمعة displacement ذات جسم حقيقي مقارنة بـ ATR.
@@ -62,8 +61,6 @@ class QuantumResult {
 ///
 /// لا يستخدم الشمعة الأخيرة الحية لتوليد إشارة، ولا يضع علامات في الماضي.
 QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
-  const fastLen = 21;
-  const slowLen = 55;
   const atrLen = 14;
   const rangeLen = 20;
   const pivotLeft = 3;
@@ -74,10 +71,9 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
   const target2R = 2.5;
 
   final n = candles.length;
-  if (n == 0) return const QuantumResult([], [], [], [], [], [], []);
+  if (n == 0) return const QuantumResult([], [], [], [], [], []);
   final close = [for (final x in candles) x.close];
-  final fast = ema(close, fastLen);
-  final slow = ema(close, slowLen);
+  final eproAverage = buildEpro(candles).average;
   final at = atr(candles, atrLen);
   final bias = List<int>.filled(n, 0);
   final scores = List<int>.filled(n, 0);
@@ -86,26 +82,25 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
   final trades = <QuantumTrade>[];
 
   final higher = htf;
-  final higherClose = higher == null ? <double>[] : [for (final x in higher) x.close];
-  final higherFast = higher == null ? <double>[] : ema(higherClose, fastLen);
-  final higherSlow = higher == null ? <double>[] : ema(higherClose, slowLen);
+  final higherEpro = higher == null ? <double>[] : buildEpro(higher).average;
   var higherIndex = 0;
 
   int htfBiasAt(int i) {
-    if (higher == null || higher.length < slowLen || i <= 0) return 0;
+    if (higher == null || higher.isEmpty || i <= 0) return 0;
     // Match each lower-timeframe candle to the latest completed HTF candle
     // at or before it; never use a later HTF candle from the future.
     while (higherIndex + 1 < higher.length &&
         !higher[higherIndex + 1].time.isAfter(candles[i].time)) {
       higherIndex++;
     }
-    if (higher[higherIndex].time.isAfter(candles[i].time)) return 0;
-    if (higherFast[higherIndex].isNaN || higherSlow[higherIndex].isNaN) return 0;
-    return higherFast[higherIndex] > higherSlow[higherIndex] &&
-            higher[higherIndex].close > higherSlow[higherIndex]
+    if (higher[higherIndex].time.isAfter(candles[i].time) || higherIndex < 5) return 0;
+    final currentEpro = higherEpro[higherIndex];
+    final priorEpro = higherEpro[higherIndex - 5];
+    if (!currentEpro.isFinite || !priorEpro.isFinite) return 0;
+    final higherSlope = currentEpro - priorEpro;
+    return higher[higherIndex].close > currentEpro && higherSlope > 0
         ? 1
-        : higherFast[higherIndex] < higherSlow[higherIndex] &&
-                higher[higherIndex].close < higherSlow[higherIndex]
+        : higher[higherIndex].close < currentEpro && higherSlope < 0
             ? -1
             : 0;
   }
@@ -122,12 +117,14 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
 
   for (var i = 1; i <= completedEnd; i++) {
     final a = at[i];
-    if (a.isNaN || a <= 0 || fast[i].isNaN || slow[i].isNaN) continue;
+    if (a.isNaN || a <= 0 || !eproAverage[i].isFinite) continue;
 
-    final slope = i >= 5 && !slow[i - 5].isNaN ? slow[i] - slow[i - 5] : 0.0;
-    final trend = fast[i] > slow[i] && close[i] > slow[i] && slope > 0
+    final slope = i >= 5 && eproAverage[i - 5].isFinite
+        ? eproAverage[i] - eproAverage[i - 5]
+        : 0.0;
+    final trend = close[i] > eproAverage[i] && slope > 0
         ? 1
-        : fast[i] < slow[i] && close[i] < slow[i] && slope < 0
+        : close[i] < eproAverage[i] && slope < 0
             ? -1
             : 0;
 
@@ -259,5 +256,5 @@ QuantumResult buildQuantum(List<Candle> candles, {List<Candle>? htf}) {
     if (lastHighI < 0 && lastLowI < 0) bias[i] = trend;
   }
 
-  return QuantumResult(fast, slow, bias, scores, sweeps, structures, trades);
+  return QuantumResult(eproAverage, bias, scores, sweeps, structures, trades);
 }
