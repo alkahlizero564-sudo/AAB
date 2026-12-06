@@ -1010,7 +1010,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1086,6 +1086,18 @@ class _ChartScreenState extends State<ChartScreen> {
             return result.trades.isEmpty
                 ? 'لا توجد إشارة D مؤكدة ضمن البيانات'
                 : '${result.trades.length} صفقة تاريخية • الأداء غير مثبت';
+          }
+          if (x.name == 'TR') {
+            final result = st.trResult;
+            if (result == null) return 'جاري حساب TR…';
+            final active = result.trades.where((t) => t.exitI < 0).toList();
+            if (active.isNotEmpty) {
+              final trade = active.last;
+              return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • دخول ${st.symbol.fmt(trade.entry)}';
+            }
+            return result.trades.isEmpty
+                ? 'انتظار BOS + FVG + إعادة اختبار'
+                : '${result.trades.length} صفقة TR تاريخية • الأداء غير مثبت';
           }
           if (x.name == 'VO') {
             final result = st.quantumResult;
