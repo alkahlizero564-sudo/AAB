@@ -29,6 +29,7 @@ import '../analysis/q_model.dart' show qH;
 import '../analysis/z_indicator.dart' show ZResult;
 import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
+import '../analysis/rsi_grade.dart';
 import '../analysis/za_indicator.dart' show zaProfileForTimeframe;
 import '../models.dart';
 import '../theme.dart';
@@ -75,6 +76,7 @@ class ChartLayers {
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
+  bool rsiGrade7 = false, rsiGrade14 = false; // إشارات RSI بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
 
@@ -84,7 +86,8 @@ class ChartLayers {
         'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
-        'structureDots': structureDots, 'type': type, 'sub': sub,
+        'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
+        'rsiGrade14': rsiGrade14, 'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
@@ -95,6 +98,7 @@ class ChartLayers {
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
     structureDots = b('structureDots', structureDots);
+    rsiGrade7 = b('rsiGrade7', rsiGrade7); rsiGrade14 = b('rsiGrade14', rsiGrade14);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
   }
@@ -143,6 +147,8 @@ class ChartLayers {
     ..zz = zz
     ..za = za
     ..structureDots = structureDots
+    ..rsiGrade7 = rsiGrade7
+    ..rsiGrade14 = rsiGrade14
     ..tz = tz
     ..type = type
     ..sub = sub;
@@ -213,6 +219,7 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? zMarks; // علامات Z
   final ZResult? zRes; // مستويات Z الحالية (دخول/وقف/أهداف)
   final List<ChartMark>? zaMarks; // إشارات ZA المؤكدة عند إغلاق الشمعة
+  final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E
   final MarketSymbol sym;
   final String tf;
   final ChartLayers layers;
@@ -250,6 +257,7 @@ class NativeChart extends StatefulWidget {
     this.zMarks,
     this.zRes,
     this.zaMarks,
+    this.rsiMarks,
     this.onSelect,
     this.repaint,
     required this.sym,
@@ -475,7 +483,7 @@ class _NativeChartState extends State<NativeChart>
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.loResult, widget.quantumResult),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.loResult, widget.quantumResult, widget.rsiMarks),
             ),
           ),
         ),
@@ -560,11 +568,12 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zm;
   final ZResult? zres;
   final List<ChartMark>? zam;
+  final List<ChartMark>? rsim;
   final DResult? dr;
   final LOResult? lor;
   final QuantumResult? quantum;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.lor, this.quantum])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.lor, this.quantum, this.rsim])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -1935,6 +1944,44 @@ class _Painter extends CustomPainter {
       drawZaEma(zaEma50, const Color(0xFFE5BD55), 1.8);
     }
 
+    // ── علامات RSI: درجات A–E لكل من النسخة السريعة والتقليدية.
+    if (rsim != null && rsim!.isNotEmpty) {
+      for (final m in rsim!) {
+        final idx = _idxOf(m.ts);
+        if (idx < i0 || idx > i1 || c[idx].ts != m.ts) continue;
+        final x = xOf(idx.toDouble());
+        final isBuy = m.bias > 0;
+        final col = isBuy ? _up : _down;
+        final y = isBuy ? yOf(c[idx].low) + 28 : yOf(c[idx].high) - 28;
+        final path = Path();
+        if (isBuy) {
+          path
+            ..moveTo(x, y)
+            ..lineTo(x - 5, y + 8)
+            ..lineTo(x + 5, y + 8)
+            ..close();
+        } else {
+          path
+            ..moveTo(x, y)
+            ..lineTo(x - 5, y - 8)
+            ..lineTo(x + 5, y - 8)
+            ..close();
+        }
+        canvas.drawPath(path, Paint()..color = col);
+        final version = m.text.startsWith('S') ? 'سريع' : 'تقليدي';
+        final grade = m.text.substring(1);
+        _txt(
+          canvas,
+          'RSI $version ${isBuy ? 'شراء' : 'بيع'} $grade',
+          Offset(x - 34, isBuy ? y + 9 : y - 20),
+          color: col,
+          size: 8.5,
+          bold: true,
+          rtl: true,
+        );
+      }
+    }
+
     // ── أسهم ZA: بعد إغلاق شمعة العبور وتأكيد بوابة EMA للفريم الحالي.
     if (L.za && zam != null && zam!.isNotEmpty) {
       for (final m in zam!) {
@@ -3254,22 +3301,28 @@ class _Painter extends CustomPainter {
       ..strokeWidth = w;
     String label;
     if (L.sub == 'rsi') {
-      final v = rsi(cl, 14);
+      final fast = rsiValues(c, period: 7, cutler: true);
+      final traditional = rsiValues(c, period: 14, cutler: false);
       double y(double x) => r.top + 4 + (r.height - 8) * (100 - x) / 100;
       cv.drawRect(
-        Rect.fromLTRB(r.left, y(70), r.right, y(30)),
-        Paint()..color = const Color(0xFF7E57C2).withOpacity(0.10),
+        Rect.fromLTRB(r.left, y(100), r.right, y(60)),
+        Paint()..color = _down.withOpacity(0.045),
       );
-      for (final lv in [70.0, 50.0, 30.0]) {
-        _dashed(cv, r.left, r.right, y(lv), gp, dash: 3, gap: 4);
-      }
-      cv.drawPath(line(v, y), stroke(const Color(0xFFB39DDB)));
-      final last = v[i1];
-      label = 'RSI 14  ${last.isNaN ? '-' : last.toStringAsFixed(1)}';
+      cv.drawRect(
+        Rect.fromLTRB(r.left, y(40), r.right, y(0)),
+        Paint()..color = _up.withOpacity(0.045),
+      );
+      _dashed(cv, r.left, r.right, y(50), gp, dash: 3, gap: 4);
+      const fastColor = Color(0xFF4DD0E1);
+      const traditionalColor = Color(0xFFB39DDB);
+      cv.drawPath(line(fast, y), stroke(fastColor, 1.7));
+      cv.drawPath(line(traditional, y), stroke(traditionalColor, 1.4));
+      final fastLast = fast[i1];
+      final traditionalLast = traditional[i1];
+      label = 'RSI سريع 7: ${fastLast.isFinite ? fastLast.toStringAsFixed(1) : '-'}  •  تقليدي 14: ${traditionalLast.isFinite ? traditionalLast.toStringAsFixed(1) : '-'}';
       cv.restore();
-      for (final lv in [70.0, 30.0]) {
-        _txt(cv, lv.toStringAsFixed(0), Offset(r.right + 4, y(lv) - 6));
-      }
+      _txt(cv, 'السريع', Offset(r.right + 4, r.top + 3), color: fastColor, size: 8.5, rtl: true);
+      _txt(cv, 'التقليدي', Offset(r.right + 4, r.top + 15), color: traditionalColor, size: 8.5, rtl: true);
     } else {
       final m = macd(cl);
       var mx = 0.0;

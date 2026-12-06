@@ -33,6 +33,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
   String? error;
   BtResult? result;
   Map<String, BtResult> zaResults = {};
+  Map<String, BtResult> rsiResults = {};
   MarketSymbol? sym;
 
   @override
@@ -60,6 +61,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
       error = null;
       result = null;
       zaResults = {};
+      rsiResults = {};
       progress = 0;
       phase = 'جلب البيانات التاريخية…';
     });
@@ -67,7 +69,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
       final md = MarketDataService();
       final c = await md.fetch(symbol, tf, s, count: bars);
       var h = <Candle>[];
-      if (mode != 'za') {
+      if (mode != 'za' && mode != 'rsi') {
         try {
           h = await md.fetch(
             symbol,
@@ -112,6 +114,39 @@ class _BacktestScreenState extends State<BacktestScreen> {
           },
         );
         if (mounted) setState(() => zaResults['ZA — المنطق الثابت'] = res);
+      } else if (mode == 'rsi') {
+        final variants = <(String, int, bool)>[
+          ('RSI سريع Cutler (7)', 7, true),
+          ('RSI تقليدي Wilder (14)', 14, false),
+        ];
+        for (var i = 0; i < variants.length; i++) {
+          final (label, period, cutler) = variants[i];
+          if (mounted) {
+            setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
+          }
+          final res = await BtRunner.run(
+            BtRequest(
+              c,
+              h,
+              symbol,
+              s,
+              cfg,
+              tf,
+              rsiMode: true,
+              rsiPeriod: period,
+              rsiCutler: cutler,
+              maxHold: 30,
+              costR: 0.05,
+            ),
+            (p) {
+              final overall = (i + p) / variants.length;
+              if (mounted && (overall - progress).abs() > 0.01) {
+                setState(() => progress = overall);
+              }
+            },
+          );
+          if (mounted) setState(() => rsiResults[label] = res);
+        }
       } else {
         final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (
           p,
@@ -222,6 +257,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
     if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
     if (v == 'za') return 'ZA (منطق ثابت بلا مرشحات إضافية)';
+    if (v == 'rsi') return 'RSI A–E (سريع مقابل تقليدي)';
     return 'تصويت المؤشرات';
   }
 
@@ -290,7 +326,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 const SizedBox(height: 12),
                 _chips<String>(
                   'نمط القرار',
-                  const ['vote', 'pro', 'sweep', 'za'],
+                  const ['vote', 'pro', 'sweep', 'za', 'rsi'],
                   mode,
                   _modeLabel,
                   (v) {
@@ -318,6 +354,18 @@ class _BacktestScreenState extends State<BacktestScreen> {
                       fontSize: 10.5,
                       height: 1.35,
                     ),
+                  ),
+                ],
+                if (mode == 'rsi') ...[
+                  const SizedBox(height: 8),
+                  const Text(
+                    'تُقارن النسخة السريعة Cutler (7) مع RSI التقليدي Wilder (14)، بالقواعد نفسها ودرجات شراء/بيع A–E. آخر 30% اختبار خارج العينة؛ الحرف يصف عمق التشبع السابق لا احتمال الربح.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4),
+                  ),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'المحاكاة: الإشارة بعد انعطاف RSI وتأكيد شمعتين مغلقتين، الدخول عند افتتاح التالية، وقف خلف ذيل الإشارة بهامش 0.1 ATR، هدف 1.5R، حد 30 شمعة، وتكلفة 0.05R.',
+                    style: TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.35),
                   ),
                 ],
                 if (mode == 'pro') ...[
@@ -384,7 +432,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                     ),
                   ),
                 ),
-                if (mode != 'za') ...[
+                if (mode != 'za' && mode != 'rsi') ...[
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -415,11 +463,13 @@ class _BacktestScreenState extends State<BacktestScreen> {
           ),
           if (error != null) ErrorBanner(error!),
           if (mode == 'za' && zaResults.isNotEmpty) ..._zaResults(zaResults),
-          if (mode != 'za' && result != null) ..._results(result!, app),
+          if (mode == 'rsi' && rsiResults.isNotEmpty) ..._rsiResults(rsiResults),
+          if (mode != 'za' && mode != 'rsi' && result != null)
+            ..._results(result!, app),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'النتائج تاريخية ولا تضمن المستقبل. يفترض اختبار ZA الدخول عند افتتاح الشمعة التالية، ووقفاً خلف ذيل شمعة الإشارة + 0.1 ATR، وهدفاً 1.5R، وتكلفة 0.05R؛ أقصى الاحتفاظ 600 شمعة على H4، و100 على D1، و30 في الأطر الأصغر. إذا لمس السعر الوقف والهدف في الشمعة نفسها يُحسب الوقف أولاً.',
+              'النتائج تاريخية ولا تضمن المستقبل. في اختباري ZA وRSI، الدخول عند افتتاح الشمعة التالية، والوقف أولاً إذا لمس الوقف والهدف في شمعة واحدة. افتراضات RSI موضحة في وضع المقارنة؛ وVolume Profile في ZA تقديري من OHLCV وليس من بيانات صفقات دقيقة.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.muted,
@@ -608,6 +658,94 @@ class _BacktestScreenState extends State<BacktestScreen> {
                   if (test != null) ...[
                     const SizedBox(height: 8),
                     _table('خارج العينة — هدف 1.5R بعد التكلفة', test.models),
+                  ],
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+      const SizedBox(height: 8),
+    ];
+  }
+
+  List<Widget> _rsiResults(Map<String, BtResult> results) {
+    final p = (DateTime d) =>
+        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    return [
+      Panel(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: const [
+            Text(
+              'مقارنة RSI بدرجات A–E خارج العينة',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+            ),
+            SizedBox(height: 5),
+            Text(
+              'تُستخدم قواعد الانعطاف والدخول والخروج نفسها للنسختين؛ الاختلاف في طريقة حساب RSI وفترته فقط. A تعني عمق تشبع أكبر وE أخف، ولا تمثل الدرجة احتمال نجاح.',
+              style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4),
+            ),
+          ],
+        ),
+      ),
+      for (final entry in results.entries) ...[
+        Builder(
+          builder: (_) {
+            final r = entry.value;
+            final train = r.inSample;
+            final test = r.outOfSample;
+            final lowN = test == null || test.trades < 30;
+            return Panel(
+              borderColor: (lowN ? AppColors.gold : AppColors.border).withOpacity(0.65),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Text(
+                    'كامل الفترة: ${r.trades} صفقة / ${r.bars} شمعة • ${p(r.from)} — ${p(r.to)}',
+                    style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                  ),
+                  if (train != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'التدريب 70%: ${train.trades} صفقة • ${p(train.from)} — ${p(train.to)}',
+                      style: const TextStyle(color: AppColors.muted, fontSize: 10.5),
+                    ),
+                  ],
+                  if (test != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'آخر 30% خارج العينة: ${test.trades} صفقة • ${p(test.from)} — ${p(test.to)}',
+                      style: TextStyle(color: lowN ? AppColors.gold : AppColors.muted, fontSize: 10.5),
+                    ),
+                    if (lowN)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 5),
+                        child: Text(
+                          'عينة الاختبار أقل من 30 صفقة؛ لا تكفي لاختيار نسخة فائزة بثقة.',
+                          style: TextStyle(color: AppColors.gold, fontSize: 11, height: 1.35),
+                        ),
+                      ),
+                  ],
+                  const SizedBox(height: 10),
+                  _table('كامل الفترة — بعد التكلفة', r.models),
+                  if (train != null) ...[
+                    const SizedBox(height: 8),
+                    _table('التدريب 70% — بعد التكلفة', train.models),
+                  ],
+                  if (test != null) ...[
+                    const SizedBox(height: 8),
+                    _table('خارج العينة — بعد التكلفة', test.models),
+                    if (test.byGrade.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _table('نتائج كل درجة خارج العينة', test.byGrade),
+                    ],
+                    if (test.byDir.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _table('شراء مقابل بيع خارج العينة', test.byDir),
+                    ],
                   ],
                 ],
               ),

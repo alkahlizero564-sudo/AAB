@@ -7,6 +7,7 @@ import '../services/market_data_service.dart';
 import '../services/settings_service.dart';
 import 'indicators.dart';
 import 'za_indicator.dart';
+import 'rsi_grade.dart';
 import 'signal_engine.dart';
 
 class BtRequest {
@@ -19,6 +20,8 @@ class BtRequest {
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
   final bool zaMode;
+  final bool rsiMode, rsiCutler;
+  final int rsiPeriod;
   const BtRequest(
     this.candles,
     this.htf,
@@ -29,6 +32,9 @@ class BtRequest {
     this.maxHold = 100,
     this.costR = 0.05,
     this.zaMode = false,
+    this.rsiMode = false,
+    this.rsiCutler = false,
+    this.rsiPeriod = 14,
   });
 }
 
@@ -322,6 +328,155 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
   );
 }
 
+/// تُستخدم قواعد التأكيد والتداول نفسها للنسختين؛ يتغير حساب RSI وفترته فقط.
+BtResult runRsiBacktest(BtRequest r, void Function(double) progress) {
+  final c = r.candles;
+  if (c.length < 100) {
+    return _runRsiCore(r, r.rsiPeriod + 3, c.length - 3, c.length - 2, progress);
+  }
+  final lastClosed = c.length - 2;
+  final split = math.max(r.rsiPeriod + 5, (c.length * 0.70).floor()).toInt();
+  final full = _runRsiCore(
+    r,
+    r.rsiPeriod + 3,
+    lastClosed - 1,
+    lastClosed,
+    (p) => progress(p * 0.25),
+  );
+  final train = _runRsiCore(
+    r,
+    r.rsiPeriod + 3,
+    split - 2,
+    split - 1,
+    (p) => progress(0.25 + p * 0.35),
+  );
+  final test = _runRsiCore(
+    r,
+    split,
+    lastClosed - 1,
+    lastClosed,
+    (p) => progress(0.60 + p * 0.40),
+  );
+  progress(1);
+  final label = r.rsiCutler
+      ? 'RSI سريع Cutler (${r.rsiPeriod})'
+      : 'RSI تقليدي Wilder (${r.rsiPeriod})';
+  return BtResult(
+    full.bars,
+    full.trades,
+    full.from,
+    full.to,
+    full.models,
+    full.byGrade,
+    full.byDir,
+    full.inds,
+    inSample: train,
+    outOfSample: test,
+    variant: label,
+  );
+}
+
+BtResult _runRsiCore(
+  BtRequest r,
+  int firstSignal,
+  int lastSignal,
+  int tradeEndIndex,
+  void Function(double) progress,
+) {
+  final c = r.candles;
+  final lastClosed = math.min(c.length - 2, tradeEndIndex).toInt();
+  final first = math.max(r.rsiPeriod + 3, firstSignal).toInt();
+  final endSignal = math.min(lastSignal, lastClosed - 1).toInt();
+  final values = rsiValues(c, period: r.rsiPeriod, cutler: r.rsiCutler);
+  final marks = <(int, ChartMark)>[];
+  var lastMark = -100000;
+  if (first <= endSignal) {
+    for (var i = first; i <= endSignal; i++) {
+      if (i % 25 == 0) progress((i - first + 1) / (endSignal - first + 1));
+      final mark = rsiGradeAt(c, values, i, prefix: '');
+      if (mark == null || i - lastMark < 4) continue;
+      marks.add((i, mark));
+      lastMark = i;
+    }
+  }
+
+  final trades = <_Trade>[];
+  var busyUntil = -1;
+  for (final (i, mark) in marks) {
+    if (i <= busyUntil || i + 1 > lastClosed) continue;
+    final historyFrom = math.max(0, i - 180).toInt();
+    final history = c.sublist(historyFrom, i);
+    final atrSeries = atr(history, 14);
+    final atrNow = atrSeries.isEmpty ? double.nan : atrSeries.last;
+    if (!atrNow.isFinite || atrNow <= 0) continue;
+
+    final bias = mark.bias;
+    final entry = c[i + 1].open;
+    final stop = bias > 0
+        ? c[i].low - 0.1 * atrNow
+        : c[i].high + 0.1 * atrNow;
+    final risk = (entry - stop).abs();
+    if (!risk.isFinite ||
+        risk <= 0 ||
+        risk > 3 * atrNow ||
+        (bias > 0 ? stop >= entry : stop <= entry)) {
+      continue;
+    }
+
+    const targetR = 1.5;
+    final target = entry + bias * targetR * risk;
+    final maxExit = math.min(lastClosed, i + r.maxHold).toInt();
+    var exitIndex = maxExit;
+    double? resultR;
+    for (var j = i + 1; j <= maxExit; j++) {
+      final stopHit = bias > 0 ? c[j].low <= stop : c[j].high >= stop;
+      final targetHit = bias > 0 ? c[j].high >= target : c[j].low <= target;
+      if (stopHit) {
+        resultR = -1.0; // الوقف أولاً عند لمس الوقف والهدف في الشمعة نفسها.
+        exitIndex = j;
+        break;
+      }
+      if (targetHit) {
+        resultR = targetR;
+        exitIndex = j;
+        break;
+      }
+    }
+    final grossR = resultR ??
+        ((c[exitIndex].close - entry) * bias / risk)
+            .clamp(-1.0, targetR)
+            .toDouble();
+    final netR = grossR - r.costR;
+    trades.add(_Trade(bias > 0, mark.text, [netR, netR, netR], const {}));
+    busyUntil = exitIndex;
+  }
+  progress(1);
+
+  final rs = [for (final t in trades) t.rs[1]];
+  final byGrade = <ModelStats>[];
+  for (final g in ['A', 'B', 'C', 'D', 'E']) {
+    final list = [for (final t in trades) if (t.grade == g) t.rs[1]];
+    if (list.isNotEmpty) byGrade.add(_stats('درجة $g', list));
+  }
+  final buys = [for (final t in trades) if (t.buy) t.rs[1]];
+  final sells = [for (final t in trades) if (!t.buy) t.rs[1]];
+  final safeFirst = first.clamp(0, c.length - 1).toInt();
+  final safeLast = lastClosed.clamp(0, c.length - 1).toInt();
+  return BtResult(
+    math.max(0, safeLast - safeFirst + 1).toInt(),
+    trades.length,
+    c[safeFirst].time,
+    c[safeLast].time,
+    [_stats('هدف ثابت 1.5R', rs)],
+    byGrade,
+    [
+      if (buys.isNotEmpty) _stats('شراء', buys),
+      if (sells.isNotEmpty) _stats('بيع', sells),
+    ],
+    const [],
+  );
+}
+
 BtResult _runZaCore(
   BtRequest r,
   int firstSignal,
@@ -454,11 +609,13 @@ void _entry(List args) {
   final sp = args[0] as SendPort;
   final req = args[1] as BtRequest;
   try {
-    sp.send(
-      req.zaMode
-          ? runZaBacktest(req, (p) => sp.send(p))
-          : runBacktest(req, (p) => sp.send(p)),
-    );
+    if (req.zaMode) {
+      sp.send(runZaBacktest(req, (p) => sp.send(p)));
+    } else if (req.rsiMode) {
+      sp.send(runRsiBacktest(req, (p) => sp.send(p)));
+    } else {
+      sp.send(runBacktest(req, (p) => sp.send(p)));
+    }
   } catch (e) {
     sp.send('$e');
   }
