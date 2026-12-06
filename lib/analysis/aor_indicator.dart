@@ -84,7 +84,7 @@ List<AorSignal> aorSignals(
   double minFvgAtr = 0.15,
   int sweepLookback = 12,
   int liquidityPoolLookback = 5,
-  double minSweepDepthAtr = 0.05,
+  double minSweepDepthAtr = 0.15,
   double rewardRisk = 2.0,
   double stopAtrBuffer = 0.15,
   bool requireTrendAlignment = true,

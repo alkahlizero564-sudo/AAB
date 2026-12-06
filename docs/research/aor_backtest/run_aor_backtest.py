@@ -80,7 +80,7 @@ def ema(v,p=200):
     return out
 
 
-def signals(c, mode, min_fvg=0.15, bos=20, sweep_lb=12, pool_lb=5, min_depth=0.05):
+def signals(c, mode, min_fvg=0.15, bos=20, sweep_lb=12, pool_lb=5, min_depth=0.15):
     # mode: none, ema, structure, strict
     n=len(c); av=atr(c); em=ema([x.c for x in c]); zones=[]; seen=set(); out=[]
     first=max(16,bos+2); end=n-1
