@@ -76,7 +76,7 @@ class ChartLayers {
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
-  bool rsiGrade7 = false, rsiGrade14 = false; // إشارات RSI بدرجات A–E
+  bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
   String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
 
@@ -87,7 +87,7 @@ class ChartLayers {
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
-        'rsiGrade14': rsiGrade14, 'type': type, 'sub': sub,
+        'type': type, 'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
@@ -98,7 +98,8 @@ class ChartLayers {
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
     fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
     structureDots = b('structureDots', structureDots);
-    rsiGrade7 = b('rsiGrade7', rsiGrade7); rsiGrade14 = b('rsiGrade14', rsiGrade14);
+    // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
+    rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
     if (j['type'] is String) type = j['type'] as String;
     if (j['sub'] is String) sub = j['sub'] as String;
   }
@@ -148,7 +149,6 @@ class ChartLayers {
     ..za = za
     ..structureDots = structureDots
     ..rsiGrade7 = rsiGrade7
-    ..rsiGrade14 = rsiGrade14
     ..tz = tz
     ..type = type
     ..sub = sub;
@@ -1944,7 +1944,7 @@ class _Painter extends CustomPainter {
       drawZaEma(zaEma50, const Color(0xFFE5BD55), 1.8);
     }
 
-    // ── علامات RSI: درجات A–E لكل من النسخة السريعة والتقليدية.
+    // ── إشارات RSI السريع: السهم على الشمعة والدرجة داخل لوحة RSI.
     if (rsim != null && rsim!.isNotEmpty) {
       for (final m in rsim!) {
         final idx = _idxOf(m.ts);
@@ -1968,11 +1968,10 @@ class _Painter extends CustomPainter {
             ..close();
         }
         canvas.drawPath(path, Paint()..color = col);
-        final version = m.text.startsWith('S') ? 'سريع' : 'تقليدي';
         final grade = m.text.substring(1);
         _txt(
           canvas,
-          'RSI $version ${isBuy ? 'شراء' : 'بيع'} $grade',
+          'RSI ${isBuy ? 'شراء' : 'بيع'} $grade',
           Offset(x - 34, isBuy ? y + 9 : y - 20),
           color: col,
           size: 8.5,
@@ -3301,8 +3300,7 @@ class _Painter extends CustomPainter {
       ..strokeWidth = w;
     String label;
     if (L.sub == 'rsi') {
-      final fast = rsiValues(c, period: 7, cutler: true);
-      final traditional = rsiValues(c, period: 14, cutler: false);
+      final fast = rsiValues(c, period: 7);
       double y(double x) => r.top + 4 + (r.height - 8) * (100 - x) / 100;
       cv.drawRect(
         Rect.fromLTRB(r.left, y(100), r.right, y(60)),
@@ -3314,15 +3312,37 @@ class _Painter extends CustomPainter {
       );
       _dashed(cv, r.left, r.right, y(50), gp, dash: 3, gap: 4);
       const fastColor = Color(0xFF4DD0E1);
-      const traditionalColor = Color(0xFFB39DDB);
       cv.drawPath(line(fast, y), stroke(fastColor, 1.7));
-      cv.drawPath(line(traditional, y), stroke(traditionalColor, 1.4));
       final fastLast = fast[i1];
-      final traditionalLast = traditional[i1];
-      label = 'RSI سريع 7: ${fastLast.isFinite ? fastLast.toStringAsFixed(1) : '-'}  •  تقليدي 14: ${traditionalLast.isFinite ? traditionalLast.toStringAsFixed(1) : '-'}';
+      label = 'RSI سريع Cutler (7): ${fastLast.isFinite ? fastLast.toStringAsFixed(1) : '-'}';
+      for (final mark in rsim ?? const <ChartMark>[]) {
+        final idx = _idxOf(mark.ts);
+        if (idx < i0 || idx > i1 || c[idx].ts != mark.ts || !fast[idx].isFinite) continue;
+        final isBuy = mark.bias > 0;
+        final color = isBuy ? _up : _down;
+        final point = Offset(xOf(idx.toDouble()), y(fast[idx]));
+        cv.drawCircle(point, 3.2, Paint()..color = color);
+        final grade = mark.text.startsWith('S') ? mark.text.substring(1) : mark.text;
+        final tag = '${isBuy ? 'شراء' : 'بيع'} $grade';
+        final tagY = (point.dy + (isBuy ? -15 : 5))
+            .clamp(r.top + 2, r.bottom - 11)
+            .toDouble();
+        final tagX = point.dx > r.right - 50
+            ? math.max(r.left + 2, point.dx - 48).toDouble()
+            : point.dx + 4;
+        _txt(
+          cv,
+          tag,
+          Offset(tagX, tagY),
+          color: color,
+          size: 8,
+          bold: true,
+          rtl: true,
+          bg: AppColors.bg.withOpacity(0.88),
+        );
+      }
       cv.restore();
-      _txt(cv, 'السريع', Offset(r.right + 4, r.top + 3), color: fastColor, size: 8.5, rtl: true);
-      _txt(cv, 'التقليدي', Offset(r.right + 4, r.top + 15), color: traditionalColor, size: 8.5, rtl: true);
+      _txt(cv, 'سريع 7', Offset(r.right + 4, r.top + 3), color: fastColor, size: 8.5, rtl: true);
     } else {
       final m = macd(cl);
       var mx = 0.0;

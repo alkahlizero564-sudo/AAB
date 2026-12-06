@@ -115,38 +115,27 @@ class _BacktestScreenState extends State<BacktestScreen> {
         );
         if (mounted) setState(() => zaResults['ZA — المنطق الثابت'] = res);
       } else if (mode == 'rsi') {
-        final variants = <(String, int, bool)>[
-          ('RSI سريع Cutler (7)', 7, true),
-          ('RSI تقليدي Wilder (14)', 14, false),
-        ];
-        for (var i = 0; i < variants.length; i++) {
-          final (label, period, cutler) = variants[i];
-          if (mounted) {
-            setState(() => phase = 'اختبار $label (${i + 1}/${variants.length})…');
-          }
-          final res = await BtRunner.run(
-            BtRequest(
-              c,
-              h,
-              symbol,
-              s,
-              cfg,
-              tf,
-              rsiMode: true,
-              rsiPeriod: period,
-              rsiCutler: cutler,
-              maxHold: 30,
-              costR: 0.05,
-            ),
-            (p) {
-              final overall = (i + p) / variants.length;
-              if (mounted && (overall - progress).abs() > 0.01) {
-                setState(() => progress = overall);
-              }
-            },
-          );
-          if (mounted) setState(() => rsiResults[label] = res);
-        }
+        const label = 'RSI سريع Cutler (7)';
+        if (mounted) setState(() => phase = 'اختبار $label…');
+        final res = await BtRunner.run(
+          BtRequest(
+            c,
+            h,
+            symbol,
+            s,
+            cfg,
+            tf,
+            rsiMode: true,
+            maxHold: 30,
+            costR: 0.05,
+          ),
+          (p) {
+            if (mounted && (p - progress).abs() > 0.01) {
+              setState(() => progress = p);
+            }
+          },
+        );
+        if (mounted) setState(() => rsiResults[label] = res);
       } else {
         final res = await BtRunner.run(BtRequest(c, h, symbol, s, cfg, tf), (
           p,
@@ -359,7 +348,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                 if (mode == 'rsi') ...[
                   const SizedBox(height: 8),
                   const Text(
-                    'تُقارن النسخة السريعة Cutler (7) مع RSI التقليدي Wilder (14)، بالقواعد نفسها ودرجات شراء/بيع A–E. آخر 30% اختبار خارج العينة؛ الحرف يصف عمق التشبع السابق لا احتمال الربح.',
+                    'يختبر RSI السريع Cutler (7) بإشارات شراء/بيع بدرجات A–E. آخر 30% اختبار خارج العينة؛ الحرف يصف عمق التشبع السابق لا احتمال الربح.',
                     style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 4),
@@ -469,7 +458,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 8),
             child: Text(
-              'النتائج تاريخية ولا تضمن المستقبل. في اختباري ZA وRSI، الدخول عند افتتاح الشمعة التالية، والوقف أولاً إذا لمس الوقف والهدف في شمعة واحدة. افتراضات RSI موضحة في وضع المقارنة؛ وVolume Profile في ZA تقديري من OHLCV وليس من بيانات صفقات دقيقة.',
+              'النتائج تاريخية ولا تضمن المستقبل. في اختباري ZA وRSI السريع، الدخول عند افتتاح الشمعة التالية، والوقف أولاً إذا لمس الوقف والهدف في شمعة واحدة. افتراضات RSI موضحة في وضعه؛ وVolume Profile في ZA تقديري من OHLCV وليس من بيانات صفقات دقيقة.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppColors.muted,
@@ -678,12 +667,12 @@ class _BacktestScreenState extends State<BacktestScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: const [
             Text(
-              'مقارنة RSI بدرجات A–E خارج العينة',
+              'اختبار RSI السريع بدرجات A–E',
               style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             SizedBox(height: 5),
             Text(
-              'تُستخدم قواعد الانعطاف والدخول والخروج نفسها للنسختين؛ الاختلاف في طريقة حساب RSI وفترته فقط. A تعني عمق تشبع أكبر وE أخف، ولا تمثل الدرجة احتمال نجاح.',
+              'النسخة المختبرة هي Cutler (7)، مع تقسيم زمني 70% للتدريب وآخر 30% خارج العينة. A تعني عمق تشبع أكبر وE أخف، ولا تمثل الدرجة احتمال نجاح.',
               style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4),
             ),
           ],
@@ -724,7 +713,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
                       const Padding(
                         padding: EdgeInsets.only(top: 5),
                         child: Text(
-                          'عينة الاختبار أقل من 30 صفقة؛ لا تكفي لاختيار نسخة فائزة بثقة.',
+                          'عينة الاختبار أقل من 30 صفقة؛ النتائج أولية ولا تكفي للحكم على موثوقية الاستراتيجية.',
                           style: TextStyle(color: AppColors.gold, fontSize: 11, height: 1.35),
                         ),
                       ),

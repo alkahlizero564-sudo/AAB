@@ -705,14 +705,6 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.rsiGrade7 = !layers.rsiGrade7
         ),
         (
-          name: 'RSI تقليدي',
-          emoji: '📉',
-          desc: 'Wilder RSI بفترة 14 للمقارنة؛ إشارات شراء وبيع مؤكدة بدرجات A–E لا بمستويات 30/70',
-          health: null,
-          on: layers.rsiGrade14,
-          toggle: () => layers.rsiGrade14 = !layers.rsiGrade14
-        ),
-        (
           name: 'هيكل Z',
           emoji: '🟢',
           desc: 'دوائر انتقال الهيكل: أخضر للصعود وأحمر للهبوط؛ وصف للسياق وليس دخولاً',
@@ -1002,7 +994,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'AOR', 'AM', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'RSI سريع', 'RSI تقليدي', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'AOR', 'AM', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1102,10 +1094,7 @@ class _ChartScreenState extends State<ChartScreen> {
             return zaResultFor(st)?.status ?? 'جاري حساب ZA…';
           }
           if (x.name == 'RSI سريع') {
-            return rsiGradeStatus(st.candles, period: 7, cutler: true);
-          }
-          if (x.name == 'RSI تقليدي') {
-            return rsiGradeStatus(st.candles, period: 14, cutler: false);
+            return rsiGradeStatus(st.candles);
           }
           if (x.name == 'Z') {
             final zr = zResultFor(st);
@@ -2130,9 +2119,7 @@ class _ChartScreenState extends State<ChartScreen> {
               zaMarks: layers.za ? zaChartMarks(st) : null,
               rsiMarks: [
                 if (layers.rsiGrade7)
-                  ...rsiGradeMarks(st.candles, period: 7, cutler: true, prefix: 'S'),
-                if (layers.rsiGrade14)
-                  ...rsiGradeMarks(st.candles, period: 14, cutler: false, prefix: 'W'),
+                  ...rsiGradeMarks(st.candles, prefix: 'S'),
               ],
               allR: st.allV,
               repaint: st.liveTick,

@@ -20,8 +20,7 @@ class BtRequest {
   final int maxHold; // max candles a trade can stay open
   final double costR; // spread/commission per trade, in R
   final bool zaMode;
-  final bool rsiMode, rsiCutler;
-  final int rsiPeriod;
+  final bool rsiMode;
   const BtRequest(
     this.candles,
     this.htf,
@@ -33,10 +32,10 @@ class BtRequest {
     this.costR = 0.05,
     this.zaMode = false,
     this.rsiMode = false,
-    this.rsiCutler = false,
-    this.rsiPeriod = 14,
   });
 }
+
+const _rsiPeriod = 7;
 
 class ModelStats {
   final String name;
@@ -328,24 +327,24 @@ BtResult runZaBacktest(BtRequest r, void Function(double) progress) {
   );
 }
 
-/// تُستخدم قواعد التأكيد والتداول نفسها للنسختين؛ يتغير حساب RSI وفترته فقط.
+/// اختبار RSI السريع Cutler (7) بدرجات A–E.
 BtResult runRsiBacktest(BtRequest r, void Function(double) progress) {
   final c = r.candles;
   if (c.length < 100) {
-    return _runRsiCore(r, r.rsiPeriod + 3, c.length - 3, c.length - 2, progress);
+    return _runRsiCore(r, _rsiPeriod + 3, c.length - 3, c.length - 2, progress);
   }
   final lastClosed = c.length - 2;
-  final split = math.max(r.rsiPeriod + 5, (c.length * 0.70).floor()).toInt();
+  final split = math.max(_rsiPeriod + 5, (c.length * 0.70).floor()).toInt();
   final full = _runRsiCore(
     r,
-    r.rsiPeriod + 3,
+    _rsiPeriod + 3,
     lastClosed - 1,
     lastClosed,
     (p) => progress(p * 0.25),
   );
   final train = _runRsiCore(
     r,
-    r.rsiPeriod + 3,
+    _rsiPeriod + 3,
     split - 2,
     split - 1,
     (p) => progress(0.25 + p * 0.35),
@@ -358,9 +357,7 @@ BtResult runRsiBacktest(BtRequest r, void Function(double) progress) {
     (p) => progress(0.60 + p * 0.40),
   );
   progress(1);
-  final label = r.rsiCutler
-      ? 'RSI سريع Cutler (${r.rsiPeriod})'
-      : 'RSI تقليدي Wilder (${r.rsiPeriod})';
+  const label = 'RSI سريع Cutler (7)';
   return BtResult(
     full.bars,
     full.trades,
@@ -385,9 +382,9 @@ BtResult _runRsiCore(
 ) {
   final c = r.candles;
   final lastClosed = math.min(c.length - 2, tradeEndIndex).toInt();
-  final first = math.max(r.rsiPeriod + 3, firstSignal).toInt();
+  final first = math.max(_rsiPeriod + 3, firstSignal).toInt();
   final endSignal = math.min(lastSignal, lastClosed - 1).toInt();
-  final values = rsiValues(c, period: r.rsiPeriod, cutler: r.rsiCutler);
+  final values = rsiValues(c, period: _rsiPeriod);
   final marks = <(int, ChartMark)>[];
   var lastMark = -100000;
   if (first <= endSignal) {

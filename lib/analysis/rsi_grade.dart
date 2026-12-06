@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import '../models.dart';
-import 'indicators.dart';
 
 /// Cutler RSI: متوسط بسيط لمكاسب وخسائر آخر [period] تغيّرات،
 /// فيستجيب أسرع من تنعيم Wilder التقليدي عند استخدام فترة قصيرة.
@@ -29,10 +28,9 @@ List<double> cutlerRsi(List<double> prices, [int period = 7]) {
   return out;
 }
 
-List<double> rsiValues(List<Candle> candles,
-    {required int period, required bool cutler}) {
+List<double> rsiValues(List<Candle> candles, {int period = 7}) {
   final closes = candles.map((c) => c.close).toList(growable: false);
-  return cutler ? cutlerRsi(closes, period) : rsi(closes, period);
+  return cutlerRsi(closes, period);
 }
 
 /// إشارة لا تظهر إلا بعد انعطاف محلي وتأكيد صعود/هبوط RSI في شمعتين مغلقتين.
@@ -90,15 +88,14 @@ String? _sellGrade(double high) {
 
 List<ChartMark> rsiGradeMarks(
   List<Candle> candles, {
-  required int period,
-  required bool cutler,
+  int period = 7,
   required String prefix,
   int scanBars = 240,
 }) {
   if (candles.length < period + 6) return const [];
   final lastClosed = candles.length - 2;
   if (lastClosed < period + 3) return const [];
-  final values = rsiValues(candles, period: period, cutler: cutler);
+  final values = rsiValues(candles, period: period);
   final first = math.max(period + 3, lastClosed - scanBars + 1).toInt();
   final marks = <ChartMark>[];
   var lastSignal = -100000;
@@ -111,14 +108,10 @@ List<ChartMark> rsiGradeMarks(
   return marks;
 }
 
-String rsiGradeStatus(
-  List<Candle> candles, {
-  required int period,
-  required bool cutler,
-}) {
+String rsiGradeStatus(List<Candle> candles, {int period = 7}) {
   if (candles.length < period + 6) return 'بيانات RSI غير كافية';
   final lastClosed = candles.length - 2;
-  final values = rsiValues(candles, period: period, cutler: cutler);
+  final values = rsiValues(candles, period: period);
   final mark = rsiGradeAt(candles, values, lastClosed, prefix: '');
   if (mark == null) return 'لا توجد إشارة مصادق عليها عند آخر إغلاق';
   return '${mark.bias > 0 ? 'شراء' : 'بيع'} درجة ${mark.text}';
