@@ -3796,7 +3796,6 @@ class _Painter extends CustomPainter {
     if (L.tr && tr != null) {
       const trUp = Color(0xFF29D391), trDown = Color(0xFFFF6B7A);
       for (final setup in tr!.setups) {
-        if (setup.top < lo || setup.bottom > hi) continue;
         final start = _idxOf(setup.zoneTs);
         final x0 = math.max(0.0, xOf(start.toDouble()) - barW / 2).toDouble();
         if (x0 > w) continue;

@@ -65,8 +65,8 @@ class TRResult {
 /// الحلقة لا تستخدم pivot قبل لحظة تأكيده، ولا تستخدم الشمعة الحية الأخيرة.
 TRResult buildTR(List<Candle> c) {
   const left = 3, right = 3;
-  const n = c.length;
-  if (n < 20) return const TRResult([], [], []);
+  final n = c.length;
+  if (n < 20) return const TRResult(<TRTrade>[], <TRSetup>[], <ChartMark>[]);
 
   final at = atr(c, 14);
   final highs = {for (final p in pivotHighs(c, left, right)) p.i + right: p};
