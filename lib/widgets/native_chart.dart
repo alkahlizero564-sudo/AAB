@@ -46,7 +46,7 @@ class ChartLayers {
   bool d = false; // D: EMA + اختراق مؤكد + إشارات ومستويات ATR
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
-  bool epro = false; // EPRO: متوسط متكيف وإشارات مؤكدة بعد الإغلاق
+  bool epro = false; // EPRO: المتوسط المتكيف
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
@@ -2901,7 +2901,7 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // EPRO — المتوسط المتكيف وإشارات الشراء/البيع المؤكدة بعد الإغلاق.
+    // EPRO — خط المتوسط المتكيف فقط.
     if (L.epro && eproResult != null) {
       final result = eproResult;
       canvas.save();
@@ -2932,48 +2932,6 @@ class _Painter extends CustomPainter {
           ..strokeWidth = 2,
       );
 
-      final visibleSignals = result.signals
-          .where((signal) => signal.index >= i0 && signal.index <= i1)
-          .toList();
-      final firstMarker = visibleSignals.length > 6 ? visibleSignals.length - 6 : 0;
-      for (final signal in visibleSignals.skip(firstMarker)) {
-        final candle = c[signal.index];
-        final buy = signal.isBuy;
-        final color = buy ? _up : _down;
-        final x = xOf(signal.index.toDouble());
-        final y = (buy ? yOf(candle.low) + 9 : yOf(candle.high) - 9)
-            .clamp(14.0, math.max(14.0, h - 14))
-            .toDouble();
-        final marker = Path();
-        if (buy) {
-          marker
-            ..moveTo(x, y - 8)
-            ..lineTo(x - 7, y + 6)
-            ..lineTo(x + 7, y + 6)
-            ..close();
-        } else {
-          marker
-            ..moveTo(x, y + 8)
-            ..lineTo(x - 7, y - 6)
-            ..lineTo(x + 7, y - 6)
-            ..close();
-        }
-        canvas.drawPath(marker, Paint()..color = color);
-        final labelY = (buy ? y + 9 : y - 23)
-            .clamp(1.0, math.max(1.0, h - 17))
-            .toDouble();
-        final labelX = (x - 34).clamp(1.0, math.max(1.0, w - 68)).toDouble();
-        _txt(
-          canvas,
-          buy ? 'EPRO شراء' : 'EPRO بيع',
-          Offset(labelX, labelY),
-          color: Colors.white,
-          size: 8.5,
-          bold: true,
-          bg: color,
-          rtl: true,
-        );
-      }
       canvas.restore();
     }
 

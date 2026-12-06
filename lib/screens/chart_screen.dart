@@ -650,7 +650,7 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'EPRO',
           emoji: '📈',
-          desc: 'متوسط متكيف على الإغلاق مع إشارات عبور مؤكدة بعد إغلاق الشمعة؛ الأداء غير مثبت بعد',
+          desc: 'متوسط متكيف على الإغلاق فقط؛ إشارات التداول ستكون في المؤشر الأساسي المبني عليه',
           health: null,
           on: layers.epro,
           toggle: () => layers.epro = !layers.epro
@@ -1035,13 +1035,9 @@ class _ChartScreenState extends State<ChartScreen> {
             if (st.candles.length < eproInitPeriod + 1) {
               return 'بانتظار 30 شمعة مكتملة لتهيئة المتوسط';
             }
-            final signals = buildEpro(st.candles).signals;
-            if (signals.isEmpty) return 'لا توجد إشارة EPRO مؤكدة الآن';
-            final latest = signals.last;
-            final age = st.candles.length - 2 - latest.index;
-            return age <= 2
-                ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} مؤكدة حديثة'
-                : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة مغلقة';
+            return x.on
+                ? 'خط متوسط EPRO المتكيف معروض'
+                : 'متوسط EPRO جاهز للعرض';
           }
           if (x.name == 'LO') {
             final result = st.loResult;
@@ -1137,15 +1133,17 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
-              : x.name == 'EPRO' || x.name == 'AOR' || x.name == 'AM'
-                  ? ('شراء وبيع', AppColors.accent)
-              : switch (f) {
-            3 => ('إشارات كثيرة', AppColors.up),
-            2 => ('متوسطة', AppColors.gold),
-            1 => ('قليلة', AppColors.accent),
-            0 => ('نادرة', AppColors.muted),
-            _ => ('خريطة', AppColors.muted),
-          };
+              : x.name == 'EPRO'
+                  ? ('متوسط متكيف', AppColors.accent)
+                  : x.name == 'AOR' || x.name == 'AM'
+                      ? ('شراء وبيع', AppColors.accent)
+                      : switch (f) {
+                          3 => ('إشارات كثيرة', AppColors.up),
+                          2 => ('متوسطة', AppColors.gold),
+                          1 => ('قليلة', AppColors.accent),
+                          0 => ('نادرة', AppColors.muted),
+                          _ => ('خريطة', AppColors.muted),
+                        };
           return AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(

@@ -5,18 +5,7 @@ import '../models.dart';
 const int eproInitPeriod = 30;
 const int eproEfficiencyPeriod = 10;
 const int eproScalePeriod = 20;
-const double eproMinEfficiency = 0.25;
-const double eproSignalBand = 0.15;
 const double eproRangeMultiplier = 2.5;
-
-class EproSignal {
-  final int index;
-  final int direction; // +1 = buy, -1 = sell
-
-  const EproSignal(this.index, this.direction);
-
-  bool get isBuy => direction > 0;
-}
 
 class EproResult {
   /// المتوسط M، محاذٍ للشموع؛ القيم قبل التهيئة أو لشمعة غير محسوبة هي NaN.
@@ -28,14 +17,10 @@ class EproResult {
   /// S_t: وسيط التغير المطلق للإغلاق على 20 تغيراً.
   final List<double> medianAbsChange;
 
-  /// الإشارات المؤكدة فقط، مرتبة زمنياً.
-  final List<EproSignal> signals;
-
   const EproResult({
     required this.average,
     required this.efficiencyRatio,
     required this.medianAbsChange,
-    required this.signals,
   });
 }
 
@@ -52,7 +37,6 @@ EproResult buildEpro(
   final average = List<double>.filled(n, double.nan);
   final efficiency = List<double>.filled(n, double.nan);
   final scale = List<double>.filled(n, double.nan);
-  final signals = <EproSignal>[];
   final end = includeLastCandle ? n : math.max(0, n - 1).toInt();
 
   if (end < eproInitPeriod) {
@@ -60,7 +44,6 @@ EproResult buildEpro(
       average: average,
       efficiencyRatio: efficiency,
       medianAbsChange: scale,
-      signals: signals,
     );
   }
 
@@ -70,7 +53,6 @@ EproResult buildEpro(
       average: average,
       efficiencyRatio: efficiency,
       medianAbsChange: scale,
-      signals: signals,
     );
   }
 
@@ -112,29 +94,12 @@ EproResult buildEpro(
     final epsilon = math.max(1e-12, closes[i].abs() * 1e-12);
     final normalized = (closes[i] - previous) / (range + epsilon);
     average[i] = previous + alpha * range * _tanh(normalized);
-
-    if (i < eproInitPeriod + 2 || s <= 0) continue;
-    final previousGap = closes[i - 1] - average[i - 1];
-    final currentGap = closes[i] - average[i];
-    final previousBand = eproSignalBand * scale[i - 1];
-    final currentBand = eproSignalBand * s;
-    final rising = average[i] > average[i - 3];
-    final falling = average[i] < average[i - 3];
-
-    if (er >= eproMinEfficiency && rising &&
-        previousGap <= previousBand && currentGap > currentBand) {
-      signals.add(EproSignal(i, 1));
-    } else if (er >= eproMinEfficiency && falling &&
-        previousGap >= -previousBand && currentGap < -currentBand) {
-      signals.add(EproSignal(i, -1));
-    }
   }
 
   return EproResult(
     average: average,
     efficiencyRatio: efficiency,
     medianAbsChange: scale,
-    signals: signals,
   );
 }
 
