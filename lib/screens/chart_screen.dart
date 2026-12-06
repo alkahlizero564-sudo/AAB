@@ -9,6 +9,7 @@ import '../analysis/trend_zone.dart';
 import '../analysis/all_indicator.dart';
 import '../analysis/aor_indicator.dart';
 import '../analysis/am_indicator.dart';
+import '../analysis/epro_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -647,6 +648,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.am = !layers.am
         ),
         (
+          name: 'EPRO',
+          emoji: '📈',
+          desc: 'متوسط متكيف على الإغلاق مع إشارات عبور مؤكدة بعد إغلاق الشمعة؛ الأداء غير مثبت بعد',
+          health: null,
+          on: layers.epro,
+          toggle: () => layers.epro = !layers.epro
+        ),
+        (
           name: 'LO',
           emoji: '💧',
           desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
@@ -976,7 +985,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['AOR', 'AM', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'AOR', 'AM', 'VO', 'LO', 'D', 'Edge Algo', 'ZA', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1021,6 +1030,18 @@ class _ChartScreenState extends State<ChartScreen> {
             return age <= 2
                 ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} حديثة'
                 : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة';
+          }
+          if (x.name == 'EPRO') {
+            if (st.candles.length < eproInitPeriod + 1) {
+              return 'بانتظار 30 شمعة مكتملة لتهيئة المتوسط';
+            }
+            final signals = buildEpro(st.candles).signals;
+            if (signals.isEmpty) return 'لا توجد إشارة EPRO مؤكدة الآن';
+            final latest = signals.last;
+            final age = st.candles.length - 2 - latest.index;
+            return age <= 2
+                ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} مؤكدة حديثة'
+                : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة مغلقة';
           }
           if (x.name == 'LO') {
             final result = st.loResult;
@@ -1116,7 +1137,7 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
-              : x.name == 'AOR' || x.name == 'AM'
+              : x.name == 'EPRO' || x.name == 'AOR' || x.name == 'AM'
                   ? ('شراء وبيع', AppColors.accent)
               : switch (f) {
             3 => ('إشارات كثيرة', AppColors.up),

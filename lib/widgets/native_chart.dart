@@ -8,6 +8,7 @@ import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
+import '../analysis/epro_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/alka.dart';
@@ -45,6 +46,7 @@ class ChartLayers {
   bool d = false; // D: EMA + اختراق مؤكد + إشارات ومستويات ATR
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
+  bool epro = false; // EPRO: متوسط متكيف وإشارات مؤكدة بعد الإغلاق
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
@@ -78,7 +80,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'aor': aor, 'am': am, 'epro': epro, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'type': type, 'sub': sub,
@@ -86,7 +88,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); lo = b('lo', lo); quantum = b('quantum', quantum);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); lo = b('lo', lo); quantum = b('quantum', quantum);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -97,7 +99,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? aor, bool? am, bool? epro, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..zones = zones
@@ -113,6 +115,7 @@ class ChartLayers {
     ..d = d ?? this.d
     ..aor = aor ?? this.aor
     ..am = am ?? this.am
+    ..epro = epro ?? this.epro
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..alka = alka ?? this.alka
@@ -771,6 +774,7 @@ class _Painter extends CustomPainter {
     if (i0 > i1) return;
     final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
+    final eproResult = L.epro ? buildEpro(c) : null;
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -2895,6 +2899,82 @@ class _Painter extends CustomPainter {
           _txt(canvas, 'AM • ${signal.isBuy ? 'BUY' : 'SELL'} • 1R', Offset((x - 48).clamp(1.0, w - 96).toDouble(), (signal.isBuy ? labelY + 18 : labelY - 18).clamp(1.0, h - 18).toDouble()), color: Colors.white, size: 9, bold: true, bg: const Color(0xFF111827).withValues(alpha: 0.95), rtl: false);
         }
       }
+    }
+
+    // EPRO — المتوسط المتكيف وإشارات الشراء/البيع المؤكدة بعد الإغلاق.
+    if (L.epro && eproResult != null) {
+      final result = eproResult;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final path = Path();
+      var open = false;
+      for (var i = math.max(i0, eproInitPeriod - 1).toInt();
+          i <= i1 && i < result.average.length;
+          i++) {
+        final value = result.average[i];
+        if (!value.isFinite) {
+          open = false;
+          continue;
+        }
+        final point = Offset(xOf(i.toDouble()), yOf(value));
+        if (open) {
+          path.lineTo(point.dx, point.dy);
+        } else {
+          path.moveTo(point.dx, point.dy);
+          open = true;
+        }
+      }
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF58D5FF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+
+      final visibleSignals = result.signals
+          .where((signal) => signal.index >= i0 && signal.index <= i1)
+          .toList();
+      final firstMarker = visibleSignals.length > 6 ? visibleSignals.length - 6 : 0;
+      for (final signal in visibleSignals.skip(firstMarker)) {
+        final candle = c[signal.index];
+        final buy = signal.isBuy;
+        final color = buy ? _up : _down;
+        final x = xOf(signal.index.toDouble());
+        final y = (buy ? yOf(candle.low) + 9 : yOf(candle.high) - 9)
+            .clamp(14.0, math.max(14.0, h - 14))
+            .toDouble();
+        final marker = Path();
+        if (buy) {
+          marker
+            ..moveTo(x, y - 8)
+            ..lineTo(x - 7, y + 6)
+            ..lineTo(x + 7, y + 6)
+            ..close();
+        } else {
+          marker
+            ..moveTo(x, y + 8)
+            ..lineTo(x - 7, y - 6)
+            ..lineTo(x + 7, y - 6)
+            ..close();
+        }
+        canvas.drawPath(marker, Paint()..color = color);
+        final labelY = (buy ? y + 9 : y - 23)
+            .clamp(1.0, math.max(1.0, h - 17))
+            .toDouble();
+        final labelX = (x - 34).clamp(1.0, math.max(1.0, w - 68)).toDouble();
+        _txt(
+          canvas,
+          buy ? 'EPRO شراء' : 'EPRO بيع',
+          Offset(labelX, labelY),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color,
+          rtl: true,
+        );
+      }
+      canvas.restore();
     }
 
     // ── خط آخر سعر
