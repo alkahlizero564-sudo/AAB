@@ -219,7 +219,7 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? zMarks; // علامات Z
   final ZResult? zRes; // مستويات Z الحالية (دخول/وقف/أهداف)
   final List<ChartMark>? zaMarks; // إشارات ZA المؤكدة عند إغلاق الشمعة
-  final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E
+  final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E على لوحة RSI فقط
   final MarketSymbol sym;
   final String tf;
   final ChartLayers layers;
@@ -1944,43 +1944,6 @@ class _Painter extends CustomPainter {
       drawZaEma(zaEma50, const Color(0xFFE5BD55), 1.8);
     }
 
-    // ── إشارات RSI السريع: السهم على الشمعة والدرجة داخل لوحة RSI.
-    if (rsim != null && rsim!.isNotEmpty) {
-      for (final m in rsim!) {
-        final idx = _idxOf(m.ts);
-        if (idx < i0 || idx > i1 || c[idx].ts != m.ts) continue;
-        final x = xOf(idx.toDouble());
-        final isBuy = m.bias > 0;
-        final col = isBuy ? _up : _down;
-        final y = isBuy ? yOf(c[idx].low) + 28 : yOf(c[idx].high) - 28;
-        final path = Path();
-        if (isBuy) {
-          path
-            ..moveTo(x, y)
-            ..lineTo(x - 5, y + 8)
-            ..lineTo(x + 5, y + 8)
-            ..close();
-        } else {
-          path
-            ..moveTo(x, y)
-            ..lineTo(x - 5, y - 8)
-            ..lineTo(x + 5, y - 8)
-            ..close();
-        }
-        canvas.drawPath(path, Paint()..color = col);
-        final grade = m.text.substring(1);
-        _txt(
-          canvas,
-          'RSI ${isBuy ? 'شراء' : 'بيع'} $grade',
-          Offset(x - 34, isBuy ? y + 9 : y - 20),
-          color: col,
-          size: 8.5,
-          bold: true,
-          rtl: true,
-        );
-      }
-    }
-
     // ── أسهم ZA: بعد إغلاق شمعة العبور وتأكيد بوابة EMA للفريم الحالي.
     if (L.za && zam != null && zam!.isNotEmpty) {
       for (final m in zam!) {
@@ -3321,7 +3284,21 @@ class _Painter extends CustomPainter {
         final isBuy = mark.bias > 0;
         final color = isBuy ? _up : _down;
         final point = Offset(xOf(idx.toDouble()), y(fast[idx]));
-        cv.drawCircle(point, 3.2, Paint()..color = color);
+        final arrow = Path();
+        if (isBuy) {
+          arrow
+            ..moveTo(point.dx, point.dy - 5)
+            ..lineTo(point.dx - 4.5, point.dy + 3.5)
+            ..lineTo(point.dx + 4.5, point.dy + 3.5)
+            ..close();
+        } else {
+          arrow
+            ..moveTo(point.dx, point.dy + 5)
+            ..lineTo(point.dx - 4.5, point.dy - 3.5)
+            ..lineTo(point.dx + 4.5, point.dy - 3.5)
+            ..close();
+        }
+        cv.drawPath(arrow, Paint()..color = color);
         final grade = mark.text.startsWith('S') ? mark.text.substring(1) : mark.text;
         final tag = '${isBuy ? 'شراء' : 'بيع'} $grade';
         final tagY = (point.dy + (isBuy ? -15 : 5))
