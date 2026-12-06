@@ -3478,7 +3478,7 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // D — averages plus confirmed breakout markers and ATR trade levels.
+    // D — averages plus EMA crossover markers and ATR trade levels.
     if (L.d && dr != null && dr!.emaFast.length == n && dr!.emaSlow.length == n) {
       void drawEma(List<double> values, Color color, double width) {
         final path = Path();
@@ -3511,17 +3511,19 @@ class _Painter extends CustomPainter {
         if (trade.i < i0) continue;
         final buy = trade.dir > 0;
         final color = buy ? _up : _down;
-        final x = xOf(trade.i.toDouble());
-        final candle = c[trade.i];
-        final y = buy ? yOf(candle.low) + 5 : yOf(candle.high) - 5;
-        final arrow = Path();
-        if (buy) {
-          arrow..moveTo(x, y)..lineTo(x - 6, y + 10)..lineTo(x + 6, y + 10)..close();
-        } else {
-          arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
-        }
-        cv.drawPath(arrow, Paint()..color = color);
-        _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x - 13, buy ? y + 10 : y - 23),
+        final crossI = trade.i;
+        final priorGap = dr!.emaFast[crossI - 1] - dr!.emaSlow[crossI - 1];
+        final currentGap = dr!.emaFast[crossI] - dr!.emaSlow[crossI];
+        final fraction = (priorGap.abs() / (priorGap.abs() + currentGap.abs()))
+            .clamp(0.0, 1.0).toDouble();
+        final x = xOf(crossI - 1 + fraction);
+        final crossPrice = dr!.emaFast[crossI - 1] +
+            (dr!.emaFast[crossI] - dr!.emaFast[crossI - 1]) * fraction;
+        final y = yOf(crossPrice);
+        cv.drawCircle(Offset(x, y), 5.2,
+            Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 1.8);
+        cv.drawCircle(Offset(x, y), 1.7, Paint()..color = color);
+        _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x + 7, buy ? y + 6 : y - 17),
             color: Colors.white, size: 8, bold: true, bg: color);
       }
 

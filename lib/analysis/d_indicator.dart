@@ -37,14 +37,12 @@ class DResult {
   const DResult(this.emaFast, this.emaSlow, this.trend, this.trades);
 }
 
-/// D: EMA trend + RSI/ADX gates + confirmed swing breakouts + ATR risk levels.
+/// D: EMA crossover entries + trend-aware exits + ATR risk levels.
 /// Signals are emitted only for completed candles; the last (live) candle is excluded.
 DResult buildD(List<Candle> candles) {
   const fastLen = 21;
   const slowLen = 55;
   const slopeBars = 5;
-  const diLen = 14;
-  const adxMin = 20.0;
   const rsiLen = 14;
   const pivotLeft = 3;
   const pivotRight = 3;
@@ -52,7 +50,6 @@ DResult buildD(List<Candle> candles) {
   const stopAtr = 1.5;
   const target1R = 1.0;
   const target2R = 2.0;
-  const failWindow = 5;
 
   final n = candles.length;
   if (n == 0) return const DResult([], [], [], []);
@@ -60,7 +57,6 @@ DResult buildD(List<Candle> candles) {
   final fast = ema(closes, fastLen);
   final slow = ema(closes, slowLen);
   final mom = rsi(closes, rsiLen);
-  final strength = adxCalc(candles, diLen).adx;
   final ranges = atr(candles, atrLen);
   final trend = List<int>.filled(n, 0);
   for (var i = 0; i < n; i++) {
@@ -76,30 +72,14 @@ DResult buildD(List<Candle> candles) {
   final trades = <DTrade>[];
   var swingHigh = double.nan;
   var swingLow = double.nan;
-  var previousBarSwingHigh = double.nan;
-  var previousBarSwingLow = double.nan;
   var tradeDir = 0;
   DTrade? active;
-  var activeBreakDir = 0;
-  var activeBreakLevel = double.nan;
-  var breakoutBar = -1;
   final completedEnd = n - 2; // n-1 is live/unconfirmed in this app.
 
   for (var i = 1; i <= completedEnd; i++) {
-    final directionAtStart = tradeDir;
     final close = closes[i];
     final priorHigh = swingHigh;
     final priorLow = swingLow;
-
-    // Confirmed failed breakout tracking, matching the Pine model's close-based rule.
-    if (activeBreakDir != 0 && breakoutBar >= 0 && i > breakoutBar) {
-      final failed = activeBreakDir > 0 ? close < activeBreakLevel : close > activeBreakLevel;
-      if (i <= breakoutBar + failWindow && failed) {
-        activeBreakDir = 0;
-      } else if (i > breakoutBar + failWindow) {
-        activeBreakDir = 0;
-      }
-    }
 
     if (tradeDir == 1 && active != null) {
       if (candles[i].low <= active.activeStop) {
@@ -155,30 +135,36 @@ DResult buildD(List<Candle> candles) {
       }
     }
 
-    final crossedHigh = !priorHigh.isNaN && !previousBarSwingHigh.isNaN &&
-        closes[i - 1] <= previousBarSwingHigh && close > priorHigh;
-    final crossedLow = !priorLow.isNaN && !previousBarSwingLow.isNaN &&
-        closes[i - 1] >= previousBarSwingLow && close < priorLow;
-    if (directionAtStart == 0 && tradeDir == 0 && !ranges[i].isNaN && !strength[i].isNaN &&
-        strength[i] >= adxMin && !mom[i].isNaN) {
-      if (trend[i] == 1 && mom[i] > 50 && crossedHigh) {
+    final crossUp = !fast[i - 1].isNaN && !slow[i - 1].isNaN &&
+        !fast[i].isNaN && !slow[i].isNaN &&
+        fast[i - 1] <= slow[i - 1] && fast[i] > slow[i];
+    final crossDown = !fast[i - 1].isNaN && !slow[i - 1].isNaN &&
+        !fast[i].isNaN && !slow[i].isNaN &&
+        fast[i - 1] >= slow[i - 1] && fast[i] < slow[i];
+
+    // An opposite crossover closes the prior virtual trade at this candle's close.
+    // The new BUY/SELL marker is placed on this confirmed crossover candle.
+    final reversesTrade = (tradeDir == 1 && crossDown) || (tradeDir == -1 && crossUp);
+    if (reversesTrade && active != null) {
+      active.exitI = i;
+      active.exitReason = 'تقاطع عكسي';
+      tradeDir = 0;
+      active = null;
+    }
+
+    if (tradeDir == 0 && !ranges[i].isNaN) {
+      if (crossUp) {
         final risk = ranges[i] * stopAtr;
         active = DTrade(i: i, dir: 1, entry: close, initialStop: close - risk,
             target1: close + risk * target1R, target2: close + risk * target2R);
         trades.add(active);
         tradeDir = 1;
-        activeBreakDir = 1;
-        activeBreakLevel = priorHigh;
-        breakoutBar = i;
-      } else if (trend[i] == -1 && mom[i] < 50 && crossedLow) {
+      } else if (crossDown) {
         final risk = ranges[i] * stopAtr;
         active = DTrade(i: i, dir: -1, entry: close, initialStop: close + risk,
             target1: close - risk * target1R, target2: close - risk * target2R);
         trades.add(active);
         tradeDir = -1;
-        activeBreakDir = -1;
-        activeBreakLevel = priorLow;
-        breakoutBar = i;
       }
     }
 
@@ -195,8 +181,6 @@ DResult buildD(List<Candle> candles) {
       if (isHigh) swingHigh = candles[p].high;
       if (isLow) swingLow = candles[p].low;
     }
-    previousBarSwingHigh = priorHigh;
-    previousBarSwingLow = priorLow;
   }
 
   // Guard against invalid prices from malformed input without altering valid trades.
