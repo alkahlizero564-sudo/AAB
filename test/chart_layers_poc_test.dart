@@ -15,4 +15,10 @@ void main() {
     expect(disabledCopy.poc, isFalse);
     expect(restored.poc, isTrue);
   });
+
+  test('filtered fast MACD selection persists', () {
+    final selected = ChartLayers()..sub = 'macd_fast';
+    final restored = ChartLayers()..fromJson(selected.toJson());
+    expect(restored.sub, 'macd_fast');
+  });
 }

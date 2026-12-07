@@ -84,6 +84,81 @@ Macd macd(List<double> v, [int f = 12, int s = 26, int sig = 9]) {
   return Macd(line, signal, hist);
 }
 
+class FilteredMacd {
+  final Macd values;
+  final List<int> signals; // +1 شراء، -1 بيع، 0 بلا إشارة
+  const FilteredMacd(this.values, this.signals);
+}
+
+/// MACD أسرع تجريبي، مع مرشحات لتقليل تقاطعات الضوضاء وتكرارها.
+/// لا يثبت ذلك ربحية الاستراتيجية؛ الإشارة حدث عند التقاطع لا حالة مستمرة.
+FilteredMacd macdFastFiltered(
+  List<Candle> candles, {
+  int fastPeriod = 8,
+  int slowPeriod = 21,
+  int signalPeriod = 5,
+  int trendPeriod = 50,
+  int atrPeriod = 14,
+  double minHistogramAtr = 0.05,
+  int cooldownBars = 5,
+}) {
+  final closes = candles.map((c) => c.close).toList();
+  final values = macd(closes, fastPeriod, slowPeriod, signalPeriod);
+  final trend = ema(closes, trendPeriod);
+  final volatility = atr(candles, atrPeriod);
+  final signals = List<int>.filled(candles.length, 0);
+  var lastSignal = -cooldownBars - 1;
+
+  for (var i = 1; i < candles.length; i++) {
+    final line = values.line[i], signal = values.signal[i];
+    final prevLine = values.line[i - 1], prevSignal = values.signal[i - 1];
+    final hist = values.hist[i], prevHist = values.hist[i - 1];
+    final emaTrend = trend[i], atrNow = volatility[i];
+    if ([
+      line,
+      signal,
+      prevLine,
+      prevSignal,
+      hist,
+      prevHist,
+      emaTrend,
+      atrNow,
+    ].any((x) => !x.isFinite)) {
+      continue;
+    }
+
+    final threshold = atrNow * minHistogramAtr;
+    if (threshold <= 0 || i - lastSignal <= cooldownBars) continue;
+
+    final crossUp = prevLine <= prevSignal && line > signal;
+    final crossDown = prevLine >= prevSignal && line < signal;
+    final candle = candles[i];
+    final longOk =
+        crossUp &&
+        line > 0 &&
+        hist >= threshold &&
+        hist > prevHist &&
+        candle.close > emaTrend &&
+        candle.close > candle.open;
+    final shortOk =
+        crossDown &&
+        line < 0 &&
+        hist <= -threshold &&
+        hist < prevHist &&
+        candle.close < emaTrend &&
+        candle.close < candle.open;
+
+    if (longOk) {
+      signals[i] = 1;
+      lastSignal = i;
+    } else if (shortOk) {
+      signals[i] = -1;
+      lastSignal = i;
+    }
+  }
+  return FilteredMacd(values, signals);
+}
+
 class Bands {
   final List<double> upper, mid, lower;
   Bands(this.upper, this.mid, this.lower);

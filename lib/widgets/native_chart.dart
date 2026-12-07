@@ -83,7 +83,7 @@ class ChartLayers {
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
-  String sub = 'rsi'; // none | rsi | macd — اللوحة السفلية
+  String sub = 'rsi'; // none | rsi | macd | macd_fast — اللوحة السفلية
 
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
@@ -3462,7 +3462,9 @@ class _Painter extends CustomPainter {
       cv.restore();
       _txt(cv, 'سريع 7', Offset(r.right + 4, r.top + 3), color: fastColor, size: 8.5, rtl: true);
     } else {
-      final m = macd(cl);
+      final fastMode = L.sub == 'macd_fast';
+      final filtered = fastMode ? macdFastFiltered(c) : null;
+      final m = filtered?.values ?? macd(cl);
       var mx = 0.0;
       for (var i = i0; i <= i1; i++) {
         for (final x in [m.line[i], m.signal[i], m.hist[i]]) {
@@ -3492,8 +3494,40 @@ class _Painter extends CustomPainter {
       }
       cv.drawPath(line(m.line, y), stroke(const Color(0xFF4FC3F7), 1.3));
       cv.drawPath(line(m.signal, y), stroke(const Color(0xFFFFB74D), 1.3));
+      if (filtered != null) {
+        // لا نرسم إشارة على آخر شمعة لأنها قد تكون ما زالت تتكوّن وتتغير لحظيًا.
+        final signalEnd = math.min(i1, c.length - 2);
+        for (var i = i0; i <= signalEnd; i++) {
+          final direction = filtered.signals[i];
+          if (direction == 0 || m.hist[i].isNaN) continue;
+          final x = xOf(i.toDouble());
+          final yMark = (y(m.hist[i]) + (direction > 0 ? -6 : 6))
+              .clamp(r.top + 4, r.bottom - 4)
+              .toDouble();
+          final marker = Path();
+          if (direction > 0) {
+            marker
+              ..moveTo(x, yMark - 4)
+              ..lineTo(x - 3.5, yMark + 3)
+              ..lineTo(x + 3.5, yMark + 3)
+              ..close();
+          } else {
+            marker
+              ..moveTo(x, yMark + 4)
+              ..lineTo(x - 3.5, yMark - 3)
+              ..lineTo(x + 3.5, yMark - 3)
+              ..close();
+          }
+          cv.drawPath(
+            marker,
+            Paint()..color = direction > 0 ? _up : _down,
+          );
+        }
+      }
       final h = m.hist[i1];
-      label = 'MACD 12 26 9  ${h.isNaN ? '-' : h.toStringAsPrecision(3)}';
+      label = fastMode
+          ? 'MACD سريع 8/21/5 • مفلتر  ${h.isNaN ? '-' : h.toStringAsPrecision(3)}'
+          : 'MACD 12 26 9  ${h.isNaN ? '-' : h.toStringAsPrecision(3)}';
       cv.restore();
     }
     _txt(

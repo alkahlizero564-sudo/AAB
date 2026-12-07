@@ -1820,6 +1820,7 @@ class _ChartScreenState extends State<ChartScreen> {
                       const [
                         ('rsi', 'RSI'),
                         ('macd', 'MACD'),
+                        ('macd_fast', 'سريع مفلتر'),
                         ('none', 'بدون'),
                       ],
                       layers.sub,
@@ -1827,6 +1828,14 @@ class _ChartScreenState extends State<ChartScreen> {
                     ),
                   ],
                 ),
+                if (layers.sub == 'macd_fast')
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(start: 6, top: 3, bottom: 7),
+                    child: Text(
+                      'تجريبي 8/21/5: تقاطع فقط + اتجاه EMA50 + حد زخم ATR + تهدئة 5 شمعات؛ الأسهم لا تظهر على آخر شمعة غير مكتملة.',
+                      style: TextStyle(color: AppColors.muted, fontSize: 10.5),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 grid([
                   tile(

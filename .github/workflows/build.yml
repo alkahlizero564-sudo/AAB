@@ -67,6 +67,8 @@ jobs:
         run: |
           dart run flutter_launcher_icons
           sed -i 's/android:label="[^"]*"/android:label="AAB"/' android/app/src/main/AndroidManifest.xml
+      - name: Run Flutter tests
+        run: flutter test
       # رقم الإصدار يزيد مع كل بناء حتى يُثبَّت التحديث فوق النسخة القديمة
       - run: flutter build apk --release --build-number=${{ github.run_number }}
       - run: flutter build appbundle --release --build-number=${{ github.run_number }}
