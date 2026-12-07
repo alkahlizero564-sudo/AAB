@@ -235,3 +235,100 @@ List<double> williamsR(List<Candle> c, [int p = 14]) {
   }
   return out;
 }
+
+
+/// HH (Hybrid Harmony): خط واحد يجمع Zero-Lag v4 وVolatility v2 وPredictive v2.
+/// القيم محسوبة على الشموع الحالية؛ يستحسن تمرير الشموع المغلقة للرسم والإشارة.
+List<double> hhSeries(List<Candle> c, {int p = 20, int fast = 2, int slow = 30}) {
+  final n = c.length;
+  final close = c.map((e) => e.close).toList();
+  final out = _nans(n);
+  if (n == 0) return out;
+
+  final atrV = atr(c, 14);
+  final er = _hhEr(close, p);
+  final kama = _hhKama(close, er, fast, slow);
+  final zeroLag = _nans(n);
+  final volatility = _nans(n);
+  final predictive = _nans(n);
+  final velocity = _nans(n);
+  final base = ema(close, p);
+  final smoothEr = ema(er, 3);
+  final atrMean = sma(atrV, 30);
+  final alphaRaw = _nans(n);
+
+  for (var i = 0; i < n; i++) {
+    final e = smoothEr[i].isFinite ? smoothEr[i] : er[i];
+    final a = atrV[i];
+    if (kama[i].isFinite && a.isFinite && i >= (p - 1) ~/ 2) {
+      final correction = (0.35 * (close[i] - close[i - (p - 1) ~/ 2]) * e)
+          .clamp(-0.60 * a, 0.60 * a)
+          .toDouble();
+      zeroLag[i] = kama[i] + correction;
+    } else {
+      zeroLag[i] = kama[i];
+    }
+
+    final ratio = a.isFinite && atrMean[i].isFinite && atrMean[i] != 0
+        ? (a / atrMean[i]).clamp(0, 2).toDouble() / 2
+        : 1.0;
+    final factor = (0.85 * e + 0.15 * ratio).clamp(0, 1).toDouble();
+    alphaRaw[i] = 2 / (slow + 1) +
+        factor * (2 / (fast + 1) - 2 / (slow + 1));
+    if (i >= 5 && base[i].isFinite && base[i - 5].isFinite) {
+      velocity[i] = (base[i] - base[i - 5]) / 5;
+    }
+  }
+
+  final alpha = ema(alphaRaw, 3);
+  final smoothVelocity = ema(velocity, 5);
+  for (var i = 0; i < n; i++) {
+    if (i == 0) {
+      volatility[i] = close[i];
+    } else {
+      final a = alpha[i].isFinite ? alpha[i] : 2 / (slow + 1);
+      volatility[i] = a * close[i] + (1 - a) * volatility[i - 1];
+    }
+    if (base[i].isFinite && atrV[i].isFinite) {
+      final sv = smoothVelocity[i];
+      final e = smoothEr[i].isFinite ? smoothEr[i] : er[i];
+      final pred = (2 * (sv.isFinite ? sv : 0) * e)
+          .clamp(-0.70 * atrV[i], 0.70 * atrV[i])
+          .toDouble();
+      predictive[i] = base[i] + 0.65 * pred;
+    }
+
+    final values = [zeroLag[i], volatility[i], predictive[i]]
+        .where((v) => v.isFinite)
+        .toList()
+      ..sort();
+    if (values.length == 3) out[i] = values[1];
+  }
+  return out;
+}
+
+List<double> _hhEr(List<double> close, int p) {
+  final out = List<double>.filled(close.length, 0.0);
+  for (var i = p; i < close.length; i++) {
+    var volatility = 0.0;
+    for (var j = i - p + 1; j <= i; j++) {
+      volatility += (close[j] - close[j - 1]).abs();
+    }
+    out[i] = volatility == 0
+        ? 0
+        : ((close[i] - close[i - p]).abs() / volatility).clamp(0, 1).toDouble();
+  }
+  return out;
+}
+
+List<double> _hhKama(List<double> close, List<double> er, int fast, int slow) {
+  final out = List<double>.filled(close.length, double.nan);
+  if (close.isEmpty) return out;
+  out[0] = close[0];
+  final fa = 2 / (fast + 1), sa = 2 / (slow + 1);
+  for (var i = 1; i < close.length; i++) {
+    final sc = (er[i] * (fa - sa) + sa);
+    out[i] = out[i - 1] + sc * sc * (close[i] - out[i - 1]);
+  }
+  return out;
+}

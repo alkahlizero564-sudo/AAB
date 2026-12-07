@@ -45,6 +45,7 @@ class ChartLayers {
       levels = false,
       ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
+  bool hh = false; // HH: خط مركب يجمع Zero-Lag وVolatility وPredictive
   bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
@@ -87,7 +88,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
@@ -96,7 +97,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -109,7 +110,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? aor, bool? am, bool? epro, bool? fr, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? aor, bool? am, bool? epro, bool? fr, bool? hh, bool? poc, bool? lo, bool? quantum, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..poc = poc ?? this.poc
@@ -121,6 +122,7 @@ class ChartLayers {
     ..fc = fc
     ..pats = pats
     ..ema = ema
+    ..hh = hh ?? this.hh
     ..algo = algo
     ..elgo = elgo ?? this.elgo
     ..d = d ?? this.d
@@ -3066,6 +3068,52 @@ class _Painter extends CustomPainter {
       paint.color = _down;
       canvas.drawPath(belowPath, paint);
       canvas.restore();
+    }
+
+    // HH — خط مركب واحد: الوسيط بين Zero-Lag v4 وVolatility v2 وPredictive v2.
+    if (L.hh && c.length >= 60) {
+      final values = hhSeries(c);
+      final path = Path();
+      var open = false;
+      for (var j = math.max(0, i0).toInt();
+          j <= i1 && j < values.length;
+          j++) {
+        final value = values[j];
+        if (!value.isFinite) {
+          open = false;
+          continue;
+        }
+        final point = Offset(xOf(j.toDouble()), yOf(value));
+        if (open) {
+          path.lineTo(point.dx, point.dy);
+        } else {
+          path.moveTo(point.dx, point.dy);
+          open = true;
+        }
+      }
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFFFFC857)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4,
+      );
+      canvas.restore();
+
+      final lastHh = values.last;
+      if (lastHh.isFinite && inY(lastHh)) {
+        _txt(
+          canvas,
+          'HH',
+          Offset(math.max(2.0, w - 34), yOf(lastHh) - 14),
+          color: const Color(0xFFFFC857),
+          size: 9.5,
+          bold: true,
+          bg: const Color(0xFF111827).withOpacity(0.9),
+        );
+      }
     }
 
     // ── خط آخر سعر

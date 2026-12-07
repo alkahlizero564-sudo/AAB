@@ -657,6 +657,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.epro = !layers.epro
         ),
         (
+          name: 'HH',
+          emoji: '〽️',
+          desc: 'خط مركب واحد يجمع Zero-Lag v4 وVolatility v2 وPredictive v2؛ صاعد/هابط حسب توافق مؤشرين على الأقل',
+          health: null,
+          on: layers.hh,
+          toggle: () => layers.hh = !layers.hh
+        ),
+        (
           name: 'FR',
           emoji: '⚡',
           desc: 'خط واحد أسرع ومتكيّف؛ يحافظ على ألوانه السابقة نسبةً إلى EPRO، بلا أسهم أو رموز إشارات. شغّل EPRO للمقارنة.',
@@ -1010,7 +1018,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
