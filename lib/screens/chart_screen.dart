@@ -689,6 +689,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.quantum = !layers.quantum
         ),
         (
+          name: 'OR',
+          emoji: '🧱',
+          desc: 'SMC مستقل: سحب السيولة + كسر الهيكل + Order Block/FVG + إعادة الاختبار، مع الدخول والوقف وTP1 وTP2',
+          health: null,
+          on: layers.or,
+          toggle: () => layers.or = !layers.or
+        ),
+        (
           name: 'D',
           emoji: 'D',
           desc: 'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
@@ -1018,7 +1026,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1118,6 +1126,13 @@ class _ChartScreenState extends State<ChartScreen> {
             return result.trades.isEmpty
                 ? 'لا توجد إشارة انتقائية الآن — وهذا مقصود'
                 : '${result.trades.length} إشارة قليلة تاريخية • راجع الاختبار';
+          }
+          if (x.name == 'OR') {
+            final result = st.smcResult;
+            if (result == null) return 'جاري حساب OR…';
+            if (result.signals.isEmpty) return 'لا توجد إشارة OR مكتملة الآن — بانتظار SMC صالح';
+            final signal = result.signals.last;
+            return '${signal.dir > 0 ? 'BUY' : 'SELL'} • دخول ${st.symbol.fmt(signal.entry)} • وقف ${st.symbol.fmt(signal.stop)}';
           }
           if (x.name == 'Edge Algo') {
             final result = st.elgo;
@@ -2143,6 +2158,7 @@ class _ChartScreenState extends State<ChartScreen> {
               trResult: st.trResult,
               loResult: st.loResult,
               quantumResult: st.quantumResult,
+              smcResult: layers.or ? st.smcResult : null,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,
