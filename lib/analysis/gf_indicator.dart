@@ -71,7 +71,8 @@ GfResult buildGf(List<Candle> candles) {
   const pivotLeft = 3;
   const pivotRight = 3;
   const atrStopBuffer = 0.20;
-  const cooldownBars = 6;
+  const cooldownBars = 12;
+  const volumePeriod = 20;
   const n = candles.length;
   if (n == 0) {
     return const GfResult(
@@ -84,6 +85,13 @@ GfResult buildGf(List<Candle> candles) {
   final eproResult = buildEpro(candles);
   final eproLine = eproResult.average;
   final at = atr(candles, atrLen);
+  final volumeSma = List<double>.filled(n, double.nan);
+  var volumeSum = 0.0;
+  for (var i = 0; i < n; i++) {
+    volumeSum += candles[i].volume;
+    if (i >= volumePeriod) volumeSum -= candles[i - volumePeriod].volume;
+    if (i >= volumePeriod - 1) volumeSma[i] = volumeSum / volumePeriod;
+  }
   final hh = _hhLine(close);
   final fr = _frLine(close, at);
   final eproTrend = List<int>.filled(n, 0);
@@ -146,6 +154,7 @@ GfResult buildGf(List<Candle> candles) {
     lastLow[i] = swingLow;
 
     if (i < 1 || i < cooldownUntil || !at[i].isFinite || at[i] <= 0 ||
+        !volumeSma[i].isFinite || candles[i].volume < volumeSma[i] ||
         !swingHigh.isFinite || !swingLow.isFinite) continue;
     final bullishBreak = close[i] > swingHigh && close[i - 1] <= swingHigh;
     final bearishBreak = close[i] < swingLow && close[i - 1] >= swingLow;
