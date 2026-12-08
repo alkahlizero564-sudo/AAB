@@ -55,14 +55,15 @@ class GfResult {
   });
 }
 
-/// GF: توافق EPRO + HH + FR مع كسر هيكلي مؤكد.
+/// GF: انتقال توافق EPRO + HH + FR مع هيكل مؤكد.
 ///
 /// تعريفات GF العملية:
 /// - EPRO: اتجاه المتوسط المتكيف مع ER >= 0.15.
 /// - HH: Hull-style zero-lag line مع فلتر توسع ATR؛ يمنع الاتجاه الضعيف.
 /// - FR: Range Filter سريع متكيف مع ATR؛ اتجاهه يحدد الزخم القريب.
 /// - الهيكل: القمم والقيعان المحلية لا تُعتمد إلا بعد [pivotRight] شموع.
-/// - الدخول: توافق الثلاثة + كسر آخر قمة/قاع مؤكد.
+/// - الدخول: عند انتقال الأصوات الثلاثة لأول مرة إلى توافق صاعد/هابط،
+///   مع شمعة تأكيد وحجم أعلى من متوسطه، بدل مطاردة كسر القمة/القاع.
 /// - الوقف: خلف آخر قاع/قمة مؤكدة مع هامش ATR، والأهداف 1R/2R/3R.
 GfResult buildGf(List<Candle> candles) {
   const minEfficiency = 0.15;
@@ -156,15 +157,21 @@ GfResult buildGf(List<Candle> candles) {
     if (i < 1 || i < cooldownUntil || !at[i].isFinite || at[i] <= 0 ||
         !volumeSma[i].isFinite || candles[i].volume < volumeSma[i] ||
         !swingHigh.isFinite || !swingLow.isFinite) continue;
-    final bullishBreak = close[i] > swingHigh && close[i - 1] <= swingHigh;
-    final bearishBreak = close[i] < swingLow && close[i - 1] >= swingLow;
     final buyScore = (eproTrend[i] == 1 ? 1 : 0) +
         (hhTrend[i] == 1 ? 1 : 0) + (frTrend[i] == 1 ? 1 : 0);
     final sellScore = (eproTrend[i] == -1 ? 1 : 0) +
         (hhTrend[i] == -1 ? 1 : 0) + (frTrend[i] == -1 ? 1 : 0);
+    final priorBuy = i > 0 && eproTrend[i - 1] == 1 &&
+        hhTrend[i - 1] == 1 && frTrend[i - 1] == 1;
+    final priorSell = i > 0 && eproTrend[i - 1] == -1 &&
+        hhTrend[i - 1] == -1 && frTrend[i - 1] == -1;
+    final bullishTransition = buyScore == 3 && !priorBuy &&
+        close[i] > candles[i].open;
+    final bearishTransition = sellScore == 3 && !priorSell &&
+        close[i] < candles[i].open;
 
     // Require all three votes: the requested high-precision mode.
-    if (bullishBreak && buyScore == 3) {
+    if (bullishTransition) {
       final entry = close[i];
       final stop = math.min(swingLow, entry - at[i] * 1.5) - at[i] * atrStopBuffer;
       final risk = entry - stop;
@@ -175,7 +182,7 @@ GfResult buildGf(List<Candle> candles) {
             reason: 'EPRO + HH + FR + كسر قمة مؤكدة'));
         cooldownUntil = i + cooldownBars;
       }
-    } else if (bearishBreak && sellScore == 3) {
+    } else if (bearishTransition) {
       final entry = close[i];
       final stop = math.max(swingHigh, entry + at[i] * 1.5) + at[i] * atrStopBuffer;
       final risk = stop - entry;
