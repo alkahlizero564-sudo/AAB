@@ -810,6 +810,12 @@ class _Painter extends CustomPainter {
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
+    AN0Signal? latestVisibleAn0;
+    if (L.an0 && an0 != null) {
+      for (final signal in an0!.signals) {
+        if (signal.index >= i0 && signal.index <= i1) latestVisibleAn0 = signal;
+      }
+    }
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
