@@ -810,12 +810,6 @@ class _Painter extends CustomPainter {
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
-    AN0Signal? latestVisibleAn0;
-    if (L.an0 && an0 != null) {
-      for (final signal in an0!.signals) {
-        if (signal.index >= i0 && signal.index <= i1) latestVisibleAn0 = signal;
-      }
-    }
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -3959,6 +3953,12 @@ class _Painter extends CustomPainter {
     // AN0 — لا تظهر إلا بعد الاتجاه وسحب السيولة وBOS/FVG وإعادة الاختبار المؤكدة.
     if (L.an0 && an0 != null) {
       const an0Buy = Color(0xFF32D6C5), an0Sell = Color(0xFFFF806E);
+      AN0Signal? latestVisibleAn0;
+      for (final candidate in an0!.signals) {
+        if (candidate.index >= i0 && candidate.index <= i1) {
+          latestVisibleAn0 = candidate;
+        }
+      }
       for (final signal in an0!.signals) {
         if (signal.index < i0 || signal.index > i1) continue;
         final buy = signal.direction > 0;
