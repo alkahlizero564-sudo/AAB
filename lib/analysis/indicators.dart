@@ -39,7 +39,7 @@ List<double> ema(List<double> v, int p) {
 
 List<double> rsi(List<double> v, [int p = 14]) {
   final out = _nans(v.length);
-  if (v.length <= p) return out;
+  if (p < 1 || v.length <= p) return out;
   double g = 0, l = 0;
   for (var i = 1; i <= p; i++) {
     final d = v[i] - v[i - 1];
@@ -50,12 +50,13 @@ List<double> rsi(List<double> v, [int p = 14]) {
     }
   }
   var ag = g / p, al = l / p;
-  out[p] = al == 0 ? 100 : 100 - 100 / (1 + ag / al);
+  double value() => al == 0 ? (ag == 0 ? 50 : 100) : 100 - 100 / (1 + ag / al);
+  out[p] = value();
   for (var i = p + 1; i < v.length; i++) {
     final d = v[i] - v[i - 1];
     ag = (ag * (p - 1) + (d > 0 ? d : 0)) / p;
     al = (al * (p - 1) + (d < 0 ? -d : 0)) / p;
-    out[i] = al == 0 ? 100 : 100 - 100 / (1 + ag / al);
+    out[i] = value();
   }
   return out;
 }

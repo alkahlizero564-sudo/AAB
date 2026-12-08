@@ -673,6 +673,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.fr = !layers.fr
         ),
         (
+          name: 'PO',
+          emoji: '〰️',
+          desc: 'POC متحرك من حجم التداول (150 شمعة ذات حجم موجب و30 خانة)؛ إشارات إعادة اختبار بعد إغلاق الشمعة، وليست ضماناً للنتيجة',
+          health: null,
+          on: layers.po,
+          toggle: () => layers.po = !layers.po
+        ),
+        (
           name: 'LO',
           emoji: '💧',
           desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
@@ -1034,7 +1042,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'AN0', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'PO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'AN0', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1087,6 +1095,20 @@ class _ChartScreenState extends State<ChartScreen> {
             return x.on
                 ? 'خط متوسط EPRO المتكيف معروض'
                 : 'متوسط EPRO جاهز للعرض';
+          }
+          if (x.name == 'PO') {
+            final volumeBars = st.candles
+                .where((c) => c.volume.isFinite && c.volume > 0)
+                .length;
+            if (volumeBars == 0) {
+              return 'مصدر البيانات لا يوفر حجماً صالحاً لحساب POC';
+            }
+            if (volumeBars < 150) {
+              return 'بانتظار 150 شمعة بحجم صالح؛ المتوفر $volumeBars';
+            }
+            return x.on
+                ? 'خط POC معروض؛ الإشارات لا تظهر إلا بعد إغلاق الشمعة'
+                : 'جاهز للتفعيل؛ الأسهم إرشادية وليست ضماناً للاتجاه';
           }
           if (x.name == 'LO') {
             final result = st.loResult;
@@ -1215,6 +1237,8 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
+              : x.name == 'PO'
+                  ? ('خط + إشارات', AppColors.accent)
               : x.name == 'EPRO'
                   ? ('متوسط متكيف', AppColors.accent)
                   : x.name == 'AOR' || x.name == 'AM'
@@ -1852,7 +1876,7 @@ class _ChartScreenState extends State<ChartScreen> {
                     ),
                     _seg(
                       const [
-                        ('rsi', 'RSI'),
+                        ('rsi', 'RSI سريع (7)'),
                         ('macd', 'MACD'),
                         ('macd_fast', 'سريع مفلتر'),
                         ('none', 'بدون'),
