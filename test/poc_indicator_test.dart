@@ -15,6 +15,14 @@ Candle _bar(
 
 void main() {
   group('moving POC', () {
+    test('price-side state is green above, red below, and neutral at POC', () {
+      expect(movingPocPriceSide(10.1, 10.0), 1);
+      expect(movingPocPriceSide(9.9, 10.0), -1);
+      expect(movingPocPriceSide(10.0, 10.0), 0);
+      expect(movingPocPriceSide(double.nan, 10.0), 0);
+      expect(movingPocPriceSide(10.0, double.nan), 0);
+    });
+
     test('allocates candle volume across the bins touched by its range', () {
       final result = buildMovingPoc(
         [
