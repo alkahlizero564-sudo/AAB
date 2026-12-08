@@ -1837,6 +1837,24 @@ class _Painter extends CustomPainter {
         previousPoint = point;
       }
 
+      // State dots: green when the candle closes above POC, red below it.
+      // These are independent of the confirmed retest arrows drawn underneath.
+      for (var i = i0; i <= i1; i++) {
+        final value = poResult.poc[i];
+        final side = movingPocPriceSide(c[i].close, value);
+        if (side == 0) continue;
+        final point = Offset(xOf(i.toDouble()), yOf(value));
+        final color = side > 0
+            ? const Color(0xFF35D07F)
+            : const Color(0xFFFF6677);
+        canvas.drawCircle(
+          point,
+          3.5,
+          Paint()..color = const Color(0xFF111117),
+        );
+        canvas.drawCircle(point, 2.4, Paint()..color = color);
+      }
+
       for (final signal in poResult.signals) {
         if (signal.index < i0 || signal.index > i1) continue;
         final x = xOf(signal.index.toDouble());

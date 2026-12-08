@@ -33,6 +33,12 @@ class MovingPocResult {
   const MovingPocResult({required this.poc, required this.signals});
 }
 
+/// Returns +1 when price is above POC, -1 when below, and 0 when equal/invalid.
+int movingPocPriceSide(double price, double poc) {
+  if (!price.isFinite || !poc.isFinite || price == poc) return 0;
+  return price > poc ? 1 : -1;
+}
+
 /// Builds a rolling volume POC using the historical PO test's rules: the
 /// profile uses the latest [lookback] positive-volume candles, and each candle's
 /// volume is split evenly over the price bins touched by its high-low range.
