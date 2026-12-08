@@ -60,7 +60,7 @@ void main() {
         96,
       ];
       final candles = [
-        for (var i = 0; i < closes.length; i++) _candle(i, closes[i]),
+        for (var i = 0; i < closes.length; i++) _candle(i, closes[i].toDouble()),
       ];
       final values = rsiValues(candles, period: 7);
       expect(
