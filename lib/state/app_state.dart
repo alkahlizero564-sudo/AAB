@@ -64,6 +64,7 @@ class AppState extends ChangeNotifier {
   LOResult? loResult; // LO مستقل: تجمعات سيولة مؤكدة وسحب/استرداد المنطقة
   QuantumResult? quantumResult; // Quantum Structure: توافق الاتجاه والسيولة والهيكل
   TRResult? trResult; // TR: BOS + FVG + إعادة اختبار + Protected High/Low
+  SmcResult? smcResult; // OR: أحدث نتيجة لمؤشر SMC المستخدم في الرسم
   AlkaResult? alka; // مؤشر Alka (شموع الانعكاس عند الدعم/المقاومة و Volume Profile)
   AllResult? allR; // مؤشر ALL (دمج AAB و Alka + فلتر الشمعة الصغيرة)
   ZeroResult? zero; // مؤشر 0.1 (مصيدة سيولة + شمعة رفض)
