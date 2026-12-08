@@ -246,7 +246,7 @@ class _BacktestScreenState extends State<BacktestScreen> {
     if (v == 'pro') return 'احترافي (اتجاه + موقع + تريغر)';
     if (v == 'sweep') return 'Liquidity Sweep فقط (اختبار)';
     if (v == 'za') return 'ZA (منطق ثابت بلا مرشحات إضافية)';
-    if (v == 'rsi') return 'RSI A–E (سريع مقابل تقليدي)';
+    if (v == 'rsi') return 'RSI سريع Cutler (7)';
     return 'تصويت المؤشرات';
   }
 

@@ -10,6 +10,7 @@ import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
+import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
@@ -57,6 +58,7 @@ class ChartLayers {
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
+  bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
@@ -92,7 +94,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'an0': an0, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'or': or, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'an0': an0, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'po': po, 'lo': lo, 'quantum': quantum, 'or': or, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
@@ -101,7 +103,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); an0 = b('an0', an0); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum); or = b('or', or);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); an0 = b('an0', an0); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); po = b('po', po); lo = b('lo', lo); quantum = b('quantum', quantum); or = b('or', or);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -114,10 +116,11 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? an0, bool? aor, bool? am, bool? epro, bool? fr, bool? hh, bool? poc, bool? lo, bool? quantum, bool? or, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? an0, bool? aor, bool? am, bool? epro, bool? fr, bool? po, bool? hh, bool? poc, bool? lo, bool? quantum, bool? or, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..poc = poc ?? this.poc
+    ..po = po ?? this.po
     ..zones = zones
     ..vwap = vwap
     ..levels = levels
@@ -816,6 +819,7 @@ class _Painter extends CustomPainter {
         if (signal.index >= i0 && signal.index <= i1) latestVisibleAn0 = signal;
       }
     }
+    final poResult = L.po ? buildMovingPoc(c) : null;
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -873,6 +877,15 @@ class _Painter extends CustomPainter {
       if (visibleTrade != null) {
         hi = math.max(hi, visibleTrade.tp3);
         lo = math.min(lo, visibleTrade.tp3);
+      }
+    }
+    if (poResult != null) {
+      for (var i = i0; i <= i1; i++) {
+        final value = poResult.poc[i];
+        if (value.isFinite) {
+          hi = math.max(hi, value);
+          lo = math.min(lo, value);
+        }
       }
     }
     if (!(hi > lo)) hi = lo + 1;
@@ -1803,6 +1816,58 @@ class _Painter extends CustomPainter {
         } else {
           canvas.drawRect(r, bull ? upP : dnP);
         }
+      }
+    }
+
+    // ── PO: rolling volume POC with confirmed retest arrows.
+    if (poResult != null) {
+      final linePaint = Paint()
+        ..color = const Color(0xFF4DD0E1)
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round;
+      Offset? previousPoint;
+      for (var i = i0; i <= i1; i++) {
+        final value = poResult.poc[i];
+        if (!value.isFinite) {
+          previousPoint = null;
+          continue;
+        }
+        final point = Offset(xOf(i.toDouble()), yOf(value));
+        if (previousPoint != null) canvas.drawLine(previousPoint, point, linePaint);
+        previousPoint = point;
+      }
+
+      for (final signal in poResult.signals) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final x = xOf(signal.index.toDouble());
+        final pocY = yOf(signal.poc);
+        final offset = math.max(14.0, math.min(24.0, signal.atr / (hi - lo) * h * 0.18));
+        final rawMarkerY = signal.isBuy ? pocY + offset : pocY - offset;
+        final markerY = rawMarkerY.clamp(8.0, h - 8.0).toDouble();
+        final color = signal.isBuy
+            ? const Color(0xFF35D07F)
+            : const Color(0xFFFF6677);
+        canvas.drawLine(
+          Offset(x, pocY),
+          Offset(x, markerY),
+          Paint()
+            ..color = color.withOpacity(0.9)
+            ..strokeWidth = 1.2,
+        );
+        final arrow = Path();
+        if (signal.isBuy) {
+          arrow
+            ..moveTo(x, markerY - 6)
+            ..lineTo(x - 5, markerY + 3)
+            ..lineTo(x + 5, markerY + 3);
+        } else {
+          arrow
+            ..moveTo(x, markerY + 6)
+            ..lineTo(x - 5, markerY - 3)
+            ..lineTo(x + 5, markerY - 3);
+        }
+        arrow.close();
+        canvas.drawPath(arrow, Paint()..color = color);
       }
     }
 
