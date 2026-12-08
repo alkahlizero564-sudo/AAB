@@ -713,6 +713,14 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.tr = !layers.tr
         ),
         (
+          name: 'AN0',
+          emoji: '🛡️',
+          desc: 'EMA 21/55 + ADX/DI + سحب سيولة ثم BOS وFVG وإعادة اختبار مؤكدة بعد الإغلاق؛ دخول وإبطال وهدف إرشادي 1.5R. قد يخسر ولا يضمن عدم ضرب الوقف.',
+          health: null,
+          on: layers.an0,
+          toggle: () => layers.an0 = !layers.an0
+        ),
+        (
           name: 'Edge Algo',
           emoji: '📊',
           desc: 'مراحل السوق: تجميع/سحب سيولة/انطلاق، مع إشارات شراء وبيع ومستويات دخول ووقف و3 أهداف؛ نموذج تقريبي غير مختبر',
@@ -1026,7 +1034,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'AN0', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1038,7 +1046,7 @@ class _ChartScreenState extends State<ChartScreen> {
         const freq = <String, int>{
           'Fast': 3, 'الإجماع': 3, 'Mp': 3,
           'King': 2, 'MTF': 2, 'SM': 2, 'نجوم': 2, 'PQ': 2, 'ST': 2, 'ALL': 2, 'Alka': 2,
-          'Z': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
+          'Z': 2, 'ZA': 1, 'AN0': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
         };
         // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
         void preset(Set<String> names) {
@@ -1114,6 +1122,17 @@ class _ChartScreenState extends State<ChartScreen> {
             return result.trades.isEmpty
                 ? 'انتظار BOS + FVG + إعادة اختبار'
                 : '${result.trades.length} صفقة TR تاريخية • الأداء غير مثبت';
+          }
+          if (x.name == 'AN0') {
+            final result = st.an0Result;
+            if (result == null) return 'جاري حساب AN0…';
+            final latest = result.latest;
+            if (latest == null) return 'لا توجد إشارة؛ ينتظر اجتماع الاتجاه والسحب والكسر وإعادة الاختبار';
+            final age = st.candles.length - 1 - latest.index;
+            final when = age <= 2
+                ? 'إشارة ${latest.direction > 0 ? 'شراء' : 'بيع'} حديثة'
+                : 'آخر ${latest.direction > 0 ? 'شراء' : 'بيع'} منذ $age شمعة';
+            return '$when • دخول ${st.symbol.fmt(latest.entry)} • إبطال ${st.symbol.fmt(latest.invalidation)}';
           }
           if (x.name == 'VO') {
             final result = st.quantumResult;
@@ -2156,6 +2175,7 @@ class _ChartScreenState extends State<ChartScreen> {
               elgo: st.elgo,
               dResult: st.dResult,
               trResult: st.trResult,
+              an0Result: st.an0Result,
               loResult: st.loResult,
               quantumResult: st.quantumResult,
               smcResult: layers.or ? st.smcResult : null,

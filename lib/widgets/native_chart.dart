@@ -29,6 +29,7 @@ import '../analysis/am_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/tr_indicator.dart';
+import '../analysis/an0_indicator.dart';
 import '../analysis/z_indicator.dart' show ZResult;
 import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
@@ -51,6 +52,7 @@ class ChartLayers {
   bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
   bool tr = false; // TR: BOS + FVG + إعادة الاختبار + Protected High/Low
+  bool an0 = false; // AN0: انتقائي، شراء/بيع بعد إعادة اختبار مؤكدة
   bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
@@ -90,7 +92,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
         'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'or': or, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
+        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'an0': an0, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'lo': lo, 'quantum': quantum, 'or': or, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
         'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
         'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
         'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
@@ -99,7 +101,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum); or = b('or', or);
+    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); an0 = b('an0', an0); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); lo = b('lo', lo); quantum = b('quantum', quantum); or = b('or', or);
     alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
     km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
     pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
@@ -112,7 +114,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? aor, bool? am, bool? epro, bool? fr, bool? hh, bool? poc, bool? lo, bool? quantum, bool? or, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
+  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? an0, bool? aor, bool? am, bool? epro, bool? fr, bool? hh, bool? poc, bool? lo, bool? quantum, bool? or, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
     ..fib = fib
     ..vp = vp
     ..poc = poc ?? this.poc
@@ -129,13 +131,13 @@ class ChartLayers {
     ..elgo = elgo ?? this.elgo
     ..d = d ?? this.d
     ..tr = tr ?? this.tr
+    ..an0 = an0 ?? this.an0
     ..aor = aor ?? this.aor
     ..am = am ?? this.am
     ..epro = epro ?? this.epro
     ..fr = fr ?? this.fr
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
-    ..or = or ?? this.or
     ..or = or ?? this.or
     ..alka = alka ?? this.alka
     ..all = all ?? this.all
@@ -209,6 +211,7 @@ class NativeChart extends StatefulWidget {
   final AlgoResult? elgo;
   final DResult? dResult;
   final TRResult? trResult;
+  final AN0Result? an0Result;
   final LOResult? loResult;
   final QuantumResult? quantumResult;
   final SmcResult? smcResult;
@@ -249,6 +252,7 @@ class NativeChart extends StatefulWidget {
     this.elgo,
     this.dResult,
     this.trResult,
+    this.an0Result,
     this.loResult,
     this.quantumResult,
     this.smcResult,
@@ -499,7 +503,7 @@ class _NativeChartState extends State<NativeChart>
               painter: _Painter(widget.candles, widget.signal, widget.forecast,
                   widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
                   DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.trResult, widget.loResult, widget.quantumResult, widget.rsiMarks, widget.smcResult),
+                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.trResult, widget.loResult, widget.quantumResult, widget.rsiMarks, widget.smcResult, widget.an0Result),
             ),
           ),
         ),
@@ -590,8 +594,9 @@ class _Painter extends CustomPainter {
   final LOResult? lor;
   final QuantumResult? quantum;
   final SmcResult? smc;
+  final AN0Result? an0;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.tr, this.lor, this.quantum, this.rsim, this.smc])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.tr, this.lor, this.quantum, this.rsim, this.smc, this.an0])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -805,6 +810,12 @@ class _Painter extends CustomPainter {
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
+    AN0Signal? latestVisibleAn0;
+    if (L.an0 && an0 != null) {
+      for (final signal in an0!.signals) {
+        if (signal.index >= i0 && signal.index <= i1) latestVisibleAn0 = signal;
+      }
+    }
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -847,6 +858,11 @@ class _Painter extends CustomPainter {
           ),
         ),
       );
+    }
+    if (latestVisibleAn0 != null) {
+      final signal = latestVisibleAn0!;
+      hi = math.max(hi, math.max(signal.entry, math.max(signal.target, signal.fvgTop)));
+      lo = math.min(lo, math.min(signal.invalidation, math.min(signal.fvgBottom, signal.entry)));
     }
     if (L.lo && lor != null) {
       LiquidityTrade? visibleTrade;
@@ -3937,6 +3953,50 @@ class _Painter extends CustomPainter {
         level(latest!.tp2, 'TP2', trUp);
         level(latest!.tp3, 'TP3', trUp, width: 1.5);
         if (latest!.exitI >= 0) _txt(cv, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+      }
+    }
+
+    // AN0 — لا تظهر إلا بعد الاتجاه وسحب السيولة وBOS/FVG وإعادة الاختبار المؤكدة.
+    if (L.an0 && an0 != null) {
+      const an0Buy = Color(0xFF32D6C5), an0Sell = Color(0xFFFF806E);
+      for (final signal in an0!.signals) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final buy = signal.direction > 0;
+        final color = buy ? an0Buy : an0Sell;
+        final x = xOf(signal.index.toDouble());
+        final anchor = buy
+            ? Offset(x, yOf(c[signal.index].low) + 10)
+            : Offset(x, yOf(c[signal.index].high) - 10);
+        _loBalloon(cv, buy ? 'AN0 شراء' : 'AN0 بيع', anchor, color,
+            above: !buy, maxW: w, maxH: h);
+      }
+
+      final signal = latestVisibleAn0;
+      if (signal != null) {
+        final signalColor = signal.direction > 0 ? an0Buy : an0Sell;
+        final fromX = math.max(0.0, xOf(signal.bosIndex.toDouble()) - barW / 2).toDouble();
+        final toX = math.min(w, math.max(fromX + 2, xOf(signal.index.toDouble()) + barW / 2)).toDouble();
+        final y1 = yOf(signal.fvgTop), y2 = yOf(signal.fvgBottom);
+        final zone = Rect.fromLTRB(fromX, math.min(y1, y2), toX, math.max(y1, y2));
+        cv.drawRect(zone, Paint()..color = signalColor.withOpacity(0.09));
+        cv.drawRect(zone, Paint()..color = signalColor.withOpacity(0.48)..style = PaintingStyle.stroke);
+
+        final xStart = xOf(signal.index.toDouble());
+        final xEnd = math.min(w, math.max(xStart + 8,
+            xOf(math.min(i1, signal.index + 20).toDouble()) + barW / 2)).toDouble();
+        void level(double price, String label, Color color, {double width = 1}) {
+          if (!price.isFinite || !inY(price)) return;
+          final y = yOf(price);
+          _dashed(cv, xStart, xEnd, y,
+              Paint()..color = color.withOpacity(0.88)..strokeWidth = width,
+              dash: 4, gap: 3);
+          _txt(cv, 'AN0 $label ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
+              color: color, size: 8, bold: true, endAt: true);
+        }
+
+        level(signal.entry, 'دخول', const Color(0xFFD8DEE9));
+        level(signal.invalidation, 'إبطال', an0Sell, width: 1.4);
+        level(signal.target, 'هدف 1.5R', an0Buy, width: 1.3);
       }
     }
 

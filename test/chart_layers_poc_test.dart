@@ -21,4 +21,13 @@ void main() {
     final restored = ChartLayers()..fromJson(selected.toJson());
     expect(restored.sub, 'macd_fast');
   });
+
+  test('AN0 layer selection persists and copies independently', () {
+    final selected = ChartLayers()..an0 = true;
+    final restored = ChartLayers()..fromJson(selected.toJson());
+    expect(restored.an0, isTrue);
+    expect(restored.copyWith().an0, isTrue);
+    expect(restored.copyWith(an0: false).an0, isFalse);
+    expect(restored.an0, isTrue);
+  });
 }
