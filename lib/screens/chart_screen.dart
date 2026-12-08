@@ -649,14 +649,6 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.am = !layers.am
         ),
         (
-          name: 'AN0',
-          emoji: '🟢',
-          desc: 'AN0 تجريبي للذهب M30 فقط: تقاطع FR فوق EPRO مع صعود EPRO؛ شراء فقط، وقف 8 شموع وهدف 1R',
-          health: null,
-          on: layers.an0,
-          toggle: () => layers.an0 = !layers.an0
-        ),
-        (
           name: 'EPRO',
           emoji: '📈',
           desc: 'متوسط متكيف على الإغلاق فقط؛ إشارات التداول ستكون في المؤشر الأساسي المبني عليه',
@@ -1026,7 +1018,7 @@ class _ChartScreenState extends State<ChartScreen> {
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['AN0', 'EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
+          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['EPRO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
           ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
           ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
           ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
@@ -1038,7 +1030,7 @@ class _ChartScreenState extends State<ChartScreen> {
         const freq = <String, int>{
           'Fast': 3, 'الإجماع': 3, 'Mp': 3,
           'King': 2, 'MTF': 2, 'SM': 2, 'نجوم': 2, 'PQ': 2, 'ST': 2, 'ALL': 2, 'Alka': 2,
-          'Z': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0, 'AN0': 1,
+          'Z': 2, 'ZA': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
         };
         // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
         void preset(Set<String> names) {
@@ -1071,24 +1063,6 @@ class _ChartScreenState extends State<ChartScreen> {
             return age <= 2
                 ? 'إشارة ${latest.isBuy ? 'شراء' : 'بيع'} حديثة'
                 : 'آخر إشارة ${latest.isBuy ? 'شراء' : 'بيع'} منذ $age شمعة';
-          }
-          if (x.name == 'AN0') {
-            if (st.symbol.code != 'XAU/USD' || st.tf != '30m') {
-              return 'مخصص للذهب على فريم M30 فقط';
-            }
-            final result = st.an0Result;
-            if (result == null) return 'جاري حساب AN0…';
-            final active = result.trades.where((trade) => trade.exitIndex < 0).toList();
-            if (active.isNotEmpty) {
-              final trade = active.last;
-              return 'إشارة شراء للمراقبة • وقف ${st.symbol.fmt(trade.stop)} • هدف ${st.symbol.fmt(trade.target)}';
-            }
-            if (result.trades.isEmpty) return 'لا توجد إشارة AN0 مؤكدة ضمن البيانات';
-            final latest = result.trades.last;
-            final age = st.candles.length - 1 - latest.signalIndex;
-            return age <= 2
-                ? 'إشارة شراء حديثة • وقف ${st.symbol.fmt(latest.stop)} • هدف ${st.symbol.fmt(latest.target)}'
-                : 'آخر إعداد منذ $age شمعة • الأداء غير مضمون';
           }
           if (x.name == 'EPRO') {
             if (st.candles.length < eproInitPeriod + 1) {
@@ -1207,8 +1181,6 @@ class _ChartScreenState extends State<ChartScreen> {
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
-              : x.name == 'AN0'
-                  ? ('تجريبي • شراء فقط', AppColors.gold)
               : x.name == 'EPRO'
                   ? ('متوسط متكيف', AppColors.accent)
                   : x.name == 'AOR' || x.name == 'AM'
@@ -2169,7 +2141,6 @@ class _ChartScreenState extends State<ChartScreen> {
               elgo: st.elgo,
               dResult: st.dResult,
               trResult: st.trResult,
-              an0Result: st.an0Result,
               loResult: st.loResult,
               quantumResult: st.quantumResult,
               alka: st.alkaV,
@@ -2515,15 +2486,6 @@ class _ChartScreenState extends State<ChartScreen> {
         if (trade.i < n - 3 || trade.i >= n - 1) continue;
         if (_seenSig.add('$mk|D|${trade.i}|${trade.dir}') && !first) {
           fresh.add('D: ${trade.dir > 0 ? 'شراء' : 'بيع'} مؤكد عند ${st.symbol.fmt(trade.entry)} • وقف وهدفان ATR');
-        }
-      }
-    }
-    final an0Result = st.an0Result;
-    if (eff.an0 && an0Result != null) {
-      for (final trade in an0Result.trades) {
-        if (trade.signalIndex < n - 3 || trade.signalIndex >= n - 1) continue;
-        if (_seenSig.add('$mk|AN0|${trade.signalIndex}|BUY') && !first) {
-          fresh.add('AN0: شراء عند ${st.symbol.fmt(trade.entry)} • وقف ${st.symbol.fmt(trade.stop)} • هدف 1R');
         }
       }
     }
