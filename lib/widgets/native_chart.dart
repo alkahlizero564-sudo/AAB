@@ -28,6 +28,7 @@ import '../analysis/vote_indicator.dart';
 import '../analysis/trend_zone.dart';
 import '../analysis/aor_indicator.dart';
 import '../analysis/am_indicator.dart';
+import '../analysis/bb_signal_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/tr_indicator.dart';
@@ -50,6 +51,7 @@ class ChartLayers {
       ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool hh = false; // HH: خط مركب يجمع Zero-Lag وVolatility وPredictive
+  bool bb = false; // BB: خط واحد متحرك فوق السعر مشتق من Bollinger
   bool gf = false; // GF: EPRO + HH + FR مع كسر هيكل مؤكد ومستويات الصفقة
   bool algo =
       false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
@@ -115,6 +117,7 @@ class ChartLayers {
         'pats': pats,
         'ema': ema,
         'hh': hh,
+        'bb': bb,
         'gf': gf,
         'po': po,
         'algo': algo,
@@ -171,6 +174,7 @@ class ChartLayers {
     pats = b('pats', pats);
     ema = b('ema', ema);
     hh = b('hh', hh);
+    bb = b('bb', bb);
     gf = b('gf', gf);
     po = b('po', po);
     algo = b('algo', algo);
@@ -227,6 +231,7 @@ class ChartLayers {
           bool? epro,
           bool? fr,
           bool? hh,
+          bool? bb,
           bool? gf,
           bool? po,
           bool? poc,
@@ -255,6 +260,7 @@ class ChartLayers {
         ..pats = pats
         ..ema = ema
         ..hh = hh ?? this.hh
+        ..bb = bb ?? this.bb
         ..gf = gf ?? this.gf
         ..po = po ?? this.po
         ..algo = algo
@@ -1042,6 +1048,7 @@ class _Painter extends CustomPainter {
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
+    final bbResult = L.bb ? buildBbSignal(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -1077,6 +1084,10 @@ class _Painter extends CustomPainter {
     for (var i = i0; i <= i1; i++) {
       hi = math.max(hi, k[i].high);
       lo = math.min(lo, k[i].low);
+      if (bbResult != null && bbResult.priceLine[i].isFinite) {
+        hi = math.max(hi, bbResult.priceLine[i]);
+        lo = math.min(lo, bbResult.priceLine[i]);
+      }
     }
     if (latestVisibleAor != null) {
       hi = math.max(
@@ -3393,6 +3404,45 @@ class _Painter extends CustomPainter {
           ..strokeWidth = 2,
       );
 
+      canvas.restore();
+    }
+
+    // BB — خط واحد متحرك فوق السعر، بلا عرض للحد الأوسط أو العلوي أو السفلي.
+    if (L.bb && bbResult != null) {
+      final values = bbResult.priceLine;
+      final pathUp = Path();
+      final pathDown = Path();
+      var openUp = false, openDown = false;
+      for (var j = math.max(0, i0).toInt(); j <= i1 && j < values.length; j++) {
+        final value = values[j];
+        if (!value.isFinite) {
+          openUp = false;
+          openDown = false;
+          continue;
+        }
+        final point = Offset(xOf(j.toDouble()), yOf(value));
+        if (value >= c[j].close) {
+          if (!openUp) pathUp.moveTo(point.dx, point.dy);
+          else pathUp.lineTo(point.dx, point.dy);
+          openUp = true;
+          openDown = false;
+        } else {
+          if (!openDown) pathDown.moveTo(point.dx, point.dy);
+          else pathDown.lineTo(point.dx, point.dy);
+          openDown = true;
+          openUp = false;
+        }
+      }
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      canvas.drawPath(pathUp, Paint()
+        ..color = _up
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4);
+      canvas.drawPath(pathDown, Paint()
+        ..color = const Color(0xFFFFB84D)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4);
       canvas.restore();
     }
 
