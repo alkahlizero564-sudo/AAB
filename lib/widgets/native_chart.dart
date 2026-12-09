@@ -10,6 +10,8 @@ import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
+import '../analysis/gf_indicator.dart';
+import '../analysis/ss_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
@@ -49,12 +51,17 @@ class ChartLayers {
       ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool hh = false; // HH: خط مركب يجمع Zero-Lag وVolatility وPredictive
-  bool algo = false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
-  bool elgo = false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
+  bool gf = false; // GF: EPRO + HH + FR مع كسر هيكل مؤكد ومستويات الصفقة
+  bool ss = false; // SS: قمم/قيعان متساوية وخطوط اتجاه وإشارات اختراق
+  bool algo =
+      false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
+  bool elgo =
+      false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
   bool tr = false; // TR: BOS + FVG + إعادة الاختبار + Protected High/Low
   bool an0 = false; // AN0: انتقائي، شراء/بيع بعد إعادة اختبار مؤكدة
-  bool aor = false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
+  bool aor =
+      false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
@@ -62,11 +69,13 @@ class ChartLayers {
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
-  bool alka = false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
+  bool alka =
+      false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
   bool mp = false; // مؤشر Mp: دمج مؤشراتنا الأربعة (ALL + 0.1) — الأقوى
   bool dm = false; // مؤشر DM: خاص بالذهب (Mp مع الترند اليومي في السوق الهادئ)
-  bool star = false; // مؤشر النجوم: كل إشارات Mp مع نجوم بعدد المؤشرات الموافقة (SM و KM و ST و DM)
+  bool star =
+      false; // مؤشر النجوم: كل إشارات Mp مع نجوم بعدد المؤشرات الموافقة (SM و KM و ST و DM)
   bool st = false; // مؤشر ST: إشارات Mp عالية الثقة حسب النموذج المتعلّم
   bool km = false; // مؤشر KM: إشارات SM في السوق الهادئ (الأدق، صفقات قليلة)
   bool sm =
@@ -79,12 +88,15 @@ class ChartLayers {
   bool king = false; // مؤشر King: ذكاء اصطناعي
   bool aiak = false; // مؤشر AK: توصيات AAB في أعلى 15% حسب King
   bool q = false; // مؤشر Q: خريطة الاحتمالات للـ 12 شمعة القادمة
-  bool tz = false; // منطقة الاتجاه: خلفية خضراء (قمم وقيعان صاعدة) / حمراء (هابطة) / بدون لون (متذبذب)
+  bool tz =
+      false; // منطقة الاتجاه: خلفية خضراء (قمم وقيعان صاعدة) / حمراء (هابطة) / بدون لون (متذبذب)
   bool vote = false; // الإجماع: 5 مؤشرات أو أكثر من 7 متفقة — شراء/بيع مع نجوم
-  bool fz = false; // FZ: مناطق الفيبوناتشي (خضراء/حمراء) + شراء/بيع عند الارتداد أو الكسر
+  bool fz =
+      false; // FZ: مناطق الفيبوناتشي (خضراء/حمراء) + شراء/بيع عند الارتداد أو الكسر
   bool fast = false; // Fast: King أعلى 50% من 5m و15m و1h — إشارات كثيرة
   bool mtf = false; // King متعدد الفريمات (5m و15m و1h): علامات شراء/بيع فقط
-  bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
+  bool zz =
+      false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
@@ -93,21 +105,113 @@ class ChartLayers {
 
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
-        'fib': fib, 'vp': vp, 'poc': poc, 'zones': zones, 'vwap': vwap, 'levels': levels, 'ce': ce, 'sigs': sigs, 'fc': fc, 'pats': pats,
-        'ema': ema, 'hh': hh, 'algo': algo, 'elgo': elgo, 'd': d, 'tr': tr, 'an0': an0, 'aor': aor, 'am': am, 'epro': epro, 'fr': fr, 'po': po, 'lo': lo, 'quantum': quantum, 'or': or, 'alka': alka, 'all': all, 'mp': mp, 'dm': dm, 'star': star, 'st': st, 'km': km, 'sm': sm,
-        'zero': zero, 'vol': vol, 'sr': sr, 'lt': lt, 'pq': pq, 'king': king, 'aiak': aiak, 'q': q, 'tz': tz, 'vote': vote,
-        'fz': fz, 'fast': fast, 'mtf': mtf, 'zz': zz, 'za': za,
-        'structureDots': structureDots, 'rsiGrade7': rsiGrade7,
-        'type': type, 'sub': sub,
+        'fib': fib,
+        'vp': vp,
+        'poc': poc,
+        'zones': zones,
+        'vwap': vwap,
+        'levels': levels,
+        'ce': ce,
+        'sigs': sigs,
+        'fc': fc,
+        'pats': pats,
+        'ema': ema,
+        'hh': hh,
+        'gf': gf,
+        'ss': ss,
+        'po': po,
+        'algo': algo,
+        'elgo': elgo,
+        'd': d,
+        'tr': tr,
+        'an0': an0,
+        'aor': aor,
+        'am': am,
+        'epro': epro,
+        'fr': fr,
+        'lo': lo,
+        'quantum': quantum,
+        'or': or,
+        'alka': alka,
+        'all': all,
+        'mp': mp,
+        'dm': dm,
+        'star': star,
+        'st': st,
+        'km': km,
+        'sm': sm,
+        'zero': zero,
+        'vol': vol,
+        'sr': sr,
+        'lt': lt,
+        'pq': pq,
+        'king': king,
+        'aiak': aiak,
+        'q': q,
+        'tz': tz,
+        'vote': vote,
+        'fz': fz,
+        'fast': fast,
+        'mtf': mtf,
+        'zz': zz,
+        'za': za,
+        'structureDots': structureDots,
+        'rsiGrade7': rsiGrade7,
+        'type': type,
+        'sub': sub,
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
-    fib = b('fib', fib); vp = b('vp', vp); poc = b('poc', poc); zones = b('zones', zones); vwap = b('vwap', vwap); levels = b('levels', levels);
-    ce = b('ce', ce); sigs = b('sigs', sigs); fc = b('fc', fc); pats = b('pats', pats); ema = b('ema', ema); hh = b('hh', hh); algo = b('algo', algo); elgo = b('elgo', elgo); d = b('d', d); tr = b('tr', tr); an0 = b('an0', an0); aor = b('aor', aor); am = b('am', am); epro = b('epro', epro); fr = b('fr', b('xpro', fr)); po = b('po', po); lo = b('lo', lo); quantum = b('quantum', quantum); or = b('or', or);
-    alka = b('alka', alka); all = b('all', all); mp = b('mp', mp); dm = b('dm', dm); star = b('star', star); st = b('st', st);
-    km = b('km', km); sm = b('sm', sm); zero = b('zero', zero); vol = b('vol', vol); sr = b('sr', sr); lt = b('lt', lt);
-    pq = b('pq', pq); king = b('king', king); aiak = b('aiak', aiak); q = b('q', q); tz = b('tz', tz); vote = b('vote', vote);
-    fz = b('fz', fz); fast = b('fast', fast); mtf = b('mtf', mtf); zz = b('zz', zz); za = b('za', za);
+    fib = b('fib', fib);
+    vp = b('vp', vp);
+    poc = b('poc', poc);
+    zones = b('zones', zones);
+    vwap = b('vwap', vwap);
+    levels = b('levels', levels);
+    ce = b('ce', ce);
+    sigs = b('sigs', sigs);
+    fc = b('fc', fc);
+    pats = b('pats', pats);
+    ema = b('ema', ema);
+    hh = b('hh', hh);
+    gf = b('gf', gf);
+    ss = b('ss', ss);
+    po = b('po', po);
+    algo = b('algo', algo);
+    elgo = b('elgo', elgo);
+    d = b('d', d);
+    tr = b('tr', tr);
+    an0 = b('an0', an0);
+    aor = b('aor', aor);
+    am = b('am', am);
+    epro = b('epro', epro);
+    fr = b('fr', b('xpro', fr));
+    lo = b('lo', lo);
+    quantum = b('quantum', quantum);
+    or = b('or', or);
+    alka = b('alka', alka);
+    all = b('all', all);
+    mp = b('mp', mp);
+    dm = b('dm', dm);
+    star = b('star', star);
+    st = b('st', st);
+    km = b('km', km);
+    sm = b('sm', sm);
+    zero = b('zero', zero);
+    vol = b('vol', vol);
+    sr = b('sr', sr);
+    lt = b('lt', lt);
+    pq = b('pq', pq);
+    king = b('king', king);
+    aiak = b('aiak', aiak);
+    q = b('q', q);
+    tz = b('tz', tz);
+    vote = b('vote', vote);
+    fz = b('fz', fz);
+    fast = b('fast', fast);
+    mtf = b('mtf', mtf);
+    zz = b('zz', zz);
+    za = b('za', za);
     structureDots = b('structureDots', structureDots);
     // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
     rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
@@ -116,59 +220,88 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith({bool? sigs, bool? elgo, bool? d, bool? tr, bool? an0, bool? aor, bool? am, bool? epro, bool? fr, bool? po, bool? hh, bool? poc, bool? lo, bool? quantum, bool? or, bool? alka, bool? all, bool? zero, bool? mp, bool? sm, bool? km, bool? dm, bool? st, bool? star}) => ChartLayers()
-    ..fib = fib
-    ..vp = vp
-    ..poc = poc ?? this.poc
-    ..po = po ?? this.po
-    ..zones = zones
-    ..vwap = vwap
-    ..levels = levels
-    ..ce = ce
-    ..sigs = sigs ?? this.sigs
-    ..fc = fc
-    ..pats = pats
-    ..ema = ema
-    ..hh = hh ?? this.hh
-    ..algo = algo
-    ..elgo = elgo ?? this.elgo
-    ..d = d ?? this.d
-    ..tr = tr ?? this.tr
-    ..an0 = an0 ?? this.an0
-    ..aor = aor ?? this.aor
-    ..am = am ?? this.am
-    ..epro = epro ?? this.epro
-    ..fr = fr ?? this.fr
-    ..lo = lo ?? this.lo
-    ..quantum = quantum ?? this.quantum
-    ..or = or ?? this.or
-    ..alka = alka ?? this.alka
-    ..all = all ?? this.all
-    ..zero = zero ?? this.zero
-    ..mp = mp ?? this.mp
-    ..sm = sm ?? this.sm
-    ..km = km ?? this.km
-    ..dm = dm ?? this.dm
-    ..st = st ?? this.st
-    ..star = star ?? this.star
-    ..vol = vol
-    ..sr = sr
-    ..lt = lt
-    ..pq = pq
-    ..king = king
-    ..aiak = aiak
-    ..q = q
-    ..mtf = mtf
-    ..fast = fast
-    ..fz = fz
-    ..vote = vote
-    ..zz = zz
-    ..za = za
-    ..structureDots = structureDots
-    ..rsiGrade7 = rsiGrade7
-    ..tz = tz
-    ..type = type
-    ..sub = sub;
+  ChartLayers copyWith(
+          {bool? sigs,
+          bool? elgo,
+          bool? d,
+          bool? tr,
+          bool? an0,
+          bool? aor,
+          bool? am,
+          bool? epro,
+          bool? fr,
+          bool? hh,
+          bool? gf,
+          bool? ss,
+          bool? po,
+          bool? poc,
+          bool? lo,
+          bool? quantum,
+          bool? or,
+          bool? alka,
+          bool? all,
+          bool? zero,
+          bool? mp,
+          bool? sm,
+          bool? km,
+          bool? dm,
+          bool? st,
+          bool? star}) =>
+      ChartLayers()
+        ..fib = fib
+        ..vp = vp
+        ..poc = poc ?? this.poc
+        ..zones = zones
+        ..vwap = vwap
+        ..levels = levels
+        ..ce = ce
+        ..sigs = sigs ?? this.sigs
+        ..fc = fc
+        ..pats = pats
+        ..ema = ema
+        ..hh = hh ?? this.hh
+        ..gf = gf ?? this.gf
+        ..ss = ss ?? this.ss
+        ..po = po ?? this.po
+        ..algo = algo
+        ..elgo = elgo ?? this.elgo
+        ..d = d ?? this.d
+        ..tr = tr ?? this.tr
+        ..an0 = an0 ?? this.an0
+        ..aor = aor ?? this.aor
+        ..am = am ?? this.am
+        ..epro = epro ?? this.epro
+        ..fr = fr ?? this.fr
+        ..lo = lo ?? this.lo
+        ..quantum = quantum ?? this.quantum
+        ..or = or ?? this.or
+        ..alka = alka ?? this.alka
+        ..all = all ?? this.all
+        ..zero = zero ?? this.zero
+        ..mp = mp ?? this.mp
+        ..sm = sm ?? this.sm
+        ..km = km ?? this.km
+        ..dm = dm ?? this.dm
+        ..st = st ?? this.st
+        ..star = star ?? this.star
+        ..vol = vol
+        ..sr = sr
+        ..lt = lt
+        ..pq = pq
+        ..king = king
+        ..aiak = aiak
+        ..q = q
+        ..mtf = mtf
+        ..fast = fast
+        ..fz = fz
+        ..vote = vote
+        ..zz = zz
+        ..za = za
+        ..structureDots = structureDots
+        ..rsiGrade7 = rsiGrade7
+        ..tz = tz
+        ..type = type
+        ..sub = sub;
 }
 
 /// ألوان مؤشر 0.1: أزرق للصعود وأصفر للهبوط.
@@ -195,12 +328,12 @@ double _niceStep(double raw) {
   final m = f <= 1
       ? 1.0
       : f <= 2
-      ? 2.0
-      : f <= 2.5
-      ? 2.5
-      : f <= 5
-      ? 5.0
-      : 10.0;
+          ? 2.0
+          : f <= 2.5
+              ? 2.5
+              : f <= 5
+                  ? 5.0
+                  : 10.0;
   return m * e;
 }
 
@@ -213,6 +346,8 @@ class NativeChart extends StatefulWidget {
   final AlgoResult? algo;
   final AlgoResult? elgo;
   final DResult? dResult;
+  final GfResult? gfResult;
+  final SsResult? ssResult;
   final TRResult? trResult;
   final AN0Result? an0Result;
   final LOResult? loResult;
@@ -244,7 +379,7 @@ class NativeChart extends StatefulWidget {
   final String tf;
   final ChartLayers layers;
   final ValueChanged<int?>?
-  onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
+      onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
   final Listenable? repaint; // يعيد الرسم فوراً مع كل سعر لحظي
   const NativeChart({
     super.key,
@@ -254,6 +389,8 @@ class NativeChart extends StatefulWidget {
     this.algo,
     this.elgo,
     this.dResult,
+    this.gfResult,
+    this.ssResult,
     this.trResult,
     this.an0Result,
     this.loResult,
@@ -342,18 +479,17 @@ class _NativeChartState extends State<NativeChart>
       });
     };
     // رجوع ناعم لآخر سعر (نقرتان أو زر "آخر سعر")
-    _home =
-        AnimationController(
-          vsync: this,
-          duration: const Duration(milliseconds: 380),
-        )..addListener(() {
-          final t = Curves.easeOutCubic.transform(_home.value);
-          setState(() {
-            shift = _hs0 + (_hs1 - _hs0) * t;
-            visible = _hv0 + (_hv1 - _hv0) * t;
-            yZoom = _hy0 + (_hy1 - _hy0) * t;
-          });
+    _home = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 380),
+    )..addListener(() {
+        final t = Curves.easeOutCubic.transform(_home.value);
+        setState(() {
+          shift = _hs0 + (_hs1 - _hs0) * t;
+          visible = _hv0 + (_hv1 - _hv0) * t;
+          yZoom = _hy0 + (_hy1 - _hy0) * t;
         });
+      });
     // تحديث العدّاد التنازلي لإغلاق الشمعة كل ثانية
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted && cross == null) setState(() {});
@@ -467,13 +603,18 @@ class _NativeChartState extends State<NativeChart>
                   final right0 = n - 1 - shift;
                   final left0 = right0 - visible + 1;
                   final idxF = left0 + fx / barW0 - 0.5;
-                  visible = (_baseVisible / d.horizontalScale).clamp(20.0, 320.0).toDouble();
+                  visible = (_baseVisible / d.horizontalScale)
+                      .clamp(20.0, 320.0)
+                      .toDouble();
                   final bw = _chartW / visible;
                   final left1 = idxF - fx / bw + 0.5;
                   shift = n - 1 - (left1 + visible - 1);
-                  if (d.verticalScale > 0 && (d.verticalScale - 1).abs() > 0.15 &&
+                  if (d.verticalScale > 0 &&
+                      (d.verticalScale - 1).abs() > 0.15 &&
                       (d.horizontalScale - 1).abs() < 0.05) {
-                    yZoom = (_baseYZoom / d.verticalScale).clamp(0.2, 6.0).toDouble();
+                    yZoom = (_baseYZoom / d.verticalScale)
+                        .clamp(0.2, 6.0)
+                        .toDouble();
                   }
                 }
                 final barW = _chartW / visible;
@@ -496,17 +637,62 @@ class _NativeChartState extends State<NativeChart>
               if (cross != null) setState(() => _setCross(null));
             },
             onLongPressStart: (d) => setState(() => _setCross(d.localPosition)),
-            onLongPressMoveUpdate: (d) => setState(() => _setCross(d.localPosition)),
+            onLongPressMoveUpdate: (d) =>
+                setState(() => _setCross(d.localPosition)),
             onDoubleTap: () {
               setState(() => _setCross(null));
               _goHome(resetZoom: true);
             },
             child: CustomPaint(
               size: Size.infinite,
-              painter: _Painter(widget.candles, widget.signal, widget.forecast,
-                  widget.sym, widget.tf, visible, shift, cross, widget.layers, yZoom,
-                  DateTime.now().toUtc(), widget.algo,
-                  widget.repaint == null ? _smTick : Listenable.merge([widget.repaint, _smTick]), widget.alka, widget.allR, widget.zero, widget.mpR, widget.smR, widget.kmR, widget.dmR, widget.stR, widget.starR, widget.ltR, _sm, widget.pqR, widget.kingR, widget.akR, widget.qR, widget.mtfR, widget.fastR, widget.fzR, widget.voteR, widget.zMarks, widget.zRes, widget.zaMarks, widget.elgo, widget.dResult, widget.trResult, widget.loResult, widget.quantumResult, widget.rsiMarks, widget.smcResult, widget.an0Result),
+              painter: _Painter(
+                  widget.candles,
+                  widget.signal,
+                  widget.forecast,
+                  widget.sym,
+                  widget.tf,
+                  visible,
+                  shift,
+                  cross,
+                  widget.layers,
+                  yZoom,
+                  DateTime.now().toUtc(),
+                  widget.algo,
+                  widget.repaint == null
+                      ? _smTick
+                      : Listenable.merge([widget.repaint, _smTick]),
+                  widget.alka,
+                  widget.allR,
+                  widget.zero,
+                  widget.mpR,
+                  widget.smR,
+                  widget.kmR,
+                  widget.dmR,
+                  widget.stR,
+                  widget.starR,
+                  widget.ltR,
+                  _sm,
+                  widget.pqR,
+                  widget.kingR,
+                  widget.akR,
+                  widget.qR,
+                  widget.mtfR,
+                  widget.fastR,
+                  widget.fzR,
+                  widget.voteR,
+                  widget.zMarks,
+                  widget.zRes,
+                  widget.zaMarks,
+                  widget.elgo,
+                  widget.dResult,
+                  widget.trResult,
+                  widget.loResult,
+                  widget.quantumResult,
+                  widget.rsiMarks,
+                  widget.smcResult,
+                  widget.an0Result,
+                  widget.gfResult,
+                  widget.ssResult),
             ),
           ),
         ),
@@ -517,16 +703,19 @@ class _NativeChartState extends State<NativeChart>
             bottom: _Painter.timeH + 8,
             child: Material(
               color: AppColors.card.withOpacity(0.92),
-              shape: const StadiumBorder(side: BorderSide(color: AppColors.border)),
+              shape: const StadiumBorder(
+                  side: BorderSide(color: AppColors.border)),
               child: InkWell(
                 customBorder: const StadiumBorder(),
                 onTap: () => _goHome(),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text('آخر سعر', style: TextStyle(color: AppColors.text, fontSize: 11)),
+                    Text('آخر سعر',
+                        style: TextStyle(color: AppColors.text, fontSize: 11)),
                     SizedBox(width: 4),
-                    Icon(Icons.keyboard_double_arrow_right, size: 16, color: AppColors.accent),
+                    Icon(Icons.keyboard_double_arrow_right,
+                        size: 16, color: AppColors.accent),
                   ]),
                 ),
               ),
@@ -539,7 +728,8 @@ class _NativeChartState extends State<NativeChart>
             bottom: _Painter.timeH + 8,
             child: Material(
               color: AppColors.card.withOpacity(0.92),
-              shape: const CircleBorder(side: BorderSide(color: AppColors.border)),
+              shape:
+                  const CircleBorder(side: BorderSide(color: AppColors.border)),
               child: InkWell(
                 customBorder: const CircleBorder(),
                 onTap: () => setState(() => _setCross(null)),
@@ -593,13 +783,47 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zam;
   final List<ChartMark>? rsim;
   final DResult? dr;
+  final GfResult? gf;
   final TRResult? tr;
   final LOResult? lor;
   final QuantumResult? quantum;
   final SmcResult? smc;
   final AN0Result? an0;
+  final SsResult? ss;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
-      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint, [this.ak, this.ar, this.zr, this.mr, this.smr, this.kmr, this.dmr, this.str, this.starr, this.ltr, this.sm, this.pqr, this.kingr, this.akr, this.qr, this.mtfr, this.fastr, this.fzr, this.voter, this.zm, this.zres, this.zam, this.eg, this.dr, this.tr, this.lor, this.quantum, this.rsim, this.smc, this.an0])
+      this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
+      [this.ak,
+      this.ar,
+      this.zr,
+      this.mr,
+      this.smr,
+      this.kmr,
+      this.dmr,
+      this.str,
+      this.starr,
+      this.ltr,
+      this.sm,
+      this.pqr,
+      this.kingr,
+      this.akr,
+      this.qr,
+      this.mtfr,
+      this.fastr,
+      this.fzr,
+      this.voter,
+      this.zm,
+      this.zres,
+      this.zam,
+      this.eg,
+      this.dr,
+      this.tr,
+      this.lor,
+      this.quantum,
+      this.rsim,
+      this.smc,
+      this.an0,
+      this.gf,
+      this.ss])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -610,7 +834,10 @@ class _Painter extends CustomPainter {
       al!.trend.length >= c.length - 3;
 
   bool get _elgoOn =>
-      L.elgo && eg != null && eg!.trend.length <= c.length && eg!.trend.length >= c.length - 3;
+      L.elgo &&
+      eg != null &&
+      eg!.trend.length <= c.length &&
+      eg!.trend.length >= c.length - 3;
 
   // ألوان AAB Algo حسب الاتجاه وقوته
   static const _algoUp = [
@@ -628,11 +855,11 @@ class _Painter extends CustomPainter {
 
   /// علامات النجوم: «ضغط» و«قاع أعلى»/«قمة أدنى» و«+» للإشارة الإضافية
   String _starTag(StarResult r, int i, int d, bool extra) => [
-    if (r.isHot(i, d)) 'ضغط',
-    if (r.isHeld(i, d)) d > 0 ? 'قاع أعلى' : 'قمة أدنى',
-    if (r.isNear(i, d)) 'ممتاز',
-    if (extra) '+',
-  ].join(' ');
+        if (r.isHot(i, d)) 'ضغط',
+        if (r.isHeld(i, d)) d > 0 ? 'قاع أعلى' : 'قمة أدنى',
+        if (r.isNear(i, d)) 'ممتاز',
+        if (extra) '+',
+      ].join(' ');
 
   void _txt(
     Canvas cv,
@@ -688,7 +915,10 @@ class _Painter extends CustomPainter {
     final tp = TextPainter(
       text: TextSpan(
         text: label,
-        style: TextStyle(fontFamily: chartFont, color: Colors.white, fontSize: 8.5,
+        style: TextStyle(
+            fontFamily: chartFont,
+            color: Colors.white,
+            fontSize: 8.5,
             fontWeight: FontWeight.w800),
       ),
       textDirection: TextDirection.ltr,
@@ -696,19 +926,29 @@ class _Painter extends CustomPainter {
     const px = 7.0, py = 3.5, pointer = 5.0;
     final width = tp.width + px * 2;
     final height = tp.height + py * 2;
-    final left = (anchor.dx - width / 2).clamp(1.0, math.max(1.0, maxW - width - 1)).toDouble();
+    final left = (anchor.dx - width / 2)
+        .clamp(1.0, math.max(1.0, maxW - width - 1))
+        .toDouble();
     final top = (above ? anchor.dy - height - pointer : anchor.dy + pointer)
-        .clamp(1.0, math.max(1.0, maxH - height - pointer - 1)).toDouble();
+        .clamp(1.0, math.max(1.0, maxH - height - pointer - 1))
+        .toDouble();
     final rect = Rect.fromLTWH(left, top, width, height);
-    cv.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)), Paint()..color = color);
+    cv.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(6)),
+        Paint()..color = color);
     final cx = anchor.dx.clamp(left + 8, left + width - 8).toDouble();
     final tail = Path();
     if (above) {
-      tail..moveTo(cx - 4, rect.bottom - 1)..lineTo(anchor.dx, math.min(maxH - 1, rect.bottom + pointer))
-          ..lineTo(cx + 4, rect.bottom - 1)..close();
+      tail
+        ..moveTo(cx - 4, rect.bottom - 1)
+        ..lineTo(anchor.dx, math.min(maxH - 1, rect.bottom + pointer))
+        ..lineTo(cx + 4, rect.bottom - 1)
+        ..close();
     } else {
-      tail..moveTo(cx - 4, rect.top + 1)..lineTo(anchor.dx, math.max(1, rect.top - pointer))
-          ..lineTo(cx + 4, rect.top + 1)..close();
+      tail
+        ..moveTo(cx - 4, rect.top + 1)
+        ..lineTo(anchor.dx, math.max(1, rect.top - pointer))
+        ..lineTo(cx + 4, rect.top + 1)
+        ..close();
     }
     cv.drawPath(tail, Paint()..color = color);
     tp.paint(cv, Offset(left + px, top + py));
@@ -813,6 +1053,12 @@ class _Painter extends CustomPainter {
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
+    GfSignal? latestVisibleGf;
+    if (L.gf && gf != null) {
+      for (final signal in gf!.signals) {
+        if (signal.i <= i1 && signal.entryIndex >= i0) latestVisibleGf = signal;
+      }
+    }
     AN0Signal? latestVisibleAn0;
     if (L.an0 && an0 != null) {
       for (final signal in an0!.signals) {
@@ -830,8 +1076,10 @@ class _Painter extends CustomPainter {
     }
     final zaProfile = zaProfileForTimeframe(tf);
     final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
-    final zaEma20 = L.za ? ema(zaClose, zaProfile.triggerEmaPeriod) : <double>[];
-    final zaEma50 = L.za ? ema(zaClose, zaProfile.directionEmaPeriod) : <double>[];
+    final zaEma20 =
+        L.za ? ema(zaClose, zaProfile.triggerEmaPeriod) : <double>[];
+    final zaEma50 =
+        L.za ? ema(zaClose, zaProfile.directionEmaPeriod) : <double>[];
 
     // الشموع المعروضة: عادية أو Heikin Ashi
     final k = L.type == 'ha' ? _heikin() : c;
@@ -865,8 +1113,36 @@ class _Painter extends CustomPainter {
     }
     if (latestVisibleAn0 != null) {
       final signal = latestVisibleAn0!;
-      hi = math.max(hi, math.max(signal.entry, math.max(signal.target, signal.fvgTop)));
-      lo = math.min(lo, math.min(signal.invalidation, math.min(signal.fvgBottom, signal.entry)));
+      hi = math.max(
+          hi, math.max(signal.entry, math.max(signal.target, signal.fvgTop)));
+      lo = math.min(
+          lo,
+          math.min(
+              signal.invalidation, math.min(signal.fvgBottom, signal.entry)));
+    }
+    if (latestVisibleGf != null) {
+      final trade = latestVisibleGf!;
+      for (final price in [
+        trade.entry,
+        trade.stop,
+        trade.target1,
+        trade.target2,
+        trade.target3,
+      ]) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
+      }
+    }
+    if (L.ss && ss != null) {
+      final visibleRight = math.max(i1.toDouble(), rightIdx);
+      for (final line in ss!.lines) {
+        if (line.endIndex < i0 || line.firstIndex > i1) continue;
+        final from = math.max(i0, line.firstIndex).toDouble();
+        final to = math.min(visibleRight, line.endIndex.toDouble());
+        if (to < from) continue;
+        hi = math.max(hi, math.max(line.priceAt(from), line.priceAt(to)));
+        lo = math.min(lo, math.min(line.priceAt(from), line.priceAt(to)));
+      }
     }
     if (L.lo && lor != null) {
       LiquidityTrade? visibleTrade;
@@ -943,8 +1219,8 @@ class _Painter extends CustomPainter {
       Color colOf(int v) => v > 0
           ? const Color(0xFF00C853)
           : v < 0
-          ? const Color(0xFFFF8A3D)
-          : const Color(0xFF9E9EAE);
+              ? const Color(0xFFFF8A3D)
+              : const Color(0xFF9E9EAE);
       final chs = futureChannels(c);
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
@@ -981,8 +1257,7 @@ class _Painter extends CustomPainter {
         );
         // ◆ عند بداية الترند
         final px0 = xOf(a0.toDouble()),
-            py0 =
-                yOf(ch.dir > 0 ? c[a0].low : c[a0].high) +
+            py0 = yOf(ch.dir > 0 ? c[a0].low : c[a0].high) +
                 (ch.dir > 0 ? 9 : -9);
         final dm = Path()
           ..moveTo(px0, py0 - 5)
@@ -1005,9 +1280,8 @@ class _Painter extends CustomPainter {
             ),
             textDirection: TextDirection.rtl,
           )..layout();
-          final ty = (yb(0) - t.height / 2)
-              .clamp(2.0, h - t.height - 4)
-              .toDouble();
+          final ty =
+              (yb(0) - t.height / 2).clamp(2.0, h - t.height - 4).toDouble();
           final r = Rect.fromLTWH(
             w - t.width - 14,
             ty - 2,
@@ -1026,8 +1300,8 @@ class _Painter extends CustomPainter {
       final txt = now > 0
           ? 'السوق صاعد'
           : now < 0
-          ? 'السوق هابط'
-          : 'السوق متذبذب';
+              ? 'السوق هابط'
+              : 'السوق متذبذب';
       final col = colOf(now);
       final tpn = TextPainter(
         text: TextSpan(
@@ -1336,8 +1610,8 @@ class _Painter extends CustomPainter {
         final col = k.kind == 'vp'
             ? const Color(0xFFA06BFF)
             : k.kind == 'session'
-            ? const Color(0xFF4FC3F7)
-            : AppColors.muted;
+                ? const Color(0xFF4FC3F7)
+                : AppColors.muted;
         final y = yOf(k.price);
         _dashed(
           canvas,
@@ -1453,8 +1727,8 @@ class _Painter extends CustomPainter {
       Color col(int i) => rd[i] > 0
           ? const Color(0xFF00C853)
           : rd[i] < 0
-          ? const Color(0xFFFF1744)
-          : AppColors.muted;
+              ? const Color(0xFFFF1744)
+              : AppColors.muted;
       for (var i = math.max(i0, 1); i <= i1; i++) {
         final top = rib.first[i],
             bot = rib.last[i],
@@ -1597,8 +1871,8 @@ class _Painter extends CustomPainter {
       Color bandColor(int state) => state > 0
           ? const Color(0xFF27D6A0)
           : state < 0
-          ? const Color(0xFFFF657A)
-          : const Color(0xFF9AA4B2);
+              ? const Color(0xFFFF657A)
+              : const Color(0xFF9AA4B2);
       for (var i = math.max(firstBand + 1, i0).toInt(); i <= i1; i++) {
         final mid0 = mids[i - 1], mid1 = mids[i];
         final a0 = atrs[i - 1], a1 = atrs[i];
@@ -1609,8 +1883,7 @@ class _Painter extends CustomPainter {
             !mid0.isFinite ||
             !mid1.isFinite ||
             !a0.isFinite ||
-            !a1.isFinite)
-          continue;
+            !a1.isFinite) continue;
         final x0 = xOf((i - 1).toDouble()), x1 = xOf(i.toDouble());
         final width0 = a0 * 0.75, width1 = a1 * 0.75;
         final fill = Path()
@@ -1710,7 +1983,8 @@ class _Painter extends CustomPainter {
           final sweptHigh = bar.high > rangeHigh && bar.close <= rangeHigh;
           final sweptLow = bar.low < rangeLow && bar.close >= rangeLow;
           final breakout = bar.close > rangeHigh || bar.close < rangeLow;
-          final compressed = avgRange > 0 && (rangeHigh - rangeLow) <= avgRange * 5.0;
+          final compressed =
+              avgRange > 0 && (rangeHigh - rangeLow) <= avgRange * 5.0;
           final phase = (sweptHigh || sweptLow)
               ? 1
               : breakout
@@ -1735,8 +2009,12 @@ class _Painter extends CustomPainter {
                   : phase == 1
                       ? 'سحب سيولة'
                       : (bar.close > rangeHigh ? 'انطلاق صاعد' : 'انطلاق هابط');
-              _txt(canvas, label, Offset(x - 20, 6), color: color, size: 8, bold: true,
-                  bg: const Color(0xCC111117), rtl: true);
+              _txt(canvas, label, Offset(x - 20, 6),
+                  color: color,
+                  size: 8,
+                  bold: true,
+                  bg: const Color(0xCC111117),
+                  rtl: true);
             }
           }
           prevPhase = phase;
@@ -1829,9 +2107,8 @@ class _Painter extends CustomPainter {
         if (!previousPoc.isFinite || !currentPoc.isFinite || side == 0) {
           continue;
         }
-        final color = side > 0
-            ? const Color(0xFF35D07F)
-            : const Color(0xFFFF6677);
+        final color =
+            side > 0 ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
         canvas.drawLine(
           Offset(xOf((i - 1).toDouble()), yOf(previousPoc)),
           Offset(xOf(i.toDouble()), yOf(currentPoc)),
@@ -1846,12 +2123,12 @@ class _Painter extends CustomPainter {
         if (signal.index < i0 || signal.index > i1) continue;
         final x = xOf(signal.index.toDouble());
         final pocY = yOf(signal.poc);
-        final offset = math.max(14.0, math.min(24.0, signal.atr / (hi - lo) * h * 0.18));
+        final offset =
+            math.max(14.0, math.min(24.0, signal.atr / (hi - lo) * h * 0.18));
         final rawMarkerY = signal.isBuy ? pocY + offset : pocY - offset;
         final markerY = rawMarkerY.clamp(8.0, h - 8.0).toDouble();
-        final color = signal.isBuy
-            ? const Color(0xFF35D07F)
-            : const Color(0xFFFF6677);
+        final color =
+            signal.isBuy ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
         canvas.drawLine(
           Offset(x, pocY),
           Offset(x, markerY),
@@ -1886,9 +2163,8 @@ class _Painter extends CustomPainter {
         final markerY = (signal.isBuy ? pocY - 28 : pocY + 28)
             .clamp(8.0, h - 8.0)
             .toDouble();
-        final color = signal.isBuy
-            ? const Color(0xFF35D07F)
-            : const Color(0xFFFF6677);
+        final color =
+            signal.isBuy ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
 
         final diamond = Path()
           ..moveTo(x, markerY - 5)
@@ -1915,7 +2191,8 @@ class _Painter extends CustomPainter {
         final badgeHeight = text.height + 4;
         var badgeX = x + 7;
         if (badgeX + badgeWidth > w - 3) badgeX = x - badgeWidth - 7;
-        badgeX = badgeX.clamp(2.0, math.max(2.0, w - badgeWidth - 2)).toDouble();
+        badgeX =
+            badgeX.clamp(2.0, math.max(2.0, w - badgeWidth - 2)).toDouble();
         final badgeY = (markerY - badgeHeight / 2)
             .clamp(4.0, math.max(4.0, h - badgeHeight - 4))
             .toDouble();
@@ -2077,9 +2354,8 @@ class _Painter extends CustomPainter {
           ..lineTo(xOf(i.toDouble()), yOf(slow1))
           ..lineTo(xOf((i - 1).toDouble()), yOf(slow0))
           ..close();
-        final color = fast1 >= slow1
-            ? const Color(0xFF27D6A0)
-            : const Color(0xFFFF657A);
+        final color =
+            fast1 >= slow1 ? const Color(0xFF27D6A0) : const Color(0xFFFF657A);
         canvas.drawPath(fill, Paint()..color = color.withOpacity(0.12));
       }
       void drawZaEma(List<double> values, Color color, double width) {
@@ -2172,9 +2448,8 @@ class _Painter extends CustomPainter {
         final bar = c[latestIndex];
         final atrNow = _zaAtrAt(latestIndex);
         final entry = bar.close;
-        final stop = m.bias > 0
-            ? bar.low - atrNow * 0.1
-            : bar.high + atrNow * 0.1;
+        final stop =
+            m.bias > 0 ? bar.low - atrNow * 0.1 : bar.high + atrNow * 0.1;
         final risk = (entry - stop).abs();
         if (atrNow.isFinite && atrNow > 0 && risk.isFinite && risk > 0) {
           final target = entry + m.bias * risk * 1.5;
@@ -2218,31 +2493,30 @@ class _Painter extends CustomPainter {
 
       // لوحة حالة صغيرة مستقلة عن لوحة هيكل السوق العامة.
       final closedIndex = math.max(0, c.length - 2).toInt();
-      final gateReady =
-          closedIndex >= zaProfile.directionSlopeBars &&
+      final gateReady = closedIndex >= zaProfile.directionSlopeBars &&
           zaEma50[closedIndex].isFinite &&
           zaEma50[closedIndex - zaProfile.directionSlopeBars].isFinite;
       final trend = !gateReady
           ? 0
           : c[closedIndex].close > zaEma50[closedIndex] &&
-                zaEma50[closedIndex] >
-                    zaEma50[closedIndex - zaProfile.directionSlopeBars]
-          ? 1
-          : c[closedIndex].close < zaEma50[closedIndex] &&
-                zaEma50[closedIndex] <
-                    zaEma50[closedIndex - zaProfile.directionSlopeBars]
-          ? -1
-          : 0;
+                  zaEma50[closedIndex] >
+                      zaEma50[closedIndex - zaProfile.directionSlopeBars]
+              ? 1
+              : c[closedIndex].close < zaEma50[closedIndex] &&
+                      zaEma50[closedIndex] <
+                          zaEma50[closedIndex - zaProfile.directionSlopeBars]
+                  ? -1
+                  : 0;
       final trendText = trend > 0
           ? 'صاعد'
           : trend < 0
-          ? 'هابط'
-          : 'غير متوافق';
+              ? 'هابط'
+              : 'غير متوافق';
       final trendColor = trend > 0
           ? const Color(0xFF27D6A0)
           : trend < 0
-          ? const Color(0xFFFF657A)
-          : const Color(0xFF9AA4B2);
+              ? const Color(0xFFFF657A)
+              : const Color(0xFF9AA4B2);
       final panel = Rect.fromLTWH(8, 27, 176, 55);
       canvas.drawRRect(
         RRect.fromRectAndRadius(panel, const Radius.circular(7)),
@@ -2357,7 +2631,9 @@ class _Painter extends CustomPainter {
       }
     }
 
-    if (f != null) _paintForecast(canvas, w, h, barW, xOf, yOf, inY, i0, i1);
+    if (f != null) {
+      _paintForecast(canvas, w, h, barW, xOf, yOf, inY, i0, i1, rightIdx);
+    }
     if (L.alka && ak != null) {
       _paintTagged(
         canvas,
@@ -2431,11 +2707,10 @@ class _Painter extends CustomPainter {
       const order = ['Mp', 'SM', 'ST', 'DM', 'KM'];
       // ST يُظهر درجة ثقته بعد الأسماء (مثل "Mp·ST 58%")
       String nameOf(List<String> t, int i) {
-        final j =
-            (List.of(
-                  t,
-                )..sort((x, y) => order.indexOf(x).compareTo(order.indexOf(y))))
-                .join('·');
+        final j = (List.of(
+          t,
+        )..sort((x, y) => order.indexOf(x).compareTo(order.indexOf(y))))
+            .join('·');
         final cf = t.contains('ST') ? str?.conf[i] : null;
         return cf == null ? j : '$j ${(cf * 100).round()}%';
       }
@@ -2607,9 +2882,8 @@ class _Painter extends CustomPainter {
       final smKeys = {
         for (final x in smr?.signals ?? const <PastSignal>[]) (x.i, x.dir),
       };
-      final stK = starr == null
-          ? const <(int, int)>{}
-          : starr!.stars.keys.toSet();
+      final stK =
+          starr == null ? const <(int, int)>{} : starr!.stars.keys.toSet();
       bool inStars(PastSignal sg) => stK.contains((sg.i, sg.dir));
       _paintTagged(
         canvas,
@@ -2626,7 +2900,10 @@ class _Painter extends CustomPainter {
         null,
         tagPer: [
           for (final sg in r.signals)
-            'PQ${starr != null && inStars(sg) ? ' ${_starTag(starr!, sg.i, sg.dir, false)}' : ''}${smKeys.contains((sg.i, sg.dir)) ? ' SM' : ''}'
+            'PQ${starr != null && inStars(sg) ? ' ${_starTag(starr!, sg.i, sg.dir, false)}' : ''}${smKeys.contains((
+                  sg.i,
+                  sg.dir
+                )) ? ' SM' : ''}'
                 .trim(),
         ],
         pendTagPer: [for (final _ in r.pending) 'PQ'],
@@ -2953,7 +3230,8 @@ class _Painter extends CustomPainter {
       final latest = latestVisibleAor;
       if (latest != null) {
         final color = latest.isBuy ? _up : _down;
-        final zoneLeft = math.max(0.0, xOf(latest.zoneIndex.toDouble()) - barW / 2);
+        final zoneLeft =
+            math.max(0.0, xOf(latest.zoneIndex.toDouble()) - barW / 2);
         final zoneRight = math.min(w, xOf(latest.index.toDouble()) + barW / 2);
         final zoneTop = yOf(latest.zoneTop);
         final zoneBottom = yOf(latest.zoneBottom);
@@ -2963,7 +3241,8 @@ class _Painter extends CustomPainter {
           zoneRight,
           math.max(zoneTop, zoneBottom),
         );
-        canvas.drawRect(zoneRect, Paint()..color = color.withValues(alpha: 0.10));
+        canvas.drawRect(
+            zoneRect, Paint()..color = color.withValues(alpha: 0.10));
         canvas.drawRect(
           zoneRect,
           Paint()
@@ -2983,7 +3262,8 @@ class _Painter extends CustomPainter {
         );
 
         final levelStart = math.max(0.0, xOf(latest.index.toDouble()));
-        void level(double price, String label, Color lineColor, {bool dashed = true}) {
+        void level(double price, String label, Color lineColor,
+            {bool dashed = true}) {
           if (!inY(price) || levelStart >= w) return;
           final y = yOf(price);
           final pen = Paint()
@@ -3036,9 +3316,8 @@ class _Painter extends CustomPainter {
             ..close();
         }
         canvas.drawPath(marker, Paint()..color = color);
-        final labelY = (buy ? anchorY + 8 : anchorY - 20)
-            .clamp(1.0, h - 15)
-            .toDouble();
+        final labelY =
+            (buy ? anchorY + 8 : anchorY - 20).clamp(1.0, h - 15).toDouble();
         _txt(
           canvas,
           buy ? 'AOR شراء' : 'AOR بيع',
@@ -3059,28 +3338,54 @@ class _Painter extends CustomPainter {
       final latest = latestVisibleAm;
       if (latest != null) {
         final color = latest.isBuy ? _up : _down;
-        final left = math.max(0.0, xOf(latest.rangeIndex.toDouble()) - barW / 2);
+        final left =
+            math.max(0.0, xOf(latest.rangeIndex.toDouble()) - barW / 2);
         final right = math.min(w, xOf(latest.index.toDouble()) + barW / 2);
         final top = yOf(latest.demandTop);
         final bottom = yOf(latest.demandBottom);
-        final rect = Rect.fromLTRB(left, math.min(top, bottom), right, math.max(top, bottom));
+        final rect = Rect.fromLTRB(
+            left, math.min(top, bottom), right, math.max(top, bottom));
         canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.16));
-        canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.8)..style = PaintingStyle.stroke..strokeWidth = 1.2);
+        canvas.drawRect(
+            rect,
+            Paint()
+              ..color = color.withValues(alpha: 0.8)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2);
         final latestX = xOf(latest.index.toDouble());
-        canvas.drawLine(Offset(latestX, 0), Offset(latestX, h), Paint()..color = color.withValues(alpha: 0.28)..strokeWidth = 1.0);
+        canvas.drawLine(
+            Offset(latestX, 0),
+            Offset(latestX, h),
+            Paint()
+              ..color = color.withValues(alpha: 0.28)
+              ..strokeWidth = 1.0);
 
-        void amLevel(double price, String label, Color lineColor, {bool dashed = true}) {
+        void amLevel(double price, String label, Color lineColor,
+            {bool dashed = true}) {
           if (!inY(price)) return;
           final y = yOf(price);
-          final pen = Paint()..color = lineColor.withValues(alpha: 0.95)..strokeWidth = label == 'دخول' ? 1.8 : 1.3;
+          final pen = Paint()
+            ..color = lineColor.withValues(alpha: 0.95)
+            ..strokeWidth = label == 'دخول' ? 1.8 : 1.3;
           if (dashed) {
-            _dashed(canvas, math.max(0.0, xOf(latest.index.toDouble())), w, y, pen, dash: 5, gap: 3);
+            _dashed(
+                canvas, math.max(0.0, xOf(latest.index.toDouble())), w, y, pen,
+                dash: 5, gap: 3);
           } else {
-            canvas.drawLine(Offset(math.max(0.0, xOf(latest.index.toDouble())), y), Offset(w, y), pen);
+            canvas.drawLine(
+                Offset(math.max(0.0, xOf(latest.index.toDouble())), y),
+                Offset(w, y),
+                pen);
           }
-          _txt(canvas, 'AM $label', Offset(math.max(2.0, w - 105), y - 14), color: Colors.white, size: 9.5, bold: true, bg: lineColor.withValues(alpha: 0.95), rtl: true);
+          _txt(canvas, 'AM $label', Offset(math.max(2.0, w - 105), y - 14),
+              color: Colors.white,
+              size: 9.5,
+              bold: true,
+              bg: lineColor.withValues(alpha: 0.95),
+              rtl: true);
           _axis.add((y, sym.fmt(price), 'AM $label', lineColor));
         }
+
         amLevel(latest.entry, 'دخول', const Color(0xFFD8DEE9), dashed: false);
         amLevel(latest.stopLoss, 'وقف', _down);
         amLevel(latest.takeProfit, 'هدف 1R', _up);
@@ -3090,20 +3395,54 @@ class _Painter extends CustomPainter {
         final candle = c[signal.index];
         final color = signal.isBuy ? _up : _down;
         final x = xOf(signal.index.toDouble());
-        final y = (signal.isBuy ? yOf(candle.low) + 9 : yOf(candle.high) - 9).clamp(14.0, h - 14).toDouble();
-        canvas.drawCircle(Offset(x, y), 9, Paint()..color = color.withValues(alpha: 0.22));
+        final y = (signal.isBuy ? yOf(candle.low) + 9 : yOf(candle.high) - 9)
+            .clamp(14.0, h - 14)
+            .toDouble();
+        canvas.drawCircle(
+            Offset(x, y), 9, Paint()..color = color.withValues(alpha: 0.22));
         final p = Path();
         if (signal.isBuy) {
-          p..moveTo(x, y - 9)..lineTo(x - 8, y + 7)..lineTo(x + 8, y + 7)..close();
+          p
+            ..moveTo(x, y - 9)
+            ..lineTo(x - 8, y + 7)
+            ..lineTo(x + 8, y + 7)
+            ..close();
         } else {
-          p..moveTo(x, y + 9)..lineTo(x - 8, y - 7)..lineTo(x + 8, y - 7)..close();
+          p
+            ..moveTo(x, y + 9)
+            ..lineTo(x - 8, y - 7)
+            ..lineTo(x + 8, y - 7)
+            ..close();
         }
-        canvas.drawPath(p, Paint()..color = color..style = PaintingStyle.fill);
+        canvas.drawPath(
+            p,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.fill);
         final label = signal.isBuy ? 'AM BUY • شراء' : 'AM SELL • بيع';
-        final labelY = (signal.isBuy ? y + 12 : y - 27).clamp(1.0, h - 20).toDouble();
-        _txt(canvas, label, Offset((x - 46).clamp(1.0, w - 92).toDouble(), labelY), color: Colors.white, size: signal == latest ? 10.5 : 9, bold: true, bg: color.withValues(alpha: 0.96), rtl: true);
+        final labelY =
+            (signal.isBuy ? y + 12 : y - 27).clamp(1.0, h - 20).toDouble();
+        _txt(canvas, label,
+            Offset((x - 46).clamp(1.0, w - 92).toDouble(), labelY),
+            color: Colors.white,
+            size: signal == latest ? 10.5 : 9,
+            bold: true,
+            bg: color.withValues(alpha: 0.96),
+            rtl: true);
         if (signal == latest) {
-          _txt(canvas, 'AM • ${signal.isBuy ? 'BUY' : 'SELL'} • 1R', Offset((x - 48).clamp(1.0, w - 96).toDouble(), (signal.isBuy ? labelY + 18 : labelY - 18).clamp(1.0, h - 18).toDouble()), color: Colors.white, size: 9, bold: true, bg: const Color(0xFF111827).withValues(alpha: 0.95), rtl: false);
+          _txt(
+              canvas,
+              'AM • ${signal.isBuy ? 'BUY' : 'SELL'} • 1R',
+              Offset(
+                  (x - 48).clamp(1.0, w - 96).toDouble(),
+                  (signal.isBuy ? labelY + 18 : labelY - 18)
+                      .clamp(1.0, h - 18)
+                      .toDouble()),
+              color: Colors.white,
+              size: 9,
+              bold: true,
+              bg: const Color(0xFF111827).withValues(alpha: 0.95),
+              rtl: false);
         }
       }
     }
@@ -3230,9 +3569,7 @@ class _Painter extends CustomPainter {
       final values = hhSeries(c);
       final path = Path();
       var open = false;
-      for (var j = math.max(0, i0).toInt();
-          j <= i1 && j < values.length;
-          j++) {
+      for (var j = math.max(0, i0).toInt(); j <= i1 && j < values.length; j++) {
         final value = values[j];
         if (!value.isFinite) {
           open = false;
@@ -3402,9 +3739,8 @@ class _Painter extends CustomPainter {
         text: t,
         style: TextStyle(
           fontFamily: chartFont,
-          color: bg.computeLuminance() > 0.35
-              ? AppColors.onAccent
-              : Colors.white,
+          color:
+              bg.computeLuminance() > 0.35 ? AppColors.onAccent : Colors.white,
           fontSize: 10,
           fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
         ),
@@ -3573,10 +3909,12 @@ class _Painter extends CustomPainter {
       const fastColor = Color(0xFF4DD0E1);
       cv.drawPath(line(fast, y), stroke(fastColor, 1.7));
       final fastLast = fast[i1];
-      label = 'RSI سريع Cutler (7): ${fastLast.isFinite ? fastLast.toStringAsFixed(1) : '-'}';
+      label =
+          'RSI سريع Cutler (7): ${fastLast.isFinite ? fastLast.toStringAsFixed(1) : '-'}';
       for (final mark in rsim ?? const <ChartMark>[]) {
         final idx = _idxOf(mark.ts);
-        if (idx < i0 || idx > i1 || c[idx].ts != mark.ts || !fast[idx].isFinite) continue;
+        if (idx < i0 || idx > i1 || c[idx].ts != mark.ts || !fast[idx].isFinite)
+          continue;
         final isBuy = mark.bias > 0;
         final color = isBuy ? _up : _down;
         final point = Offset(xOf(idx.toDouble()), y(fast[idx]));
@@ -3595,7 +3933,8 @@ class _Painter extends CustomPainter {
             ..close();
         }
         cv.drawPath(arrow, Paint()..color = color);
-        final grade = mark.text.startsWith('S') ? mark.text.substring(1) : mark.text;
+        final grade =
+            mark.text.startsWith('S') ? mark.text.substring(1) : mark.text;
         final tag = '${isBuy ? 'شراء' : 'بيع'} $grade';
         final tagY = (point.dy + (isBuy ? -15 : 5))
             .clamp(r.top + 2, r.bottom - 11)
@@ -3615,7 +3954,8 @@ class _Painter extends CustomPainter {
         );
       }
       cv.restore();
-      _txt(cv, 'سريع 7', Offset(r.right + 4, r.top + 3), color: fastColor, size: 8.5, rtl: true);
+      _txt(cv, 'سريع 7', Offset(r.right + 4, r.top + 3),
+          color: fastColor, size: 8.5, rtl: true);
     } else {
       final fastMode = L.sub == 'macd_fast';
       final filtered = fastMode ? macdFastFiltered(c) : null;
@@ -3704,6 +4044,7 @@ class _Painter extends CustomPainter {
     bool Function(double) inY,
     int i0,
     int i1,
+    double rightIndex,
   ) {
     final fc = f!;
     final n = c.length;
@@ -3830,13 +4171,13 @@ class _Painter extends CustomPainter {
           final res = sg.result >= 1
               ? '${rm >= 0 ? '+' : ''}${rm.toStringAsFixed(1)}R'
               : sg.result == -2
-              ? '⌛ انتهت المهلة'
-              : 'SL';
+                  ? '⌛ انتهت المهلة'
+                  : 'SL';
           final rc = sg.result > 0
               ? _up
               : sg.result == -2
-              ? AppColors.muted
-              : _down;
+                  ? AppColors.muted
+                  : _down;
           final ry = sg.result > 0 ? yOf(sg.result == 2 ? sg.tp2 : sg.tp1) : yS;
           _txt(
             cv,
@@ -3907,13 +4248,21 @@ class _Painter extends CustomPainter {
         final startI = math.max(i0, math.min(trade.i + 1, i1));
         if (endI >= startI) {
           final xStart = xOf(startI.toDouble());
-          final xEnd = math.min(w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
+          final xEnd = math.min(
+              w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
           void level(double price, String tag, Color color) {
             if (!price.isFinite || !inY(price)) return;
             final y = yOf(price);
-            _dashed(cv, xStart, xEnd, y, Paint()
-              ..color = color.withOpacity(0.82)
-              ..strokeWidth = 1, dash: 4, gap: 3);
+            _dashed(
+                cv,
+                xStart,
+                xEnd,
+                y,
+                Paint()
+                  ..color = color.withOpacity(0.82)
+                  ..strokeWidth = 1,
+                dash: 4,
+                gap: 3);
             _txt(cv, 'Edge $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
                 color: color, size: 8, bold: true, endAt: true);
           }
@@ -3925,6 +4274,160 @@ class _Painter extends CustomPainter {
           level(trade.tp3, 'TP3', _up);
         }
       }
+    }
+
+    // GF — الحسابات الفعلية للمؤشرات الثلاثة وإشارات BOS ومستويات 1R/2R/3R.
+    if (L.gf && gf != null && gf!.epro.length == n) {
+      void drawLine(List<double> values, Color color, double width) {
+        final path = Path();
+        var open = false;
+        for (var i = i0; i <= i1 && i < values.length; i++) {
+          final value = values[i];
+          if (!value.isFinite) {
+            open = false;
+            continue;
+          }
+          final point = Offset(xOf(i.toDouble()), yOf(value));
+          if (open) {
+            path.lineTo(point.dx, point.dy);
+          } else {
+            path.moveTo(point.dx, point.dy);
+            open = true;
+          }
+        }
+        cv.drawPath(
+            path,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width);
+      }
+
+      cv.save();
+      cv.clipRect(Rect.fromLTWH(0, 0, w, h));
+      drawLine(gf!.epro, const Color(0xFF58D5FF), 1.4);
+      drawLine(gf!.hh, const Color(0xFFFFC857), 1.5);
+      drawLine(gf!.fr, const Color(0xFFB388FF), 1.4);
+      cv.restore();
+
+      GfSignal? latest;
+      final visibleSignals = gf!.signals
+          .where((signal) => signal.i >= i0 && signal.i <= i1)
+          .toList();
+      final first = visibleSignals.length > 6 ? visibleSignals.length - 6 : 0;
+      for (final signal in visibleSignals.skip(first)) {
+        final buy = signal.dir > 0;
+        final color = buy ? _up : _down;
+        final candle = c[signal.i];
+        final x = xOf(signal.i.toDouble());
+        final anchor = Offset(x, yOf(buy ? candle.low : candle.high));
+        _loBalloon(cv, buy ? 'GF شراء' : 'GF بيع', anchor, color,
+            above: buy, maxW: w, maxH: h);
+      }
+      for (final signal in gf!.signals) {
+        if (signal.i <= i1 && signal.entryIndex >= i0) latest = signal;
+      }
+      if (latest != null && latest.entryIndex <= i1) {
+        final trade = latest;
+        final xStart = xOf(math.max(i0, trade.entryIndex).toDouble());
+        final xEnd = math.min(w, xOf(i1.toDouble()) + barW / 2);
+        void level(double price, String tag, Color lineColor,
+            {double width = 1}) {
+          if (!price.isFinite || !inY(price)) return;
+          final y = yOf(price);
+          _dashed(
+              cv,
+              xStart,
+              xEnd,
+              y,
+              Paint()
+                ..color = lineColor.withValues(alpha: 0.9)
+                ..strokeWidth = width,
+              dash: 4,
+              gap: 3);
+          _txt(cv, 'GF $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
+              color: lineColor, size: 8, bold: true, endAt: true);
+        }
+
+        level(trade.entry, 'دخول', const Color(0xFFD8DEE9), width: 1.2);
+        level(trade.stop, 'وقف', _down, width: 1.5);
+        level(trade.target1, 'TP1', AppColors.gold, width: 1.2);
+        level(trade.target2, 'TP2', AppColors.gold);
+        level(trade.target3, 'TP3', AppColors.gold);
+      }
+    }
+
+    // SS: قمم/قيعان متساوية وخطوط اتجاه مؤكدة، مع الإشارة عند إغلاق الاختراق.
+    if (L.ss && ss != null) {
+      const eqHigh = Color(0xFFFFB547);
+      const eqLow = Color(0xFF55C7E8);
+      const falling = Color(0xFFFF667A);
+      const rising = Color(0xFF39D6A0);
+      cv.save();
+      cv.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final visibleRight = math.max(i1.toDouble(), rightIndex);
+      for (final line in ss!.lines) {
+        final from = math.max(i0, line.firstIndex);
+        final to = math.min(visibleRight, line.endIndex.toDouble());
+        if (to < from) continue;
+        final color = switch (line.type) {
+          SsLineType.equalHighs => eqHigh,
+          SsLineType.equalLows => eqLow,
+          SsLineType.fallingHighs => falling,
+          SsLineType.risingLows => rising,
+        };
+        final paint = Paint()
+          ..color = color.withValues(alpha: 0.88)
+          ..strokeWidth = line.isHorizontal ? 1.25 : 1.7
+          ..style = PaintingStyle.stroke;
+        if (line.isHorizontal) {
+          final y = yOf(line.secondPrice);
+          _dashed(cv, xOf(from.toDouble()), xOf(to.toDouble()), y, paint,
+              dash: 5, gap: 4);
+          _txt(cv, line.label, Offset(xOf(from.toDouble()) + 3, y - 13),
+              color: color,
+              size: 8,
+              bold: true,
+              rtl: true,
+              bg: AppColors.bg.withValues(alpha: 0.72));
+        } else {
+          final path = Path();
+          for (var i = from; i <= to.floor(); i++) {
+            final point =
+                Offset(xOf(i.toDouble()), yOf(line.priceAt(i.toDouble())));
+            if (i == from) {
+              path.moveTo(point.dx, point.dy);
+            } else {
+              path.lineTo(point.dx, point.dy);
+            }
+          }
+          final exactEnd = line.intersectionIndex;
+          final endPosition =
+              exactEnd != null && exactEnd <= to ? exactEnd : to;
+          path.lineTo(xOf(endPosition), yOf(line.priceAt(endPosition)));
+          cv.drawPath(path, paint);
+          _txt(cv, line.label,
+              Offset(xOf(endPosition) - 2, yOf(line.priceAt(endPosition)) - 14),
+              color: color,
+              size: 8,
+              bold: true,
+              rtl: true,
+              endAt: true,
+              bg: AppColors.bg.withValues(alpha: 0.72));
+        }
+      }
+      for (final signal in ss!.signals
+          .where((s) => s.index >= i0 && s.index <= i1)
+          .toList()
+          .reversed
+          .take(8)) {
+        final buy = signal.direction > 0;
+        final anchor = Offset(xOf(signal.index.toDouble()),
+            yOf(buy ? c[signal.index].low : c[signal.index].high));
+        _loBalloon(cv, buy ? 'SS شراء' : 'SS بيع', anchor, buy ? _up : _down,
+            above: buy, maxW: w, maxH: h);
+      }
+      cv.restore();
     }
 
     // D — EPRO average crossover markers and ATR trade levels.
@@ -3946,7 +4449,12 @@ class _Painter extends CustomPainter {
             open = true;
           }
         }
-        cv.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = width);
+        cv.drawPath(
+            path,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width);
       }
 
       drawEpro(dr!.eproAverage, const Color(0xFF58D5FF), 2.0);
@@ -3963,17 +4471,26 @@ class _Painter extends CustomPainter {
         final priorGap = c[crossI - 1].close - dr!.eproAverage[crossI - 1];
         final currentGap = c[crossI].close - dr!.eproAverage[crossI];
         final fraction = (priorGap.abs() / (priorGap.abs() + currentGap.abs()))
-            .clamp(0.0, 1.0).toDouble();
+            .clamp(0.0, 1.0)
+            .toDouble();
         final x = xOf(crossI - 1 + fraction);
         final crossPrice = dr!.eproAverage[crossI - 1] +
             (dr!.eproAverage[crossI] - dr!.eproAverage[crossI - 1]) * fraction;
         final y = yOf(crossPrice);
         final marker = Offset(x, y);
         // Bright layered marker: soft glow, filled core, and a white rim.
-        cv.drawCircle(marker, 14,
-            Paint()..color = color.withValues(alpha: 0.12)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
-        cv.drawCircle(marker, 10,
-            Paint()..color = color.withValues(alpha: 0.28)..style = PaintingStyle.fill);
+        cv.drawCircle(
+            marker,
+            14,
+            Paint()
+              ..color = color.withValues(alpha: 0.12)
+              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+        cv.drawCircle(
+            marker,
+            10,
+            Paint()
+              ..color = color.withValues(alpha: 0.28)
+              ..style = PaintingStyle.fill);
         final triangle = Path();
         if (buy) {
           triangle
@@ -3988,10 +4505,22 @@ class _Painter extends CustomPainter {
             ..lineTo(x + 8, y - 6)
             ..close();
         }
-        cv.drawPath(triangle, Paint()..color = color..style = PaintingStyle.fill);
-        cv.drawPath(triangle, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1.2);
+        cv.drawPath(
+            triangle,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.fill);
+        cv.drawPath(
+            triangle,
+            Paint()
+              ..color = Colors.white
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2);
         _txt(cv, buy ? 'D BUY' : 'D SELL', Offset(x + 10, buy ? y + 8 : y - 24),
-            color: Colors.white, size: 9.5, bold: true, bg: color.withValues(alpha: 0.98));
+            color: Colors.white,
+            size: 9.5,
+            bold: true,
+            bg: color.withValues(alpha: 0.98));
       }
 
       if (latest != null) {
@@ -4000,11 +4529,22 @@ class _Painter extends CustomPainter {
         final startI = math.max(i0, trade.i);
         if (endI >= startI) {
           final xStart = xOf(startI.toDouble());
-          final xEnd = math.min(w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
-          void level(double price, String tag, Color color, {double width = 1, double? fromX}) {
+          final xEnd = math.min(
+              w, math.max(xStart + 8, xOf(endI.toDouble()) + barW / 2));
+          void level(double price, String tag, Color color,
+              {double width = 1, double? fromX}) {
             if (!price.isFinite || !inY(price)) return;
             final y = yOf(price);
-            _dashed(cv, fromX ?? xStart, xEnd, y, Paint()..color = color.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
+            _dashed(
+                cv,
+                fromX ?? xStart,
+                xEnd,
+                y,
+                Paint()
+                  ..color = color.withOpacity(0.86)
+                  ..strokeWidth = width,
+                dash: 4,
+                gap: 3);
             _txt(cv, 'D $tag ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
                 color: color, size: 8, bold: true, endAt: true);
           }
@@ -4013,17 +4553,32 @@ class _Painter extends CustomPainter {
           if (trade.targetStage == 0 || trade.stopI <= trade.i) {
             level(trade.initialStop, 'وقف', _down, width: 1.5);
           } else {
-            final stopX = xOf(trade.stopI.toDouble()).clamp(xStart, xEnd).toDouble();
+            final stopX =
+                xOf(trade.stopI.toDouble()).clamp(xStart, xEnd).toDouble();
             if (stopX > xStart) {
-              _dashed(cv, xStart, stopX, yOf(trade.initialStop), Paint()..color = _down.withOpacity(0.86)..strokeWidth = 1.5, dash: 4, gap: 3);
+              _dashed(
+                  cv,
+                  xStart,
+                  stopX,
+                  yOf(trade.initialStop),
+                  Paint()
+                    ..color = _down.withOpacity(0.86)
+                    ..strokeWidth = 1.5,
+                  dash: 4,
+                  gap: 3);
             }
-            level(trade.activeStop, 'وقف / تعادل', _down, width: 1.5, fromX: stopX);
+            level(trade.activeStop, 'وقف / تعادل', _down,
+                width: 1.5, fromX: stopX);
           }
           level(trade.target1, 'T1', _up);
           level(trade.target2, 'T2', _up, width: 1.5);
           if (trade.exitI >= 0) {
             _txt(cv, trade.exitReason, Offset(xEnd - 3, yOf(trade.entry) + 13),
-                color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+                color: AppColors.text,
+                size: 8,
+                bg: AppColors.surface,
+                rtl: true,
+                endAt: true);
           }
         }
       }
@@ -4037,10 +4592,17 @@ class _Painter extends CustomPainter {
         final x0 = math.max(0.0, xOf(start.toDouble()) - barW / 2).toDouble();
         if (x0 > w) continue;
         final col = setup.dir > 0 ? trUp : trDown;
-        final rect = Rect.fromLTRB(x0, yOf(setup.top), w, math.max(yOf(setup.bottom), yOf(setup.top) + 2).toDouble());
+        final rect = Rect.fromLTRB(x0, yOf(setup.top), w,
+            math.max(yOf(setup.bottom), yOf(setup.top) + 2).toDouble());
         cv.drawRect(rect, Paint()..color = col.withOpacity(0.12));
-        cv.drawRect(rect, Paint()..color = col.withOpacity(0.65)..style = PaintingStyle.stroke);
-        _txt(cv, setup.dir > 0 ? 'TR FVG شراء' : 'TR FVG بيع', Offset(x0 + 4, yOf(setup.top) + 1), color: col, size: 8.5, bold: true);
+        cv.drawRect(
+            rect,
+            Paint()
+              ..color = col.withOpacity(0.65)
+              ..style = PaintingStyle.stroke);
+        _txt(cv, setup.dir > 0 ? 'TR FVG شراء' : 'TR FVG بيع',
+            Offset(x0 + 4, yOf(setup.top) + 1),
+            color: col, size: 8.5, bold: true);
       }
 
       TRTrade? latest;
@@ -4055,36 +4617,78 @@ class _Painter extends CustomPainter {
         final y = yOf(c[trade.i].close);
         final tri = Path();
         if (buy) {
-          tri..moveTo(x, y - 10)..lineTo(x - 8, y + 5)..lineTo(x + 8, y + 5)..close();
+          tri
+            ..moveTo(x, y - 10)
+            ..lineTo(x - 8, y + 5)
+            ..lineTo(x + 8, y + 5)
+            ..close();
         } else {
-          tri..moveTo(x, y + 10)..lineTo(x - 8, y - 5)..lineTo(x + 8, y - 5)..close();
+          tri
+            ..moveTo(x, y + 10)
+            ..lineTo(x - 8, y - 5)
+            ..lineTo(x + 8, y - 5)
+            ..close();
         }
         cv.drawPath(tri, Paint()..color = col);
-        cv.drawPath(tri, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 1);
-        _txt(cv, buy ? 'TR BUY' : 'TR SELL', Offset(x + 9, buy ? y + 7 : y - 22), color: Colors.white, size: 8.5, bold: true, bg: col.withOpacity(0.95));
+        cv.drawPath(
+            tri,
+            Paint()
+              ..color = Colors.white
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1);
+        _txt(
+            cv, buy ? 'TR BUY' : 'TR SELL', Offset(x + 9, buy ? y + 7 : y - 22),
+            color: Colors.white,
+            size: 8.5,
+            bold: true,
+            bg: col.withOpacity(0.95));
       }
       final setup = tr!.latestSetup;
       if (latest == null && setup != null && setup.bosI <= i1) {
         final x = xOf(setup.bosI.toDouble());
         final y = yOf((setup.top + setup.bottom) / 2);
-        _txt(cv, setup.dir > 0 ? 'TR BOS ▲' : 'TR BOS ▼', Offset(x + 8, setup.dir > 0 ? y + 8 : y - 20), color: Colors.white, size: 8.5, bold: true, bg: (setup.dir > 0 ? trUp : trDown).withOpacity(0.9));
+        _txt(cv, setup.dir > 0 ? 'TR BOS ▲' : 'TR BOS ▼',
+            Offset(x + 8, setup.dir > 0 ? y + 8 : y - 20),
+            color: Colors.white,
+            size: 8.5,
+            bold: true,
+            bg: (setup.dir > 0 ? trUp : trDown).withOpacity(0.9));
       }
       if (latest != null) {
         final end = latest!.exitI < 0 ? i1 : math.min(latest!.exitI, i1);
         final x0 = math.max(0.0, xOf(latest!.i.toDouble())).toDouble();
-        final x1 = math.min(w, math.max(x0 + 8, xOf(end.toDouble()) + barW / 2)).toDouble();
+        final x1 = math
+            .min(w, math.max(x0 + 8, xOf(end.toDouble()) + barW / 2))
+            .toDouble();
         void level(double p, String tag, Color col, {double width = 1}) {
           if (!p.isFinite || !inY(p)) return;
           final y = yOf(p);
-          _dashed(cv, x0, x1, y, Paint()..color = col.withOpacity(0.86)..strokeWidth = width, dash: 4, gap: 3);
-          _txt(cv, 'TR $tag ${sym.fmt(p)}', Offset(x1 - 3, y - 11), color: col, size: 8, bold: true, endAt: true);
+          _dashed(
+              cv,
+              x0,
+              x1,
+              y,
+              Paint()
+                ..color = col.withOpacity(0.86)
+                ..strokeWidth = width,
+              dash: 4,
+              gap: 3);
+          _txt(cv, 'TR $tag ${sym.fmt(p)}', Offset(x1 - 3, y - 11),
+              color: col, size: 8, bold: true, endAt: true);
         }
+
         level(latest!.entry, 'دخول', const Color(0xFFD8DEE9));
         level(latest!.initialStop, 'وقف', trDown, width: 1.5);
         level(latest!.tp1, 'TP1', trUp);
         level(latest!.tp2, 'TP2', trUp);
         level(latest!.tp3, 'TP3', trUp, width: 1.5);
-        if (latest!.exitI >= 0) _txt(cv, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+        if (latest!.exitI >= 0)
+          _txt(cv, latest!.exitReason, Offset(x1 - 3, yOf(latest!.entry) + 13),
+              color: AppColors.text,
+              size: 8,
+              bg: AppColors.surface,
+              rtl: true,
+              endAt: true);
       }
     }
 
@@ -4112,22 +4716,44 @@ class _Painter extends CustomPainter {
       final signal = latestVisibleAn0;
       if (signal != null) {
         final signalColor = signal.direction > 0 ? an0Buy : an0Sell;
-        final fromX = math.max(0.0, xOf(signal.bosIndex.toDouble()) - barW / 2).toDouble();
-        final toX = math.min(w, math.max(fromX + 2, xOf(signal.index.toDouble()) + barW / 2)).toDouble();
+        final fromX = math
+            .max(0.0, xOf(signal.bosIndex.toDouble()) - barW / 2)
+            .toDouble();
+        final toX = math
+            .min(
+                w, math.max(fromX + 2, xOf(signal.index.toDouble()) + barW / 2))
+            .toDouble();
         final y1 = yOf(signal.fvgTop), y2 = yOf(signal.fvgBottom);
-        final zone = Rect.fromLTRB(fromX, math.min(y1, y2), toX, math.max(y1, y2));
+        final zone =
+            Rect.fromLTRB(fromX, math.min(y1, y2), toX, math.max(y1, y2));
         cv.drawRect(zone, Paint()..color = signalColor.withOpacity(0.09));
-        cv.drawRect(zone, Paint()..color = signalColor.withOpacity(0.48)..style = PaintingStyle.stroke);
+        cv.drawRect(
+            zone,
+            Paint()
+              ..color = signalColor.withOpacity(0.48)
+              ..style = PaintingStyle.stroke);
 
         final xStart = xOf(signal.index.toDouble());
-        final xEnd = math.min(w, math.max(xStart + 8,
-            xOf(math.min(i1, signal.index + 20).toDouble()) + barW / 2)).toDouble();
-        void level(double price, String label, Color color, {double width = 1}) {
+        final xEnd = math
+            .min(
+                w,
+                math.max(xStart + 8,
+                    xOf(math.min(i1, signal.index + 20).toDouble()) + barW / 2))
+            .toDouble();
+        void level(double price, String label, Color color,
+            {double width = 1}) {
           if (!price.isFinite || !inY(price)) return;
           final y = yOf(price);
-          _dashed(cv, xStart, xEnd, y,
-              Paint()..color = color.withOpacity(0.88)..strokeWidth = width,
-              dash: 4, gap: 3);
+          _dashed(
+              cv,
+              xStart,
+              xEnd,
+              y,
+              Paint()
+                ..color = color.withOpacity(0.88)
+                ..strokeWidth = width,
+              dash: 4,
+              gap: 3);
           _txt(cv, 'AN0 $label ${sym.fmt(price)}', Offset(xEnd - 3, y - 11),
               color: color, size: 8, bold: true, endAt: true);
         }
@@ -4153,7 +4779,9 @@ class _Painter extends CustomPainter {
         final color = buy ? buyColor : sellColor;
         final x = xOf(trade.i.toDouble());
         final candle = c[trade.i];
-        final anchor = buy ? Offset(x, yOf(candle.low) + 10) : Offset(x, yOf(candle.high) - 10);
+        final anchor = buy
+            ? Offset(x, yOf(candle.low) + 10)
+            : Offset(x, yOf(candle.high) - 10);
         _loBalloon(cv, buy ? 'BUY' : 'SELL', anchor, color,
             above: !buy, maxW: w, maxH: h);
       }
@@ -4164,12 +4792,24 @@ class _Painter extends CustomPainter {
         final startI = math.max(i0, trade.i);
         if (endI >= startI) {
           final x0 = xOf(startI.toDouble());
-          final x1 = math.min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2)).toDouble();
+          final x1 = math
+              .min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2))
+              .toDouble();
           void target(double price, String label) {
             if (!inY(price)) return;
             final y = yOf(price);
-            _dashed(cv, x0, x1, y, Paint()..color = targetColor.withOpacity(0.42)..strokeWidth = 0.9, dash: 4, gap: 3);
-            _loBalloon(cv, '$label ${sym.fmt(price)}', Offset(x1 - 9, y), targetColor,
+            _dashed(
+                cv,
+                x0,
+                x1,
+                y,
+                Paint()
+                  ..color = targetColor.withOpacity(0.42)
+                  ..strokeWidth = 0.9,
+                dash: 4,
+                gap: 3);
+            _loBalloon(
+                cv, '$label ${sym.fmt(price)}', Offset(x1 - 9, y), targetColor,
                 above: true, maxW: w, maxH: h);
           }
 
@@ -4178,7 +4818,11 @@ class _Painter extends CustomPainter {
           target(trade.tp3, 'TP3');
           if (trade.exitI >= 0) {
             _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13),
-                color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+                color: AppColors.text,
+                size: 8,
+                bg: AppColors.surface,
+                rtl: true,
+                endAt: true);
           }
         }
       }
@@ -4202,7 +4846,12 @@ class _Painter extends CustomPainter {
             open = true;
           }
         }
-        cv.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = width);
+        cv.drawPath(
+            path,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = width);
       }
 
       drawQuantumLine(quantum!.eproAverage, const Color(0xFFB66DFF), 1.65);
@@ -4218,13 +4867,24 @@ class _Painter extends CustomPainter {
         final y = buy ? yOf(c[trade.i].low) + 8 : yOf(c[trade.i].high) - 8;
         final arrow = Path();
         if (buy) {
-          arrow..moveTo(x, y)..lineTo(x - 6, y + 10)..lineTo(x + 6, y + 10)..close();
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 6, y + 10)
+            ..lineTo(x + 6, y + 10)
+            ..close();
         } else {
-          arrow..moveTo(x, y)..lineTo(x - 6, y - 10)..lineTo(x + 6, y - 10)..close();
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 6, y - 10)
+            ..lineTo(x + 6, y - 10)
+            ..close();
         }
         cv.drawPath(arrow, Paint()..color = col);
-        _txt(cv, buy ? 'VO BUY' : 'VO SELL', Offset(x - 17, buy ? y + 11 : y - 23), color: Colors.white, size: 8, bold: true, bg: col);
-        _txt(cv, '${trade.score}/6', Offset(x - 10, buy ? y + 22 : y - 34), color: col, size: 7, bold: true);
+        _txt(cv, buy ? 'VO BUY' : 'VO SELL',
+            Offset(x - 17, buy ? y + 11 : y - 23),
+            color: Colors.white, size: 8, bold: true, bg: col);
+        _txt(cv, '${trade.score}/6', Offset(x - 10, buy ? y + 22 : y - 34),
+            color: col, size: 7, bold: true);
       }
       if (latest != null) {
         final trade = latest!;
@@ -4232,19 +4892,37 @@ class _Painter extends CustomPainter {
         final startI = math.max(i0, trade.i);
         if (endI >= startI) {
           final x0 = xOf(startI.toDouble());
-          final x1 = math.min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2)).toDouble();
+          final x1 = math
+              .min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2))
+              .toDouble();
           void level(double price, String tag, Color color) {
             if (!price.isFinite || !inY(price)) return;
             final y = yOf(price);
-            _dashed(cv, x0, x1, y, Paint()..color = color.withOpacity(0.78)..strokeWidth = 1, dash: 4, gap: 3);
-            _txt(cv, 'VO $tag ${sym.fmt(price)}', Offset(x1 - 3, y - 11), color: color, size: 8, bold: true, endAt: true);
+            _dashed(
+                cv,
+                x0,
+                x1,
+                y,
+                Paint()
+                  ..color = color.withOpacity(0.78)
+                  ..strokeWidth = 1,
+                dash: 4,
+                gap: 3);
+            _txt(cv, 'VO $tag ${sym.fmt(price)}', Offset(x1 - 3, y - 11),
+                color: color, size: 8, bold: true, endAt: true);
           }
+
           level(trade.entry, 'دخول', const Color(0xFFD8DEE9));
           level(trade.stop, 'وقف', _down);
           level(trade.tp1, 'TP1', const Color(0xFF20D6A0));
           level(trade.tp2, 'TP2', const Color(0xFF20D6A0));
           if (trade.exitI >= 0) {
-            _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13), color: AppColors.text, size: 8, bg: AppColors.surface, rtl: true, endAt: true);
+            _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13),
+                color: AppColors.text,
+                size: 8,
+                bg: AppColors.surface,
+                rtl: true,
+                endAt: true);
           }
         }
       }
@@ -4258,11 +4936,18 @@ class _Painter extends CustomPainter {
         if (zEnd < zStart || !zone.hasOverlap) continue;
         final top = zone.overlapTop, bottom = zone.overlapBottom;
         if (!inY(top) && !inY(bottom)) continue;
-        final color = zone.dir > 0 ? const Color(0xFF20D6A0) : const Color(0xFFFF5D73);
+        final color =
+            zone.dir > 0 ? const Color(0xFF20D6A0) : const Color(0xFFFF5D73);
         final rect = Rect.fromLTRB(xOf(zStart.toDouble()) - barW / 2, yOf(top),
             math.min(w, xOf(zEnd.toDouble()) + barW / 2), yOf(bottom));
-        cv.drawRect(rect, Paint()..color = color.withOpacity(zone.used ? 0.035 : 0.10));
-        cv.drawRect(rect, Paint()..color = color.withOpacity(0.45)..style = PaintingStyle.stroke..strokeWidth = 0.8);
+        cv.drawRect(
+            rect, Paint()..color = color.withOpacity(zone.used ? 0.035 : 0.10));
+        cv.drawRect(
+            rect,
+            Paint()
+              ..color = color.withOpacity(0.45)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 0.8);
       }
       SmcSignal? latest;
       for (final signal in smc!.signals) {
@@ -4274,23 +4959,46 @@ class _Painter extends CustomPainter {
         final y = buy ? yOf(c[signal.i].low) + 9 : yOf(c[signal.i].high) - 9;
         final arrow = Path();
         if (buy) {
-          arrow..moveTo(x, y)..lineTo(x - 7, y + 11)..lineTo(x + 7, y + 11)..close();
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 7, y + 11)
+            ..lineTo(x + 7, y + 11)
+            ..close();
         } else {
-          arrow..moveTo(x, y)..lineTo(x - 7, y - 11)..lineTo(x + 7, y - 11)..close();
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 7, y - 11)
+            ..lineTo(x + 7, y - 11)
+            ..close();
         }
         cv.drawPath(arrow, Paint()..color = color);
-        _txt(cv, buy ? 'OR BUY' : 'OR SELL', Offset(x - 18, buy ? y + 12 : y - 24), color: Colors.white, size: 8, bold: true, bg: color);
+        _txt(cv, buy ? 'OR BUY' : 'OR SELL',
+            Offset(x - 18, buy ? y + 12 : y - 24),
+            color: Colors.white, size: 8, bold: true, bg: color);
       }
       if (latest != null) {
         final signal = latest!;
         final x0 = xOf(math.max(i0, signal.i).toDouble());
-        final x1 = math.min(w, math.max(x0 + 8, xOf(i1.toDouble()) + barW / 2)).toDouble();
+        final x1 = math
+            .min(w, math.max(x0 + 8, xOf(i1.toDouble()) + barW / 2))
+            .toDouble();
         void level(double price, String tag, Color color) {
           if (!price.isFinite || !inY(price)) return;
           final y = yOf(price);
-          _dashed(cv, x0, x1, y, Paint()..color = color.withOpacity(0.78)..strokeWidth = 1, dash: 4, gap: 3);
-          _txt(cv, 'OR $tag ${sym.fmt(price)}', Offset(x1 - 3, y - 11), color: color, size: 8, bold: true, endAt: true);
+          _dashed(
+              cv,
+              x0,
+              x1,
+              y,
+              Paint()
+                ..color = color.withOpacity(0.78)
+                ..strokeWidth = 1,
+              dash: 4,
+              gap: 3);
+          _txt(cv, 'OR $tag ${sym.fmt(price)}', Offset(x1 - 3, y - 11),
+              color: color, size: 8, bold: true, endAt: true);
         }
+
         level(signal.entry, 'دخول', const Color(0xFFD8DEE9));
         level(signal.stop, 'وقف', _down);
         level(signal.tp1, 'TP1', const Color(0xFF20D6A0));
@@ -4448,9 +5156,8 @@ class _Painter extends CustomPainter {
       final weak = weakPer != null && si < weakPer.length && weakPer[si];
       final col0 = z ? (buy ? zeroUp : zeroDown) : (buy ? upCol : downCol);
       // الإشارة الضعيفة: باهتة
-      final col = weak
-          ? Color.alphaBlend(col0.withOpacity(0.38), AppColors.bg)
-          : col0;
+      final col =
+          weak ? Color.alphaBlend(col0.withOpacity(0.38), AppColors.bg) : col0;
       final txtCol = weak
           ? Colors.white70
           : ((darkText || z) && !buy ? AppColors.onAccent : Colors.white);
@@ -4544,9 +5251,8 @@ class _Painter extends CustomPainter {
           cv,
           txt,
           Offset(x - 18, buy ? boxY + bh + 2 : boxY - 13),
-          color: sg.result > 0
-              ? const Color(0xFF00E676)
-              : const Color(0xFFFF8A80),
+          color:
+              sg.result > 0 ? const Color(0xFF00E676) : const Color(0xFFFF8A80),
           size: 9,
           bold: true,
         );
@@ -4591,13 +5297,11 @@ class _Painter extends CustomPainter {
     }
     for (final (pi, p) in pending.indexed) {
       if (!inY(p.trigger)) continue;
-      final pz =
-          pendingSrc != null &&
+      final pz = pendingSrc != null &&
           pi < pendingSrc.length &&
           pendingSrc[pi] == '0.1';
-      final col = pz
-          ? (p.dir > 0 ? zeroUp : zeroDown)
-          : (p.dir > 0 ? upCol : downCol);
+      final col =
+          pz ? (p.dir > 0 ? zeroUp : zeroDown) : (p.dir > 0 ? upCol : downCol);
       final xl = xOf((n - 1).toDouble()) - barW * 6;
       _dashed(
         cv,
@@ -4614,9 +5318,8 @@ class _Painter extends CustomPainter {
         cv,
         '${pendTagPer != null && pi < pendTagPer.length ? pendTagPer[pi] : tag} ${p.dir > 0 ? 'شراء فوق' : 'بيع تحت'}',
         Offset(xl, yOf(p.trigger) - 13),
-        color: (darkText || pz) && p.dir < 0
-            ? AppColors.onAccent
-            : Colors.white,
+        color:
+            (darkText || pz) && p.dir < 0 ? AppColors.onAccent : Colors.white,
         size: 9,
         bold: true,
         bg: col.withOpacity(0.85),
@@ -4853,15 +5556,7 @@ class _Painter extends CustomPainter {
     if (_algoOn) {
       final t = al!.trend.last, p = al!.power.last;
       part(
-        'Algo ${t > 0
-            ? 'صاعد'
-            : t < 0
-            ? 'هابط'
-            : '-'} ${p == 2
-            ? 'قوي'
-            : p == 1
-            ? 'متوسط'
-            : 'ضعيف'}',
+        'Algo ${t > 0 ? 'صاعد' : t < 0 ? 'هابط' : '-'} ${p == 2 ? 'قوي' : p == 1 ? 'متوسط' : 'ضعيف'}',
         t > 0 ? _up : (t < 0 ? _down : AppColors.muted),
       );
     }

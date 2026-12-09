@@ -221,8 +221,8 @@ class _ChartScreenState extends State<ChartScreen> {
                           sec.bias > 0
                               ? '▲ للمشترين'
                               : sec.bias < 0
-                              ? '▼ للبائعين'
-                              : '— محايد',
+                                  ? '▼ للبائعين'
+                                  : '— محايد',
                           style: TextStyle(
                             color: bc(sec.bias),
                             fontSize: 11,
@@ -303,7 +303,8 @@ class _ChartScreenState extends State<ChartScreen> {
       builder: (_) => DraggableScrollableSheet(
         expand: false,
         initialChildSize: 0.8,
-        builder: (_, ctl) => FutureBuilder<(List<Candle>, List<BenchRow>, bool)>(
+        builder: (_, ctl) =>
+            FutureBuilder<(List<Candle>, List<BenchRow>, bool)>(
           future: future,
           builder: (context, snap) {
             if (!snap.hasData) {
@@ -332,9 +333,8 @@ class _ChartScreenState extends State<ChartScreen> {
               );
             }
             final (c, rows, long) = snap.data!;
-            final days = c.isEmpty
-                ? 0
-                : c.last.time.difference(c.first.time).inDays;
+            final days =
+                c.isEmpty ? 0 : c.last.time.difference(c.first.time).inDays;
             final reliable = rows.where((r) => r.trades >= 20).length;
             return ListView(
               controller: ctl,
@@ -439,8 +439,8 @@ class _ChartScreenState extends State<ChartScreen> {
               color: small
                   ? AppColors.muted
                   : r.winRate >= 0.5
-                  ? AppColors.up
-                  : AppColors.down,
+                      ? AppColors.up
+                      : AppColors.down,
               fontWeight: FontWeight.w800,
               fontSize: 13,
             ),
@@ -524,40 +524,43 @@ class _ChartScreenState extends State<ChartScreen> {
     List<(String, String)> items,
     String value,
     void Function(String) on,
-  ) => Container(
-    margin: const EdgeInsetsDirectional.only(end: 6),
-    padding: const EdgeInsets.all(2),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(color: AppColors.border),
-    ),
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final (k, label) in items)
-          InkWell(
-            borderRadius: BorderRadius.circular(6),
-            onTap: () => setState(() => on(k)),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-              decoration: BoxDecoration(
-                color: value == k ? AppColors.accent : Colors.transparent,
+  ) =>
+      Container(
+        margin: const EdgeInsetsDirectional.only(end: 6),
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (k, label) in items)
+              InkWell(
                 borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: value == k ? AppColors.onAccent : AppColors.muted,
-                  fontWeight: value == k ? FontWeight.w700 : FontWeight.w400,
+                onTap: () => setState(() => on(k)),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: value == k ? AppColors.accent : Colors.transparent,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: value == k ? AppColors.onAccent : AppColors.muted,
+                      fontWeight:
+                          value == k ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-      ],
-    ),
-  );
+          ],
+        ),
+      );
 
   Widget _iconTool(
     IconData i,
@@ -565,33 +568,36 @@ class _ChartScreenState extends State<ChartScreen> {
     VoidCallback onTap, {
     bool primary = false,
     bool on = false,
-  }) => Tooltip(
-    message: tip,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: 25,
-        height: 28,
-        margin: const EdgeInsets.symmetric(horizontal: 0.25),
-        decoration: BoxDecoration(
-          gradient: primary ? AppColors.goldGrad : null,
-          color: primary
-              ? null
-              : (on ? AppColors.gold.withOpacity(0.18) : Colors.transparent),
+  }) =>
+      Tooltip(
+        message: tip,
+        child: InkWell(
           borderRadius: BorderRadius.circular(8),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 25,
+            height: 28,
+            margin: const EdgeInsets.symmetric(horizontal: 0.25),
+            decoration: BoxDecoration(
+              gradient: primary ? AppColors.goldGrad : null,
+              color: primary
+                  ? null
+                  : (on
+                      ? AppColors.gold.withOpacity(0.18)
+                      : Colors.transparent),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              i,
+              size: 17,
+              color: primary
+                  ? AppColors.onAccent
+                  : (on ? AppColors.gold : AppColors.text.withOpacity(0.85)),
+            ),
+          ),
         ),
-        child: Icon(
-          i,
-          size: 17,
-          color: primary
-              ? AppColors.onAccent
-              : (on ? AppColors.gold : AppColors.text.withOpacity(0.85)),
-        ),
-      ),
-    ),
-  );
+      );
 
   Widget _tfItem(AppState st, String t) {
     final on = st.tf == t;
@@ -629,13 +635,20 @@ class _ChartScreenState extends State<ChartScreen> {
   }
 
   /// كل مؤشراتنا بترتيب واحد (من الأدق للأعم) — للشريط وللوحة المؤشرات.
-  List<({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle})> _indicators(
-          AppState st) =>
-      [
+  List<
+      ({
+        String name,
+        String emoji,
+        String desc,
+        IndHealth? health,
+        bool on,
+        VoidCallback toggle
+      })> _indicators(AppState st) => [
         (
           name: 'AOR',
           emoji: '🧱',
-          desc: 'AOR ثابت: هيكل داخلي ورئيسي + CHoCH + Equal Liquidity + فريم أعلى + Premium/Discount + OB/FVG مُفلتران',
+          desc:
+              'AOR ثابت: هيكل داخلي ورئيسي + CHoCH + Equal Liquidity + فريم أعلى + Premium/Discount + OB/FVG مُفلتران',
           health: null,
           on: layers.aor,
           toggle: () => layers.aor = !layers.aor
@@ -643,7 +656,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'AM',
           emoji: '🎯',
-          desc: 'AM: شمعة نطاق مرجعية + سحب طرف النطاق واسترداده + تأكيد CRT داخل منطقة العرض/الطلب',
+          desc:
+              'AM: شمعة نطاق مرجعية + سحب طرف النطاق واسترداده + تأكيد CRT داخل منطقة العرض/الطلب',
           health: null,
           on: layers.am,
           toggle: () => layers.am = !layers.am
@@ -651,7 +665,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'EPRO',
           emoji: '📈',
-          desc: 'متوسط متكيف على الإغلاق فقط؛ إشارات التداول ستكون في المؤشر الأساسي المبني عليه',
+          desc:
+              'متوسط متكيف على الإغلاق فقط؛ إشارات التداول ستكون في المؤشر الأساسي المبني عليه',
           health: null,
           on: layers.epro,
           toggle: () => layers.epro = !layers.epro
@@ -659,7 +674,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'HH',
           emoji: '〽️',
-          desc: 'خط مركب واحد يجمع Zero-Lag v4 وVolatility v2 وPredictive v2؛ صاعد/هابط حسب توافق مؤشرين على الأقل',
+          desc:
+              'خط مركب واحد يجمع Zero-Lag v4 وVolatility v2 وPredictive v2؛ صاعد/هابط حسب توافق مؤشرين على الأقل',
           health: null,
           on: layers.hh,
           toggle: () => layers.hh = !layers.hh
@@ -667,15 +683,35 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'FR',
           emoji: '⚡',
-          desc: 'خط واحد أسرع ومتكيّف؛ يحافظ على ألوانه السابقة نسبةً إلى EPRO، بلا أسهم أو رموز إشارات. شغّل EPRO للمقارنة.',
+          desc:
+              'خط واحد أسرع ومتكيّف؛ يحافظ على ألوانه السابقة نسبةً إلى EPRO، بلا أسهم أو رموز إشارات. شغّل EPRO للمقارنة.',
           health: null,
           on: layers.fr,
           toggle: () => layers.fr = !layers.fr
         ),
         (
+          name: 'GF',
+          emoji: '🎯',
+          desc:
+              'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
+          health: null,
+          on: layers.gf,
+          toggle: () => layers.gf = !layers.gf
+        ),
+        (
+          name: 'SS',
+          emoji: '📐',
+          desc:
+              'قمم/قيعان متساوية وخطوط مقاومة هابطة ودعم صاعد؛ شراء أو بيع عند اختراق بإغلاق مؤكد. تجريبي ولا يضمن اتجاه السوق.',
+          health: null,
+          on: layers.ss,
+          toggle: () => layers.ss = !layers.ss
+        ),
+        (
           name: 'PO',
           emoji: '〰️',
-          desc: 'POC متحرك؛ أسهم إعادة الاختبار الأصلية تبقى كما هي، وتظهر علامة توافق إضافية للشراء إذا كانت EPRO وHH وFR كلها فوق POC، وللبيع إذا كانت كلها تحته، بعد إغلاق الشمعة. الإشارات إرشادية وليست ضماناً',
+          desc:
+              'POC متحرك؛ أسهم إعادة الاختبار الأصلية تبقى كما هي، وتظهر علامة توافق إضافية للشراء إذا كانت EPRO وHH وFR كلها فوق POC، وللبيع إذا كانت كلها تحته، بعد إغلاق الشمعة. الإشارات إرشادية وليست ضماناً',
           health: null,
           on: layers.po,
           toggle: () => layers.po = !layers.po
@@ -683,7 +719,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'LO',
           emoji: '💧',
-          desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
+          desc:
+              'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
           health: null,
           on: layers.lo,
           toggle: () => layers.lo = !layers.lo
@@ -691,7 +728,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'VO',
           emoji: '🧬',
-          desc: 'يعتمد الاتجاه وتوافق الفريم الأعلى على EPRO: سحب سيولة + كسر هيكل + اندفاع؛ لا ضمان للنتيجة',
+          desc:
+              'يعتمد الاتجاه وتوافق الفريم الأعلى على EPRO: سحب سيولة + كسر هيكل + اندفاع؛ لا ضمان للنتيجة',
           health: null,
           on: layers.quantum,
           toggle: () => layers.quantum = !layers.quantum
@@ -699,7 +737,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'OR',
           emoji: '🧱',
-          desc: 'SMC مستقل: سحب السيولة + كسر الهيكل + Order Block/FVG + إعادة الاختبار، مع الدخول والوقف وTP1 وTP2',
+          desc:
+              'SMC مستقل: سحب السيولة + كسر الهيكل + Order Block/FVG + إعادة الاختبار، مع الدخول والوقف وTP1 وTP2',
           health: null,
           on: layers.or,
           toggle: () => layers.or = !layers.or
@@ -707,7 +746,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'D',
           emoji: 'D',
-          desc: 'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
+          desc:
+              'EMA 21/55 + RSI/ADX + اختراق محور مؤكد؛ دخول ووقف وأهداف ATR • ليست ضماناً للأداء',
           health: null,
           on: layers.d,
           toggle: () => layers.d = !layers.d
@@ -715,7 +755,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'TR',
           emoji: '🔁',
-          desc: 'BOS بإغلاق فوق/تحت Swing مؤكد + FVG على شمعة الكسر + إعادة اختبار منتصف المنطقة؛ الوقف خلف Protected High/Low والأهداف 1R/2R/3R',
+          desc:
+              'BOS بإغلاق فوق/تحت Swing مؤكد + FVG على شمعة الكسر + إعادة اختبار منتصف المنطقة؛ الوقف خلف Protected High/Low والأهداف 1R/2R/3R',
           health: null,
           on: layers.tr,
           toggle: () => layers.tr = !layers.tr
@@ -723,7 +764,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'AN0',
           emoji: '🛡️',
-          desc: 'EMA 21/55 + ADX/DI + سحب سيولة ثم BOS وFVG وإعادة اختبار مؤكدة بعد الإغلاق؛ دخول وإبطال وهدف إرشادي 1.5R. قد يخسر ولا يضمن عدم ضرب الوقف.',
+          desc:
+              'EMA 21/55 + ADX/DI + سحب سيولة ثم BOS وFVG وإعادة اختبار مؤكدة بعد الإغلاق؛ دخول وإبطال وهدف إرشادي 1.5R. قد يخسر ولا يضمن عدم ضرب الوقف.',
           health: null,
           on: layers.an0,
           toggle: () => layers.an0 = !layers.an0
@@ -731,7 +773,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'Edge Algo',
           emoji: '📊',
-          desc: 'مراحل السوق: تجميع/سحب سيولة/انطلاق، مع إشارات شراء وبيع ومستويات دخول ووقف و3 أهداف؛ نموذج تقريبي غير مختبر',
+          desc:
+              'مراحل السوق: تجميع/سحب سيولة/انطلاق، مع إشارات شراء وبيع ومستويات دخول ووقف و3 أهداف؛ نموذج تقريبي غير مختبر',
           health: null,
           on: layers.elgo,
           toggle: () => layers.elgo = !layers.elgo
@@ -739,7 +782,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'ZA',
           emoji: '🎯',
-          desc: 'منطق ZA ثابت بلا مرشحات اختيارية؛ على H4 تستخدم النوافذ المكافئة زمنيًا لـD1، ووزن PVT معطل',
+          desc:
+              'منطق ZA ثابت بلا مرشحات اختيارية؛ على H4 تستخدم النوافذ المكافئة زمنيًا لـD1، ووزن PVT معطل',
           health: null,
           on: layers.za,
           toggle: () => layers.za = !layers.za
@@ -747,7 +791,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'RSI سريع',
           emoji: '⚡',
-          desc: 'Cutler RSI بفترة 7؛ انعطاف مؤكد بعد إغلاق الشمعة، ودرجة A–E تصف عمق التشبع السابق لا احتمال الربح',
+          desc:
+              'Cutler RSI بفترة 7؛ انعطاف مؤكد بعد إغلاق الشمعة، ودرجة A–E تصف عمق التشبع السابق لا احتمال الربح',
           health: null,
           on: layers.rsiGrade7,
           toggle: () => layers.rsiGrade7 = !layers.rsiGrade7
@@ -755,7 +800,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'هيكل Z',
           emoji: '🟢',
-          desc: 'دوائر انتقال الهيكل: أخضر للصعود وأحمر للهبوط؛ وصف للسياق وليس دخولاً',
+          desc:
+              'دوائر انتقال الهيكل: أخضر للصعود وأحمر للهبوط؛ وصف للسياق وليس دخولاً',
           health: null,
           on: layers.structureDots,
           toggle: () => layers.structureDots = !layers.structureDots
@@ -763,7 +809,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'Z',
           emoji: '🧪',
-          desc: 'يحلل الشارت كله ويعطي شراء أو بيع مع الدخول والوقف والأهداف، وأسهمه على الشموع',
+          desc:
+              'يحلل الشارت كله ويعطي شراء أو بيع مع الدخول والوقف والأهداف، وأسهمه على الشموع',
           health: null,
           on: layers.zz,
           toggle: () => layers.zz = !layers.zz
@@ -825,7 +872,8 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'TZ',
           emoji: '🧱',
-          desc: 'قناة الترند المستقبلية: خضراء لمن الترند صاعد وبرتقالية لمن نازل، تمتد لقدام مع السعر المتوقع، و◆ عند بداية كل ترند',
+          desc:
+              'قناة الترند المستقبلية: خضراء لمن الترند صاعد وبرتقالية لمن نازل، تمتد لقدام مع السعر المتوقع، و◆ عند بداية كل ترند',
           health: null,
           on: layers.tz,
           toggle: () => layers.tz = !layers.tz
@@ -940,23 +988,22 @@ class _ChartScreenState extends State<ChartScreen> {
   /// زر "المؤشرات": أسماء المشغّل منها (كل اسم بلون حالته على هذا السوق) — يفتح لوحة كل المؤشرات.
   Widget _indButton(
     List<
-      ({
-        String name,
-        String emoji,
-        String desc,
-        IndHealth? health,
-        bool on,
-        VoidCallback toggle,
-      })
-    >
-    on,
+            ({
+              String name,
+              String emoji,
+              String desc,
+              IndHealth? health,
+              bool on,
+              VoidCallback toggle,
+            })>
+        on,
   ) {
     Color col(IndHealth? h) => switch (h?.light) {
-      'green' => AppColors.up,
-      'yellow' => AppColors.gold,
-      'red' => AppColors.down,
-      _ => AppColors.muted,
-    };
+          'green' => AppColors.up,
+          'yellow' => AppColors.gold,
+          'red' => AppColors.down,
+          _ => AppColors.muted,
+        };
     // كل اسم بلون حالته على هذا السوق (أخضر قوي، ذهبي متوسط، أحمر ضعيف)
     final spans = <InlineSpan>[
       for (final (q, x) in on.indexed) ...[
@@ -1030,31 +1077,122 @@ class _ChartScreenState extends State<ChartScreen> {
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
       builder: (_) => StatefulBuilder(builder: (ctx, setSheet) {
         final st = context.watch<AppState>();
         final inds = _indicators(st);
         // دقة كل مؤشر على بيانات لم يرها (بهدف 1R) — لشريط الدقة والترتيب
         final acc = <String, double>{
-          'AK': 66, 'King': 59.3, 'MTF': 57.5, 'Fast': 56.5, 'الإجماع': 56.2, 'FZ': 54.0, 'AAB': 62.4, 'SM': 60.5,
-          'نجوم': 61.3, 'PQ': 61.3, 'ST': 60.6, 'KM': 63.3, 'DM': 59.2, 'LT': 67,
-          'Mp': 57.0, 'ALL': 60.3, 'Alka': 59.6, '0.1': 52.4,
+          'AK': 66,
+          'King': 59.3,
+          'MTF': 57.5,
+          'Fast': 56.5,
+          'الإجماع': 56.2,
+          'FZ': 54.0,
+          'AAB': 62.4,
+          'SM': 60.5,
+          'نجوم': 61.3,
+          'PQ': 61.3,
+          'ST': 60.6,
+          'KM': 63.3,
+          'DM': 59.2,
+          'LT': 67,
+          'Mp': 57.0,
+          'ALL': 60.3,
+          'Alka': 59.6,
+          '0.1': 52.4,
         };
         final byName = {for (final x in inds) x.name: x};
         const groups = <(String, String, IconData, List<String>)>[
-          ('ابدأ هنا', 'مؤشرات مستقلة قابلة للتشغيل', Icons.emoji_events_rounded, ['OR', 'EPRO', 'PO', 'HH', 'FR', 'AOR', 'AM', 'VO', 'LO', 'D', 'TR', 'AN0', 'Edge Algo', 'ZA', 'RSI سريع', 'هيكل Z', 'Z', 'King', 'الإجماع', 'Fast', 'MTF']),
-          ('دقة عالية', 'إشارات أقل لكن أدق', Icons.verified_rounded, ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']),
-          ('المناطق والخرائط', 'أين يتجه السعر', Icons.map_rounded, ['TZ', 'FZ', 'Q']),
-          ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
-          ('الأساسية', 'المؤشرات التي بُني منها الذكاء', Icons.layers_rounded, ['Mp', 'ALL', 'Alka', '0.1']),
-          ('بعيد المدى', 'للاستثمار على الفريم اليومي', Icons.landscape_rounded, ['LT']),
-          ('الأساسية', 'المؤشرات التي بُني منها الذكاء', Icons.layers_rounded, ['Mp', 'ALL', 'Alka', '0.1']),
+          (
+            'ابدأ هنا',
+            'مؤشرات مستقلة قابلة للتشغيل',
+            Icons.emoji_events_rounded,
+            [
+              'OR',
+              'EPRO',
+              'PO',
+              'HH',
+              'FR',
+              'AOR',
+              'AM',
+              'VO',
+              'LO',
+              'D',
+              'TR',
+              'AN0',
+              'Edge Algo',
+              'ZA',
+              'RSI سريع',
+              'هيكل Z',
+              'Z',
+              'King',
+              'الإجماع',
+              'Fast',
+              'MTF'
+            ]
+          ),
+          (
+            'دقة عالية',
+            'إشارات أقل لكن أدق',
+            Icons.verified_rounded,
+            ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM']
+          ),
+          (
+            'المناطق والخرائط',
+            'أين يتجه السعر',
+            Icons.map_rounded,
+            ['TZ', 'FZ', 'Q']
+          ),
+          (
+            'بعيد المدى',
+            'للاستثمار على الفريم اليومي',
+            Icons.landscape_rounded,
+            ['LT']
+          ),
+          (
+            'الأساسية',
+            'المؤشرات التي بُني منها الذكاء',
+            Icons.layers_rounded,
+            ['Mp', 'ALL', 'Alka', '0.1']
+          ),
+          (
+            'بعيد المدى',
+            'للاستثمار على الفريم اليومي',
+            Icons.landscape_rounded,
+            ['LT']
+          ),
+          (
+            'الأساسية',
+            'المؤشرات التي بُني منها الذكاء',
+            Icons.layers_rounded,
+            ['Mp', 'ALL', 'Alka', '0.1']
+          ),
         ];
         // كم إشارة يعطي كل مؤشر
         const freq = <String, int>{
-          'Fast': 3, 'الإجماع': 3, 'Mp': 3,
-          'King': 2, 'MTF': 2, 'SM': 2, 'نجوم': 2, 'PQ': 2, 'ST': 2, 'ALL': 2, 'Alka': 2,
-          'Z': 2, 'ZA': 1, 'AN0': 1, 'AK': 1, 'KM': 1, 'AAB': 1, 'DM': 1, 'FZ': 1, '0.1': 1, 'LT': 0,
+          'Fast': 3,
+          'الإجماع': 3,
+          'Mp': 3,
+          'King': 2,
+          'MTF': 2,
+          'SM': 2,
+          'نجوم': 2,
+          'PQ': 2,
+          'ST': 2,
+          'ALL': 2,
+          'Alka': 2,
+          'Z': 2,
+          'ZA': 1,
+          'AN0': 1,
+          'AK': 1,
+          'KM': 1,
+          'AAB': 1,
+          'DM': 1,
+          'FZ': 1,
+          '0.1': 1,
+          'LT': 0,
         };
         // أوضاع جاهزة: تشغّل هذه المؤشرات فقط
         void preset(Set<String> names) {
@@ -1065,7 +1203,16 @@ class _ChartScreenState extends State<ChartScreen> {
           });
           setSheet(() {});
         }
-        String live(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
+
+        String live(
+            ({
+              String name,
+              String emoji,
+              String desc,
+              IndHealth? health,
+              bool on,
+              VoidCallback toggle
+            }) x) {
           final h = x.health;
           if (x.name == 'AOR') {
             final signals = aorSignals(st.candles);
@@ -1118,8 +1265,11 @@ class _ChartScreenState extends State<ChartScreen> {
               final trade = active.last;
               return 'صفقة ${trade.dir > 0 ? 'شراء' : 'بيع'} مفتوحة • الهدف عند ${st.symbol.fmt(trade.tp3)}';
             }
-            final pools = result.pools.where((p) => !p.swept && p.touches >= 2).length;
-            return pools == 0 ? 'بانتظار تجمع قمتين أو قاعين مؤكّدين' : '$pools منطقة سيولة غير مسحوبة';
+            final pools =
+                result.pools.where((p) => !p.swept && p.touches >= 2).length;
+            return pools == 0
+                ? 'بانتظار تجمع قمتين أو قاعين مؤكّدين'
+                : '$pools منطقة سيولة غير مسحوبة';
           }
           if (x.name == 'D') {
             final result = st.dResult;
@@ -1149,7 +1299,8 @@ class _ChartScreenState extends State<ChartScreen> {
             final result = st.an0Result;
             if (result == null) return 'جاري حساب AN0…';
             final latest = result.latest;
-            if (latest == null) return 'لا توجد إشارة؛ ينتظر اجتماع الاتجاه والسحب والكسر وإعادة الاختبار';
+            if (latest == null)
+              return 'لا توجد إشارة؛ ينتظر اجتماع الاتجاه والسحب والكسر وإعادة الاختبار';
             final age = st.candles.length - 1 - latest.index;
             final when = age <= 2
                 ? 'إشارة ${latest.direction > 0 ? 'شراء' : 'بيع'} حديثة'
@@ -1171,7 +1322,8 @@ class _ChartScreenState extends State<ChartScreen> {
           if (x.name == 'OR') {
             final result = st.smcResult;
             if (result == null) return 'جاري حساب OR…';
-            if (result.signals.isEmpty) return 'لا توجد إشارة OR مكتملة الآن — بانتظار SMC صالح';
+            if (result.signals.isEmpty)
+              return 'لا توجد إشارة OR مكتملة الآن — بانتظار SMC صالح';
             final signal = result.signals.last;
             return '${signal.dir > 0 ? 'BUY' : 'SELL'} • دخول ${st.symbol.fmt(signal.entry)} • وقف ${st.symbol.fmt(signal.stop)}';
           }
@@ -1192,17 +1344,27 @@ class _ChartScreenState extends State<ChartScreen> {
             final zr = zResultFor(st);
             if (zr == null) return 'جاري الحساب…';
             if (zr.lean == 0) return 'جاري الحساب…';
-            if (zr.signal == 0 && zr.quality == 0) return 'لا إشارة الآن (الشروط غير متحققة)';
-            return zr.reliable ? 'مثبت على بيانات لم تُستخدم في الاختيار' : 'لم يثبت تفوقه بعد على هذا الفريم';
+            if (zr.signal == 0 && zr.quality == 0)
+              return 'لا إشارة الآن (الشروط غير متحققة)';
+            return zr.reliable
+                ? 'مثبت على بيانات لم تُستخدم في الاختيار'
+                : 'لم يثبت تفوقه بعد على هذا الفريم';
           }
-          if (x.name == 'نجوم') return st.starMin == 0 ? 'يظهر: كل الإشارات' : 'يظهر: ${st.starMin} نجوم فما فوق';
+          if (x.name == 'نجوم')
+            return st.starMin == 0
+                ? 'يظهر: كل الإشارات'
+                : 'يظهر: ${st.starMin} نجوم فما فوق';
           if (x.name == 'LT') return _ltStatus(st);
           if (x.name == 'TZ') {
             final td = trendZoneCached(st.candles);
             if (td.zone.isEmpty) return 'جاري الحساب…';
             final fc = futureChannels(st.candles);
             final now = fc.isEmpty ? td.zone.last : fc.last.dir;
-            return now > 0 ? 'الآن: السوق صاعد 🟢' : now < 0 ? 'الآن: السوق هابط 🔴' : 'الآن: السوق متذبذب';
+            return now > 0
+                ? 'الآن: السوق صاعد 🟢'
+                : now < 0
+                    ? 'الآن: السوق هابط 🔴'
+                    : 'الآن: السوق متذبذب';
           }
           if (x.name == 'Q') {
             final q = st.qR;
@@ -1221,10 +1383,20 @@ class _ChartScreenState extends State<ChartScreen> {
           return 'الآن ${(h.winRate * 100).toStringAsFixed(0)}% من ${h.trades} صفقة';
         }
 
-        Widget card(({String name, String emoji, String desc, IndHealth? health, bool on, VoidCallback toggle}) x) {
+        Widget card(
+            ({
+              String name,
+              String emoji,
+              String desc,
+              IndHealth? health,
+              bool on,
+              VoidCallback toggle
+            }) x) {
           final h = x.health;
           final col = x.name == 'LT'
-              ? ((st.ltR?.signals.any((s) => s.exitI < 0) ?? false) ? AppColors.up : AppColors.muted)
+              ? ((st.ltR?.signals.any((s) => s.exitI < 0) ?? false)
+                  ? AppColors.up
+                  : AppColors.muted)
               : switch (h?.light) {
                   'green' => AppColors.up,
                   'yellow' => AppColors.gold,
@@ -1233,33 +1405,48 @@ class _ChartScreenState extends State<ChartScreen> {
                 };
           final hasAcc = acc.containsKey(x.name);
           final a = acc[x.name] ?? 50;
-          final barCol = a >= 60 ? AppColors.up : a >= 55 ? AppColors.gold : AppColors.muted;
+          final barCol = a >= 60
+              ? AppColors.up
+              : a >= 55
+                  ? AppColors.gold
+                  : AppColors.muted;
           final f = freq[x.name];
           final (fTxt, fCol) = x.name == 'Edge Algo'
               ? ('مراحل السوق', AppColors.accent)
               : x.name == 'PO'
                   ? ('خط + إشارات', AppColors.accent)
-              : x.name == 'EPRO'
-                  ? ('متوسط متكيف', AppColors.accent)
-                  : x.name == 'AOR' || x.name == 'AM'
-                      ? ('شراء وبيع', AppColors.accent)
-                      : switch (f) {
-                          3 => ('إشارات كثيرة', AppColors.up),
-                          2 => ('متوسطة', AppColors.gold),
-                          1 => ('قليلة', AppColors.accent),
-                          0 => ('نادرة', AppColors.muted),
-                          _ => ('خريطة', AppColors.muted),
-                        };
+                  : x.name == 'EPRO'
+                      ? ('متوسط متكيف', AppColors.accent)
+                      : x.name == 'AOR' || x.name == 'AM'
+                          ? ('شراء وبيع', AppColors.accent)
+                          : switch (f) {
+                              3 => ('إشارات كثيرة', AppColors.up),
+                              2 => ('متوسطة', AppColors.gold),
+                              1 => ('قليلة', AppColors.accent),
+                              0 => ('نادرة', AppColors.muted),
+                              _ => ('خريطة', AppColors.muted),
+                            };
           return AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             decoration: BoxDecoration(
               gradient: x.on
-                  ? const LinearGradient(colors: [Color(0xFF241F12), AppColors.card], begin: Alignment.topRight, end: Alignment.bottomLeft)
+                  ? const LinearGradient(
+                      colors: [Color(0xFF241F12), AppColors.card],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft)
                   : null,
               color: x.on ? null : AppColors.card,
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: x.on ? AppColors.gold : AppColors.border, width: x.on ? 1.4 : 0.8),
-              boxShadow: x.on ? [BoxShadow(color: AppColors.gold.withOpacity(0.15), blurRadius: 12)] : null,
+              border: Border.all(
+                  color: x.on ? AppColors.gold : AppColors.border,
+                  width: x.on ? 1.4 : 0.8),
+              boxShadow: x.on
+                  ? [
+                      BoxShadow(
+                          color: AppColors.gold.withOpacity(0.15),
+                          blurRadius: 12)
+                    ]
+                  : null,
             ),
             child: Material(
               color: Colors.transparent,
@@ -1271,77 +1458,114 @@ class _ChartScreenState extends State<ChartScreen> {
                 },
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Row(children: [
-                      Text(x.emoji, style: const TextStyle(fontSize: 14)),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Text(x.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: x.on ? AppColors.gold : AppColors.text, fontSize: 15, fontWeight: FontWeight.w900)),
-                      ),
-                      // مفتاح تشغيل صغير
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        width: 34,
-                        height: 19,
-                        padding: const EdgeInsets.all(2),
-                        alignment: x.on ? AlignmentDirectional.centerStart : AlignmentDirectional.centerEnd,
-                        decoration: BoxDecoration(
-                          color: x.on ? AppColors.gold : AppColors.surface,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: x.on ? AppColors.gold : AppColors.border),
-                        ),
-                        child: Container(
-                          width: 14,
-                          height: 14,
-                          decoration: BoxDecoration(color: x.on ? AppColors.onAccent : AppColors.muted, shape: BoxShape.circle),
-                        ),
-                      ),
-                    ]),
-                    const SizedBox(height: 3),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(color: fCol.withOpacity(0.14), borderRadius: BorderRadius.circular(6)),
-                      child: Text(fTxt, style: TextStyle(color: fCol, fontSize: 9.5, fontWeight: FontWeight.w800)),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(x.desc,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: AppColors.muted, fontSize: 10.5, height: 1.3)),
-                    const Spacer(),
-                    // شريط الدقة (50% → 70%)
-                    if (hasAcc) Row(children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: ((a - 50) / 20).clamp(0.02, 1.0).toDouble(),
-                            minHeight: 5,
-                            backgroundColor: AppColors.surface,
-                            valueColor: AlwaysStoppedAnimation(barCol),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Text(x.emoji, style: const TextStyle(fontSize: 14)),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(x.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color:
+                                        x.on ? AppColors.gold : AppColors.text,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900)),
                           ),
+                          // مفتاح تشغيل صغير
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 34,
+                            height: 19,
+                            padding: const EdgeInsets.all(2),
+                            alignment: x.on
+                                ? AlignmentDirectional.centerStart
+                                : AlignmentDirectional.centerEnd,
+                            decoration: BoxDecoration(
+                              color: x.on ? AppColors.gold : AppColors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                  color:
+                                      x.on ? AppColors.gold : AppColors.border),
+                            ),
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                  color: x.on
+                                      ? AppColors.onAccent
+                                      : AppColors.muted,
+                                  shape: BoxShape.circle),
+                            ),
+                          ),
+                        ]),
+                        const SizedBox(height: 3),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 1),
+                          decoration: BoxDecoration(
+                              color: fCol.withOpacity(0.14),
+                              borderRadius: BorderRadius.circular(6)),
+                          child: Text(fTxt,
+                              style: TextStyle(
+                                  color: fCol,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800)),
                         ),
-                      ),
-                      const SizedBox(width: 6),
-                      Text('${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
-                          style: TextStyle(color: barCol, fontSize: 11.5, fontWeight: FontWeight.w900)),
-                    ]),
-                    const SizedBox(height: 4),
-                    Row(children: [
-                      Container(width: 6, height: 6, decoration: BoxDecoration(color: col, shape: BoxShape.circle)),
-                      const SizedBox(width: 5),
-                      Expanded(
-                        child: Text(live(x),
-                            maxLines: 1,
+                        const SizedBox(height: 3),
+                        Text(x.desc,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: col, fontSize: 10.5, fontWeight: FontWeight.w700)),
-                      ),
-                    ]),
-                  ]),
+                            style: const TextStyle(
+                                color: AppColors.muted,
+                                fontSize: 10.5,
+                                height: 1.3)),
+                        const Spacer(),
+                        // شريط الدقة (50% → 70%)
+                        if (hasAcc)
+                          Row(children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(3),
+                                child: LinearProgressIndicator(
+                                  value: ((a - 50) / 20)
+                                      .clamp(0.02, 1.0)
+                                      .toDouble(),
+                                  minHeight: 5,
+                                  backgroundColor: AppColors.surface,
+                                  valueColor: AlwaysStoppedAnimation(barCol),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                                '${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
+                                style: TextStyle(
+                                    color: barCol,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900)),
+                          ]),
+                        const SizedBox(height: 4),
+                        Row(children: [
+                          Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(
+                                  color: col, shape: BoxShape.circle)),
+                          const SizedBox(width: 5),
+                          Expanded(
+                            child: Text(live(x),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: col,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700)),
+                          ),
+                        ]),
+                      ]),
                 ),
               ),
             ),
@@ -1355,7 +1579,10 @@ class _ChartScreenState extends State<ChartScreen> {
               mainAxisSpacing: 8,
               crossAxisSpacing: 8,
               childAspectRatio: 1.25,
-              children: [for (final n in names) if (byName[n] != null) card(byName[n]!)],
+              children: [
+                for (final n in names)
+                  if (byName[n] != null) card(byName[n]!)
+              ],
             );
         Widget optBox(List<Widget> kids) => Container(
               margin: const EdgeInsets.only(top: 8),
@@ -1363,67 +1590,92 @@ class _ChartScreenState extends State<ChartScreen> {
               decoration: BoxDecoration(
                 color: AppColors.card,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.gold.withOpacity(0.4), width: 0.8),
+                border: Border.all(
+                    color: AppColors.gold.withOpacity(0.4), width: 0.8),
               ),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: kids),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start, children: kids),
             );
         final onCount = inds.where((x) => x.on).length;
         // King: بدل الاختيار — نجوم على كل إشارة حسب قوتها
         final kingOpts = optBox([
-          const Text('نجوم King = قوة الإشارة', style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+          const Text('نجوم King = قوة الإشارة',
+              style: TextStyle(
+                  color: AppColors.text,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          for (final (st0, acc, lt) in const [('⭐', '56%', '64%'), ('⭐⭐', '61%', '67%'), ('⭐⭐⭐', '64%', '74%')])
+          for (final (st0, acc, lt) in const [
+            ('⭐', '56%', '64%'),
+            ('⭐⭐', '61%', '67%'),
+            ('⭐⭐⭐', '64%', '74%')
+          ])
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
               child: Row(children: [
-                SizedBox(width: 52, child: Text(st0, style: const TextStyle(fontSize: 12))),
-                Text('الدقة ~$acc', style: const TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w700)),
+                SizedBox(
+                    width: 52,
+                    child: Text(st0, style: const TextStyle(fontSize: 12))),
+                Text('الدقة ~$acc',
+                    style: const TextStyle(
+                        color: AppColors.text,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700)),
                 const Spacer(),
-                Text('1M/5M ~$lt', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                Text('1M/5M ~$lt',
+                    style:
+                        const TextStyle(color: AppColors.muted, fontSize: 11)),
               ]),
             ),
-          const Text('كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
-              style: TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+          const Text(
+              'كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
+              style:
+                  TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
         ]);
         final starOpts = optBox([
           Row(children: [
-            const Text('أقل عدد نجوم:', style: TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
+            const Text('أقل عدد نجوم:',
+                style: TextStyle(
+                    color: AppColors.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800)),
             const SizedBox(width: 8),
-            _seg(const [('0', 'الكل'), ('1', '1'), ('2', '2'), ('3', '3')], '${st.starMin}', (v) {
+            _seg(const [('0', 'الكل'), ('1', '1'), ('2', '2'), ('3', '3')],
+                '${st.starMin}', (v) {
               st.setStarMin(int.parse(v));
               setSheet(() {});
             }),
           ]),
           const SizedBox(height: 6),
         ]);
-          final zaOpts = optBox([
-            const Text(
-              'منطق ZA الثابت — بلا مرشحات اختيارية',
-              style: TextStyle(
-                color: AppColors.text,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
+        final zaOpts = optBox([
+          const Text(
+            'منطق ZA الثابت — بلا مرشحات اختيارية',
+            style: TextStyle(
+              color: AppColors.text,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
             ),
-            const SizedBox(height: 4),
-            const Text(
-              'المنطق ثابت بلا مرشحات اختيارية، ووزن PVT معطّل. على H4 يطابق الإعداد المختبر زمنياً: EMA120/300، وSMA48/126، وFourier144، وميل EMA300 لثلاثين شمعة، وATR84، وsweep90، وبنية1080، وفاصل إشارات18. نطاق VWMA120 ± 0.75 ATR للعرض فقط؛ مستويات الصفقة توضيحية وليست أوامر تداول.',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 10.5,
-                height: 1.4,
-              ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'المنطق ثابت بلا مرشحات اختيارية، ووزن PVT معطّل. على H4 يطابق الإعداد المختبر زمنياً: EMA120/300، وSMA48/126، وFourier144، وميل EMA300 لثلاثين شمعة، وATR84، وsweep90، وبنية1080، وفاصل إشارات18. نطاق VWMA120 ± 0.75 ATR للعرض فقط؛ مستويات الصفقة توضيحية وليست أوامر تداول.',
+            style: TextStyle(
+              color: AppColors.muted,
+              fontSize: 10.5,
+              height: 1.4,
             ),
-            const SizedBox(height: 6),
-            const Text(
-              'تُحسب المكونات من الشمعة المغلقة وما قبلها فقط؛ ولا تضمن الإشارات نتيجة مستقبلية.',
-              style: TextStyle(
-                color: AppColors.muted,
-                fontSize: 10.5,
-                height: 1.4,
-              ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'تُحسب المكونات من الشمعة المغلقة وما قبلها فقط؛ ولا تضمن الإشارات نتيجة مستقبلية.',
+            style: TextStyle(
+              color: AppColors.muted,
+              fontSize: 10.5,
+              height: 1.4,
             ),
-          ]);
+          ),
+        ]);
 
         return DraggableScrollableSheet(
           expand: false,
@@ -1435,23 +1687,41 @@ class _ChartScreenState extends State<ChartScreen> {
             children: [
               Center(
                 child: Container(
-                    width: 36, height: 4, decoration: BoxDecoration(color: AppColors.border, borderRadius: BorderRadius.circular(2))),
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2))),
               ),
               const SizedBox(height: 10),
               Row(children: [
-                const Icon(Icons.auto_graph_rounded, color: AppColors.gold, size: 22),
+                const Icon(Icons.auto_graph_rounded,
+                    color: AppColors.gold, size: 22),
                 const SizedBox(width: 8),
-                const Text('المؤشرات', style: TextStyle(color: AppColors.text, fontSize: 18, fontWeight: FontWeight.w900)),
+                const Text('المؤشرات',
+                    style: TextStyle(
+                        color: AppColors.text,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900)),
                 const SizedBox(width: 8),
                 const Spacer(),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(color: AppColors.gold.withOpacity(0.15), borderRadius: BorderRadius.circular(8)),
-                  child: Text('مشغّل: $onCount', style: const TextStyle(color: AppColors.gold, fontSize: 11, fontWeight: FontWeight.w800)),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                      color: AppColors.gold.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8)),
+                  child: Text('مشغّل: $onCount',
+                      style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800)),
                 ),
                 if (onCount > 0)
                   TextButton(
-                    style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6), minimumSize: const Size(0, 30)),
+                    style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 30)),
                     onPressed: () {
                       setState(() {
                         for (final x in inds) {
@@ -1460,19 +1730,34 @@ class _ChartScreenState extends State<ChartScreen> {
                       });
                       setSheet(() {});
                     },
-                    child: const Text('إيقاف الكل', style: TextStyle(color: AppColors.muted, fontSize: 11.5)),
+                    child: const Text('إيقاف الكل',
+                        style:
+                            TextStyle(color: AppColors.muted, fontSize: 11.5)),
                   ),
               ]),
               const SizedBox(height: 4),
-              Text('${st.symbol.code} • ${st.tf.toUpperCase()} — النسبة = دقته في الاختبار على سنين لم يرها. السطر الملوّن = أداؤه الآن على هذا السوق.',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+              Text(
+                  '${st.symbol.code} • ${st.tf.toUpperCase()} — النسبة = دقته في الاختبار على سنين لم يرها. السطر الملوّن = أداؤه الآن على هذا السوق.',
+                  style: const TextStyle(
+                      color: AppColors.muted, fontSize: 11, height: 1.4)),
               const SizedBox(height: 10),
               // أوضاع جاهزة بلمسة
               Row(children: [
-                for (final (name, sub, icon, names) in <(String, String, IconData, Set<String>)>[
+                for (final (name, sub, icon, names)
+                    in <(String, String, IconData, Set<String>)>[
                   ('الأدق', 'AK + KM', Icons.gps_fixed_rounded, {'AK', 'KM'}),
-                  ('متوازن', 'King + MTF', Icons.balance_rounded, {'King', 'MTF'}),
-                  ('إشارات كثيرة', 'الإجماع + Fast', Icons.bolt_rounded, {'الإجماع', 'Fast'}),
+                  (
+                    'متوازن',
+                    'King + MTF',
+                    Icons.balance_rounded,
+                    {'King', 'MTF'}
+                  ),
+                  (
+                    'إشارات كثيرة',
+                    'الإجماع + Fast',
+                    Icons.bolt_rounded,
+                    {'الإجماع', 'Fast'}
+                  ),
                 ])
                   Expanded(
                     child: Padding(
@@ -1480,18 +1765,31 @@ class _ChartScreenState extends State<ChartScreen> {
                       child: Material(
                         color: AppColors.card,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(11), side: BorderSide(color: AppColors.gold.withOpacity(0.5), width: 0.9)),
+                            borderRadius: BorderRadius.circular(11),
+                            side: BorderSide(
+                                color: AppColors.gold.withOpacity(0.5),
+                                width: 0.9)),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(11),
                           onTap: () => preset(names),
                           child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-                            child: Column(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(icon, size: 19, color: AppColors.gold),
-                              const SizedBox(height: 2),
-                              Text(name, style: const TextStyle(color: AppColors.text, fontSize: 12, fontWeight: FontWeight.w800)),
-                              Text(sub, style: const TextStyle(color: AppColors.muted, fontSize: 9.5)),
-                            ]),
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 4),
+                            child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(icon, size: 19, color: AppColors.gold),
+                                  const SizedBox(height: 2),
+                                  Text(name,
+                                      style: const TextStyle(
+                                          color: AppColors.text,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800)),
+                                  Text(sub,
+                                      style: const TextStyle(
+                                          color: AppColors.muted,
+                                          fontSize: 9.5)),
+                                ]),
                           ),
                         ),
                       ),
@@ -1503,11 +1801,18 @@ class _ChartScreenState extends State<ChartScreen> {
                 Row(children: [
                   Icon(icon, size: 17, color: AppColors.gold),
                   const SizedBox(width: 6),
-                  Text(title, style: const TextStyle(color: AppColors.text, fontSize: 14, fontWeight: FontWeight.w800)),
+                  Text(title,
+                      style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(hint,
-                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            color: AppColors.muted, fontSize: 11)),
                   ),
                 ]),
                 const SizedBox(height: 8),
@@ -1525,27 +1830,27 @@ class _ChartScreenState extends State<ChartScreen> {
 
   /// سطر يشرح لماذا أُخفي مؤشر ضعيف، مع زر "إظهار".
   Widget _hiddenNotice(String name, IndHealth h, String key) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
-    decoration: const BoxDecoration(
-      color: AppColors.surface,
-      border: Border(top: BorderSide(color: AppColors.border)),
-    ),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            '🔴 $name ضعيف الآن على هذا السوق: ${h.summary} — إشاراته مخفية',
-            style: const TextStyle(color: AppColors.muted, fontSize: 11),
-          ),
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 4, 6, 4),
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.border)),
         ),
-        TextButton(
-          onPressed: () => setState(() => forceShow.add(key)),
-          child: const Text('إظهار', style: TextStyle(fontSize: 12)),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                '🔴 $name ضعيف الآن على هذا السوق: ${h.summary} — إشاراته مخفية',
+                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+              ),
+            ),
+            TextButton(
+              onPressed: () => setState(() => forceShow.add(key)),
+              child: const Text('إظهار', style: TextStyle(fontSize: 12)),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 
   /// كل طبقات الشارت وإعداداته في قائمة واحدة مرتبة.
   void _showLayers() {
@@ -1564,22 +1869,22 @@ class _ChartScreenState extends State<ChartScreen> {
           }
 
           Widget head(String t, IconData i) => Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 8),
-            child: Row(
-              children: [
-                Icon(i, size: 16, color: AppColors.gold),
-                const SizedBox(width: 6),
-                Text(
-                  t,
-                  style: const TextStyle(
-                    color: AppColors.text,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                  ),
+                padding: const EdgeInsets.only(top: 14, bottom: 8),
+                child: Row(
+                  children: [
+                    Icon(i, size: 16, color: AppColors.gold),
+                    const SizedBox(width: 6),
+                    Text(
+                      t,
+                      style: const TextStyle(
+                        color: AppColors.text,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          );
+              );
           // بلاطة تشغيل/إطفاء: أيقونة + اسم + وصف قصير
           Widget tile(
             IconData icon,
@@ -1587,78 +1892,79 @@ class _ChartScreenState extends State<ChartScreen> {
             String sub,
             bool on,
             VoidCallback toggle,
-          ) => Material(
-            color: on ? AppColors.gold.withOpacity(0.12) : AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: on ? AppColors.gold : AppColors.border,
-                width: on ? 1.3 : 0.8,
-              ),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => upd(toggle),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: on ? AppColors.gold : AppColors.surface,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 17,
-                        color: on ? AppColors.onAccent : AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: on ? AppColors.gold : AppColors.text,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (sub.isNotEmpty)
-                            Text(
-                              sub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 10,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
+          ) =>
+              Material(
+                color: on ? AppColors.gold.withOpacity(0.12) : AppColors.card,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(
+                    color: on ? AppColors.gold : AppColors.border,
+                    width: on ? 1.3 : 0.8,
+                  ),
                 ),
-              ),
-            ),
-          );
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => upd(toggle),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: on ? AppColors.gold : AppColors.surface,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Icon(
+                            icon,
+                            size: 17,
+                            color: on ? AppColors.onAccent : AppColors.muted,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: on ? AppColors.gold : AppColors.text,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (sub.isNotEmpty)
+                                Text(
+                                  sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.muted,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
           Widget grid(List<Widget> c) => GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 3.0,
-            children: c,
-          );
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 3.0,
+                children: c,
+              );
           final st = context.read<AppState>();
           final onCount = _indicators(st).where((x) => x.on).length;
           return DraggableScrollableSheet(
@@ -1755,70 +2061,70 @@ class _ChartScreenState extends State<ChartScreen> {
                   children: [
                     for (final (name, icon, apply)
                         in <(String, IconData, VoidCallback)>[
-                          (
-                            'نظيف',
-                            Icons.cleaning_services_outlined,
-                            () {
-                              layers
-                                ..ema = false
-                                ..sr = false
-                                ..zones = false
-                                ..levels = false
-                                ..vp = false
-                                ..vwap = false
-                                ..fib = false
-                                ..ce = false
-                                ..pats = false
-                                ..algo = false;
-                            },
-                          ),
-                          (
-                            'ترند',
-                            Icons.trending_up_rounded,
-                            () {
-                              layers
-                                ..ema = true
-                                ..sr = true
-                                ..zones = false
-                                ..levels = false
-                                ..vp = false
-                                ..vwap = false
-                                ..fib = false
-                                ..ce = true;
-                            },
-                          ),
-                          (
-                            'مناطق',
-                            Icons.crop_square_rounded,
-                            () {
-                              layers
-                                ..ema = false
-                                ..sr = true
-                                ..zones = true
-                                ..levels = true
-                                ..vp = false
-                                ..vwap = false
-                                ..fib = true
-                                ..ce = false;
-                            },
-                          ),
-                          (
-                            'حجم',
-                            Icons.stacked_bar_chart_rounded,
-                            () {
-                              layers
-                                ..ema = false
-                                ..sr = false
-                                ..zones = false
-                                ..levels = false
-                                ..vp = true
-                                ..vwap = true
-                                ..vol = true
-                                ..fib = false
-                                ..ce = false;
-                            },
-                          ),
-                        ])
+                      (
+                        'نظيف',
+                        Icons.cleaning_services_outlined,
+                        () {
+                          layers
+                            ..ema = false
+                            ..sr = false
+                            ..zones = false
+                            ..levels = false
+                            ..vp = false
+                            ..vwap = false
+                            ..fib = false
+                            ..ce = false
+                            ..pats = false
+                            ..algo = false;
+                        },
+                      ),
+                      (
+                        'ترند',
+                        Icons.trending_up_rounded,
+                        () {
+                          layers
+                            ..ema = true
+                            ..sr = true
+                            ..zones = false
+                            ..levels = false
+                            ..vp = false
+                            ..vwap = false
+                            ..fib = false
+                            ..ce = true;
+                        },
+                      ),
+                      (
+                        'مناطق',
+                        Icons.crop_square_rounded,
+                        () {
+                          layers
+                            ..ema = false
+                            ..sr = true
+                            ..zones = true
+                            ..levels = true
+                            ..vp = false
+                            ..vwap = false
+                            ..fib = true
+                            ..ce = false;
+                        },
+                      ),
+                      (
+                        'حجم',
+                        Icons.stacked_bar_chart_rounded,
+                        () {
+                          layers
+                            ..ema = false
+                            ..sr = false
+                            ..zones = false
+                            ..levels = false
+                            ..vp = true
+                            ..vwap = true
+                            ..vol = true
+                            ..fib = false
+                            ..ce = false;
+                        },
+                      ),
+                    ])
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 3),
@@ -1888,7 +2194,8 @@ class _ChartScreenState extends State<ChartScreen> {
                 ),
                 if (layers.sub == 'macd_fast')
                   const Padding(
-                    padding: EdgeInsetsDirectional.only(start: 6, top: 3, bottom: 7),
+                    padding:
+                        EdgeInsetsDirectional.only(start: 6, top: 3, bottom: 7),
                     child: Text(
                       'تجريبي 8/21/5: تقاطع فقط + اتجاه EMA50 + حد زخم ATR + تهدئة 5 شمعات؛ الأسهم لا تظهر على آخر شمعة غير مكتملة.',
                       style: TextStyle(color: AppColors.muted, fontSize: 10.5),
@@ -2019,12 +2326,10 @@ class _ChartScreenState extends State<ChartScreen> {
     final s = st.signal;
     final mk = '${st.symbol.code}|${st.tf}';
     final auto = st.settings.autoHideWeak;
-    final hideAab =
-        auto &&
+    final hideAab = auto &&
         st.aabHealthNow?.light == 'red' &&
         !forceShow.contains('AAB|$mk');
-    final hideAlka =
-        auto &&
+    final hideAlka = auto &&
         st.alkaHealthNow?.light == 'red' &&
         !forceShow.contains('Alka|$mk');
     final hideDm =
@@ -2039,8 +2344,7 @@ class _ChartScreenState extends State<ChartScreen> {
         auto && st.mpHealth?.light == 'red' && !forceShow.contains('Mp|$mk');
     final hideZero =
         auto && st.zeroHealth?.light == 'red' && !forceShow.contains('0.1|$mk');
-    final hideAll =
-        auto &&
+    final hideAll = auto &&
         st.allHealthNow?.light == 'red' &&
         !forceShow.contains('ALL|$mk');
     final eff = layers.copyWith(
@@ -2073,121 +2377,118 @@ class _ChartScreenState extends State<ChartScreen> {
         land ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge,
       );
     }
-    return Column(
-      children: [
-        // صف 1: الرمز والسعر + أدوات (قراءة، مقارنة، طبقات، شاشة كاملة)
-        if (!land)
-          Container(
-            padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
-            decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: AppColors.border, width: 0.6),
-              ),
-            ),
-            child: Row(
-              children: [
-                const _CompactSymbol(),
-                const SizedBox(width: 6),
-                Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(
-                    color: st.liveStatus == 'live'
-                        ? AppColors.up
-                        : AppColors.gold,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color:
-                            (st.liveStatus == 'live'
-                                    ? AppColors.up
-                                    : AppColors.gold)
-                                .withOpacity(0.6),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                // مجموعة الأدوات في شريط واحد (مثل TradingView)
-                Container(
-                  height: 34,
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.card,
-                    borderRadius: BorderRadius.circular(11),
-                    border: Border.all(color: AppColors.border, width: 0.8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _iconTool(
-                        Icons.auto_graph_rounded,
-                        'قراءة الشارت',
-                        () => _showReading(st),
-                        primary: true,
-                      ),
-                      const ZButton(),
-                      _iconTool(
-                        Icons.leaderboard_outlined,
-                        'مقارنة المؤشرات',
-                        () => _showBench(st),
-                      ),
-                      _iconTool(
-                        Icons.calculate_outlined,
-                        'حاسبة اللوت',
-                        () => showLotCalc(context, st),
-                      ),
-                      _iconTool(
-                        Icons.align_vertical_center_rounded,
-                        'الدعم والمقاومة',
-                        () => setState(() => layers.sr = !layers.sr),
-                        on: layers.sr,
-                      ),
-                      _iconTool(Icons.layers_outlined, 'الطبقات', _showLayers),
-                      _iconTool(
-                        Icons.screen_rotation_rounded,
-                        'قلب الشاشة',
-                        () => _rotate(true),
-                      ),
-                      _iconTool(
-                        full
-                            ? Icons.close_fullscreen_rounded
-                            : Icons.open_in_full_rounded,
-                        full ? 'إظهار الأدوات' : 'شاشة كاملة',
-                        () {
-                          setState(() => full = !full);
-                          st.setChartFull(full);
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Column(children: [
+      // صف 1: الرمز والسعر + أدوات (قراءة، مقارنة، طبقات، شاشة كاملة)
+      if (!land)
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+          decoration: const BoxDecoration(
+            border: Border(
+              bottom: BorderSide(color: AppColors.border, width: 0.6),
             ),
           ),
-        if (!fs)
-          // صف 2: الأُطر الزمنية | المؤشرات (مع لون حالتها)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 5, 8, 3),
-            child: Container(
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: AppColors.border, width: 0.7),
-              ),
-              child: Directionality(
-                textDirection: TextDirection.ltr,
-                child: Row(
-                  children: [
-                    for (final t in AppState.timeframes.reversed)
-                      Expanded(child: _tfItem(st, t)),
+          child: Row(
+            children: [
+              const _CompactSymbol(),
+              const SizedBox(width: 6),
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color:
+                      st.liveStatus == 'live' ? AppColors.up : AppColors.gold,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: (st.liveStatus == 'live'
+                              ? AppColors.up
+                              : AppColors.gold)
+                          .withOpacity(0.6),
+                      blurRadius: 6,
+                    ),
                   ],
                 ),
               ),
+              const Spacer(),
+              // مجموعة الأدوات في شريط واحد (مثل TradingView)
+              Container(
+                height: 34,
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                decoration: BoxDecoration(
+                  color: AppColors.card,
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(color: AppColors.border, width: 0.8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _iconTool(
+                      Icons.auto_graph_rounded,
+                      'قراءة الشارت',
+                      () => _showReading(st),
+                      primary: true,
+                    ),
+                    const ZButton(),
+                    _iconTool(
+                      Icons.leaderboard_outlined,
+                      'مقارنة المؤشرات',
+                      () => _showBench(st),
+                    ),
+                    _iconTool(
+                      Icons.calculate_outlined,
+                      'حاسبة اللوت',
+                      () => showLotCalc(context, st),
+                    ),
+                    _iconTool(
+                      Icons.align_vertical_center_rounded,
+                      'الدعم والمقاومة',
+                      () => setState(() => layers.sr = !layers.sr),
+                      on: layers.sr,
+                    ),
+                    _iconTool(Icons.layers_outlined, 'الطبقات', _showLayers),
+                    _iconTool(
+                      Icons.screen_rotation_rounded,
+                      'قلب الشاشة',
+                      () => _rotate(true),
+                    ),
+                    _iconTool(
+                      full
+                          ? Icons.close_fullscreen_rounded
+                          : Icons.open_in_full_rounded,
+                      full ? 'إظهار الأدوات' : 'شاشة كاملة',
+                      () {
+                        setState(() => full = !full);
+                        st.setChartFull(full);
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      if (!fs)
+        // صف 2: الأُطر الزمنية | المؤشرات (مع لون حالتها)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 5, 8, 3),
+          child: Container(
+            height: 32,
+            decoration: BoxDecoration(
+              color: AppColors.card,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border, width: 0.7),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Row(
+                children: [
+                  for (final t in AppState.timeframes.reversed)
+                    Expanded(child: _tfItem(st, t)),
+                ],
+              ),
             ),
           ),
+        ),
       Expanded(
         child: Stack(children: [
           Positioned.fill(
@@ -2198,6 +2499,8 @@ class _ChartScreenState extends State<ChartScreen> {
               algo: st.algo,
               elgo: st.elgo,
               dResult: st.dResult,
+              gfResult: layers.gf ? st.gfResult : null,
+              ssResult: layers.ss ? st.ssResult : null,
               trResult: st.trResult,
               an0Result: st.an0Result,
               loResult: st.loResult,
@@ -2224,8 +2527,7 @@ class _ChartScreenState extends State<ChartScreen> {
               zRes: layers.zz ? zResultFor(st) : null,
               zaMarks: layers.za ? zaChartMarks(st) : null,
               rsiMarks: [
-                if (layers.rsiGrade7)
-                  ...rsiGradeMarks(st.candles, prefix: 'S'),
+                if (layers.rsiGrade7) ...rsiGradeMarks(st.candles, prefix: 'S'),
               ],
               allR: st.allV,
               repaint: st.liveTick,
@@ -2252,7 +2554,11 @@ class _ChartScreenState extends State<ChartScreen> {
             Positioned(
               top: 6,
               right: 70,
-              child: _LandBar(st: st, onExit: () => _rotate(false), onLayers: _showLayers, onInds: _showIndicators),
+              child: _LandBar(
+                  st: st,
+                  onExit: () => _rotate(false),
+                  onLayers: _showLayers,
+                  onInds: _showIndicators),
             ),
         ]),
       ),
@@ -2262,16 +2568,20 @@ class _ChartScreenState extends State<ChartScreen> {
           _candlePanel(st, sel!)
         else if (!fs)
           _forecastBar(st.forecast!, st.symbol),
-        if (hideAll && layers.all) _hiddenNotice('ALL', st.allHealthNow!, 'ALL|$mk'),
+        if (hideAll && layers.all)
+          _hiddenNotice('ALL', st.allHealthNow!, 'ALL|$mk'),
         if (hideDm && layers.dm) _hiddenNotice('DM', st.dmHealth!, 'DM|$mk'),
         if (hideSt && layers.st) _hiddenNotice('ST', st.stHealthNow!, 'ST|$mk'),
         if (hideKm && layers.km) _hiddenNotice('KM', st.kmHealthNow!, 'KM|$mk'),
         if (hideSm && layers.sm) _hiddenNotice('SM', st.smHealthNow!, 'SM|$mk'),
         if (hideMp && layers.mp) _hiddenNotice('Mp', st.mpHealth!, 'Mp|$mk'),
-        if (hideZero && layers.zero) _hiddenNotice('0.1', st.zeroHealth!, '0.1|$mk'),
-        if (hideAlka && layers.alka) _hiddenNotice('Alka', st.alkaHealthNow!, 'Alka|$mk'),
-        if (hideAab && layers.sigs) _hiddenNotice('AAB', st.aabHealthNow!, 'AAB|$mk'),
-               if (layers.zz) const ZBar(),
+        if (hideZero && layers.zero)
+          _hiddenNotice('0.1', st.zeroHealth!, '0.1|$mk'),
+        if (hideAlka && layers.alka)
+          _hiddenNotice('Alka', st.alkaHealthNow!, 'Alka|$mk'),
+        if (hideAab && layers.sigs)
+          _hiddenNotice('AAB', st.aabHealthNow!, 'AAB|$mk'),
+        if (layers.zz) const ZBar(),
         ..._bars(st, eff, showAab: !(hideAab && layers.sigs)),
       ] else if (!fs && st.forecast == null && s != null)
         _bottomBar(s, st.symbol),
@@ -2315,8 +2625,28 @@ class _ChartScreenState extends State<ChartScreen> {
     if (eff.all && st.allV != null) e.add(('ALL', st.allV!.decision, null));
     if (eff.zero && st.zero != null) e.add(('0.1', st.zero!.decision, null));
     if (eff.alka && st.alkaV != null) e.add(('Alka', st.alkaV!.decision, null));
-    final anyInd = eff.lo || eff.d || eff.all || eff.alka || eff.mp || eff.zero || eff.sm || eff.km || eff.dm || eff.st || eff.star || eff.lt || eff.pq || eff.king || eff.aiak || eff.mtf || eff.fast || eff.fz || eff.vote || eff.tz;
-    if (showAab && st.forecast != null && (eff.sigs || !anyInd)) e.add(('AAB', st.forecast!.decision, null));
+    final anyInd = eff.lo ||
+        eff.d ||
+        eff.all ||
+        eff.alka ||
+        eff.mp ||
+        eff.zero ||
+        eff.sm ||
+        eff.km ||
+        eff.dm ||
+        eff.st ||
+        eff.star ||
+        eff.lt ||
+        eff.pq ||
+        eff.king ||
+        eff.aiak ||
+        eff.mtf ||
+        eff.fast ||
+        eff.fz ||
+        eff.vote ||
+        eff.tz;
+    if (showAab && st.forecast != null && (eff.sigs || !anyInd))
+      e.add(('AAB', st.forecast!.decision, null));
 
     // تجميع الصفقات المتطابقة
     final groups = <String, (List<String>, Decision)>{};
@@ -2536,7 +2866,8 @@ class _ChartScreenState extends State<ChartScreen> {
       for (final x in elgo.signals) {
         if (x.i < n - 3 || x.i >= n - 1) continue;
         if (_seenSig.add('$mk|Edge Algo|${x.i}|${x.dir}') && !first) {
-          fresh.add('Edge Algo: ${x.dir > 0 ? 'شراء' : 'بيع'} الآن عند ${st.symbol.fmt(x.entry)}');
+          fresh.add(
+              'Edge Algo: ${x.dir > 0 ? 'شراء' : 'بيع'} الآن عند ${st.symbol.fmt(x.entry)}');
         }
       }
     }
@@ -2545,7 +2876,8 @@ class _ChartScreenState extends State<ChartScreen> {
       for (final trade in dResult.trades) {
         if (trade.i < n - 3 || trade.i >= n - 1) continue;
         if (_seenSig.add('$mk|D|${trade.i}|${trade.dir}') && !first) {
-          fresh.add('D: ${trade.dir > 0 ? 'شراء' : 'بيع'} مؤكد عند ${st.symbol.fmt(trade.entry)} • وقف وهدفان ATR');
+          fresh.add(
+              'D: ${trade.dir > 0 ? 'شراء' : 'بيع'} مؤكد عند ${st.symbol.fmt(trade.entry)} • وقف وهدفان ATR');
         }
       }
     }
@@ -2554,7 +2886,8 @@ class _ChartScreenState extends State<ChartScreen> {
       for (final trade in loResult.trades) {
         if (trade.i < n - 3 || trade.i >= n - 1) continue;
         if (_seenSig.add('$mk|LO|${trade.i}|${trade.dir}') && !first) {
-          fresh.add('LO: ${trade.dir > 0 ? 'شراء' : 'بيع'} بعد سحب السيولة عند ${st.symbol.fmt(trade.entry)}');
+          fresh.add(
+              'LO: ${trade.dir > 0 ? 'شراء' : 'بيع'} بعد سحب السيولة عند ${st.symbol.fmt(trade.entry)}');
         }
       }
     }
@@ -2602,25 +2935,25 @@ class _ChartScreenState extends State<ChartScreen> {
     String fr(double x) => '${x >= 0 ? '+' : ''}${x.toStringAsFixed(2)}R';
     final (col, title, odds) = switch (r.state) {
       'strong' => (
-        AppColors.up,
-        '🟢 زخم قوي — خليها تجري',
-        'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R أو أكثر في ~1 من كل 4 صفقات بهذا الوضع، ومتوسطه ~+0.8R',
-      ),
+          AppColors.up,
+          '🟢 زخم قوي — خليها تجري',
+          'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R أو أكثر في ~1 من كل 4 صفقات بهذا الوضع، ومتوسطه ~+0.8R',
+        ),
       'weak' => (
-        AppColors.down,
-        '🔴 الحركة تضعف',
-        'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R في ~1 من كل 10، ومتوسطه ~+0.3R — الوقف المتحرك يحمي ربحك، ويمكنك تأمينه يدوياً',
-      ),
+          AppColors.down,
+          '🔴 الحركة تضعف',
+          'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R في ~1 من كل 10، ومتوسطه ~+0.3R — الوقف المتحرك يحمي ربحك، ويمكنك تأمينه يدوياً',
+        ),
       'normal' => (
-        AppColors.gold,
-        '🟡 عادية',
-        'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R في ~1 من كل 6، ومتوسطه ~+0.5R',
-      ),
+          AppColors.gold,
+          '🟡 عادية',
+          'تاريخياً (ذهب 10 سنوات): النصف الباقي وصل +1R في ~1 من كل 6، ومتوسطه ~+0.5R',
+        ),
       _ => (
-        AppColors.muted,
-        '⏳ لم يتحقق TP1 بعد',
-        'الوقف الأصلي ما زال قائماً. بعد TP1 يُغلق النصف ويصبح الوقف عند الدخول، ويظهر هنا تقييم الاستمرار',
-      ),
+          AppColors.muted,
+          '⏳ لم يتحقق TP1 بعد',
+          'الوقف الأصلي ما زال قائماً. بعد TP1 يُغلق النصف ويصبح الوقف عند الدخول، ويظهر هنا تقييم الاستمرار',
+        ),
     };
     final board = st.board;
     showModalBottomSheet(
@@ -2780,28 +3113,29 @@ class _ChartScreenState extends State<ChartScreen> {
   }
 
   Widget _kv(String k, String v, Color col) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-      color: AppColors.card,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(k, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
-        const SizedBox(height: 2),
-        Text(
-          v,
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            color: col,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: AppColors.card,
+          borderRadius: BorderRadius.circular(10),
         ),
-      ],
-    ),
-  );
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(k,
+                style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+            const SizedBox(height: 2),
+            Text(
+              v,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: col,
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      );
 
   /// سطر حالة LT في لوحة المؤشرات.
   String _ltStatus(AppState st) {
@@ -2955,14 +3289,14 @@ class _ChartScreenState extends State<ChartScreen> {
                           e.bias > 0
                               ? '▲ صاعد'
                               : e.bias < 0
-                              ? '▼ هابط'
-                              : '— محايد',
+                                  ? '▼ هابط'
+                                  : '— محايد',
                           style: TextStyle(
                             color: e.bias > 0
                                 ? AppColors.up
                                 : e.bias < 0
-                                ? AppColors.down
-                                : AppColors.muted,
+                                    ? AppColors.down
+                                    : AppColors.muted,
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -3036,41 +3370,35 @@ class _ChartScreenState extends State<ChartScreen> {
     final col = d.dir > 0
         ? AppColors.up
         : d.dir < 0
-        ? AppColors.down
-        : AppColors.muted;
+            ? AppColors.down
+            : AppColors.muted;
     final label =
-        '${tag.isEmpty ? '' : '$tag '}${d.state == 0
-            ? 'انتظار'
-            : d.state == 1
-            ? (d.dir > 0 ? 'شراء' : 'بيع')
-            : d.state == 2
-            ? '⏳ ${d.dir > 0 ? 'شراء' : 'بيع'}'
-            : '⚡ يتكوّن'}';
+        '${tag.isEmpty ? '' : '$tag '}${d.state == 0 ? 'انتظار' : d.state == 1 ? (d.dir > 0 ? 'شراء' : 'بيع') : d.state == 2 ? '⏳ ${d.dir > 0 ? 'شراء' : 'بيع'}' : '⚡ يتكوّن'}';
     Widget item(String t, double v, Color c) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: Column(
-          children: [
-            Text(
-              t,
-              style: const TextStyle(color: AppColors.muted, fontSize: 10),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                v.isNaN ? '-' : sym.fmt(v),
-                style: TextStyle(
-                  color: c,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            child: Column(
+              children: [
+                Text(
+                  t,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10),
                 ),
-              ),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    v.isNaN ? '-' : sym.fmt(v),
+                    style: TextStyle(
+                      color: c,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-      ),
-    );
+          ),
+        );
     return InkWell(
       onTap: () => setState(() => why = !why),
       child: Container(
@@ -3212,24 +3540,25 @@ class _ChartScreenState extends State<ChartScreen> {
     final col = dirColor(s.direction);
     final active = s.direction != Direction.neutral;
     Widget item(String t, String v, Color c) => Expanded(
-      child: Column(
-        children: [
-          Text(t, style: const TextStyle(color: AppColors.muted, fontSize: 10)),
-          const SizedBox(height: 2),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              v,
-              style: TextStyle(
-                color: c,
-                fontSize: 11,
-                fontWeight: FontWeight.bold,
+          child: Column(
+            children: [
+              Text(t,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  v,
+                  style: TextStyle(
+                    color: c,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: const BoxDecoration(
@@ -3289,19 +3618,16 @@ class _CompactSymbol extends StatelessWidget {
       if (d != null && d.length >= 2) {
         final today = c.last.time.toUtc();
         final lastD = d.last.time.toUtc();
-        ref =
-            (lastD.year == today.year &&
+        ref = (lastD.year == today.year &&
                 lastD.month == today.month &&
                 lastD.day == today.day)
             ? d[d.length - 2].close
             : d.last.close;
       } else {
         final day = c.last.time.toUtc().day;
-        for (
-          var q = c.length - 1;
-          q >= 0 && c[q].time.toUtc().day == day;
-          q--
-        ) {
+        for (var q = c.length - 1;
+            q >= 0 && c[q].time.toUtc().day == day;
+            q--) {
           ref = c[q].open;
         }
       }
@@ -3399,8 +3725,8 @@ class _TrendBoard extends StatelessWidget {
       final col = v > 0
           ? AppColors.up
           : v < 0
-          ? AppColors.down
-          : AppColors.muted;
+              ? AppColors.down
+              : AppColors.muted;
       return Container(
         margin: const EdgeInsets.only(right: 4),
         padding: const EdgeInsets.fromLTRB(5, 1, 3, 1),
@@ -3424,8 +3750,8 @@ class _TrendBoard extends StatelessWidget {
               v > 0
                   ? Icons.arrow_drop_up_rounded
                   : v < 0
-                  ? Icons.arrow_drop_down_rounded
-                  : Icons.remove_rounded,
+                      ? Icons.arrow_drop_down_rounded
+                      : Icons.remove_rounded,
               size: 15,
               color: col,
             ),
@@ -3462,22 +3788,22 @@ class _LandBar extends StatelessWidget {
     final c = st.candles;
     final px = c.isEmpty ? double.nan : c.last.close;
     Widget btn(IconData i, VoidCallback f, {bool gold = false}) => InkWell(
-      borderRadius: BorderRadius.circular(8),
-      onTap: f,
-      child: Container(
-        width: 30,
-        height: 28,
-        decoration: BoxDecoration(
-          gradient: gold ? AppColors.goldGrad : null,
           borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(
-          i,
-          size: 17,
-          color: gold ? AppColors.onAccent : AppColors.text,
-        ),
-      ),
-    );
+          onTap: f,
+          child: Container(
+            width: 30,
+            height: 28,
+            decoration: BoxDecoration(
+              gradient: gold ? AppColors.goldGrad : null,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              i,
+              size: 17,
+              color: gold ? AppColors.onAccent : AppColors.text,
+            ),
+          ),
+        );
     return Container(
       height: 36,
       padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -3532,9 +3858,8 @@ class _LandBar extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
-                          color: st.tf == t
-                              ? AppColors.onAccent
-                              : AppColors.muted,
+                          color:
+                              st.tf == t ? AppColors.onAccent : AppColors.muted,
                         ),
                       ),
                     ),
@@ -3571,8 +3896,8 @@ class _QCard extends StatelessWidget {
     final lean = q.leanUp
         ? ('أقرب للصعود', AppColors.up)
         : q.leanDown
-        ? ('أقرب للهبوط', AppColors.down)
-        : ('الاتجاه غير واضح', AppColors.muted);
+            ? ('أقرب للهبوط', AppColors.down)
+            : ('الاتجاه غير واضح', AppColors.muted);
     return Container(
       constraints: const BoxConstraints(maxWidth: 220),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
