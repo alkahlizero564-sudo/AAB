@@ -12,6 +12,7 @@ import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/ss_indicator.dart';
+import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
@@ -64,6 +65,7 @@ class ChartLayers {
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
+  bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
@@ -117,6 +119,7 @@ class ChartLayers {
         'hh': hh,
         'gf': gf,
         'ss': ss,
+        'po': po,
         'algo': algo,
         'elgo': elgo,
         'd': d,
@@ -173,6 +176,7 @@ class ChartLayers {
     hh = b('hh', hh);
     gf = b('gf', gf);
     ss = b('ss', ss);
+    po = b('po', po);
     algo = b('algo', algo);
     elgo = b('elgo', elgo);
     d = b('d', d);
@@ -229,6 +233,7 @@ class ChartLayers {
           bool? hh,
           bool? gf,
           bool? ss,
+          bool? po,
           bool? poc,
           bool? lo,
           bool? quantum,
@@ -257,6 +262,7 @@ class ChartLayers {
         ..hh = hh ?? this.hh
         ..gf = gf ?? this.gf
         ..ss = ss ?? this.ss
+        ..po = po ?? this.po
         ..algo = algo
         ..elgo = elgo ?? this.elgo
         ..d = d ?? this.d
@@ -1059,6 +1065,7 @@ class _Painter extends CustomPainter {
         if (signal.index >= i0 && signal.index <= i1) latestVisibleAn0 = signal;
       }
     }
+    final poResult = L.po ? buildMovingPoc(c) : null;
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -1146,6 +1153,15 @@ class _Painter extends CustomPainter {
       if (visibleTrade != null) {
         hi = math.max(hi, visibleTrade.tp3);
         lo = math.min(lo, visibleTrade.tp3);
+      }
+    }
+    if (poResult != null) {
+      for (var i = i0; i <= i1; i++) {
+        final value = poResult.poc[i];
+        if (value.isFinite) {
+          hi = math.max(hi, value);
+          lo = math.min(lo, value);
+        }
       }
     }
     if (!(hi > lo)) hi = lo + 1;
@@ -2078,6 +2094,124 @@ class _Painter extends CustomPainter {
         } else {
           canvas.drawRect(r, bull ? upP : dnP);
         }
+      }
+    }
+
+    // ── PO: rolling volume POC with confirmed retest arrows.
+    if (poResult != null) {
+      // Color each POC segment by the candle close relative to that candle's POC.
+      for (var i = math.max(i0, 1); i <= i1; i++) {
+        final previousPoc = poResult.poc[i - 1];
+        final currentPoc = poResult.poc[i];
+        final side = movingPocPriceSide(c[i].close, currentPoc);
+        if (!previousPoc.isFinite || !currentPoc.isFinite || side == 0) {
+          continue;
+        }
+        final color =
+            side > 0 ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
+        canvas.drawLine(
+          Offset(xOf((i - 1).toDouble()), yOf(previousPoc)),
+          Offset(xOf(i.toDouble()), yOf(currentPoc)),
+          Paint()
+            ..color = color
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round,
+        );
+      }
+
+      for (final signal in poResult.signals) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final x = xOf(signal.index.toDouble());
+        final pocY = yOf(signal.poc);
+        final offset =
+            math.max(14.0, math.min(24.0, signal.atr / (hi - lo) * h * 0.18));
+        final rawMarkerY = signal.isBuy ? pocY + offset : pocY - offset;
+        final markerY = rawMarkerY.clamp(8.0, h - 8.0).toDouble();
+        final color =
+            signal.isBuy ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
+        canvas.drawLine(
+          Offset(x, pocY),
+          Offset(x, markerY),
+          Paint()
+            ..color = color.withOpacity(0.9)
+            ..strokeWidth = 1.2,
+        );
+        final arrow = Path();
+        if (signal.isBuy) {
+          arrow
+            ..moveTo(x, markerY - 6)
+            ..lineTo(x - 5, markerY + 3)
+            ..lineTo(x + 5, markerY + 3);
+        } else {
+          arrow
+            ..moveTo(x, markerY + 6)
+            ..lineTo(x - 5, markerY - 3)
+            ..lineTo(x + 5, markerY - 3);
+        }
+        arrow.close();
+        canvas.drawPath(arrow, Paint()..color = color);
+      }
+
+      // Additional 3/3 EPRO + HH + FR alignment markers, kept visually
+      // separate from the original retest arrows above.
+      for (final signal in poResult.confluenceSignals) {
+        if (signal.index < i0 || signal.index > i1 || !signal.poc.isFinite) {
+          continue;
+        }
+        final x = xOf(signal.index.toDouble());
+        final pocY = yOf(signal.poc);
+        final markerY = (signal.isBuy ? pocY - 28 : pocY + 28)
+            .clamp(8.0, h - 8.0)
+            .toDouble();
+        final color =
+            signal.isBuy ? const Color(0xFF35D07F) : const Color(0xFFFF6677);
+
+        final diamond = Path()
+          ..moveTo(x, markerY - 5)
+          ..lineTo(x + 5, markerY)
+          ..lineTo(x, markerY + 5)
+          ..lineTo(x - 5, markerY)
+          ..close();
+        canvas.drawPath(diamond, Paint()..color = color);
+
+        final label = signal.isBuy ? '3/3 ↑' : '3/3 ↓';
+        final text = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontFamily: chartFont,
+              color: color,
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final badgeWidth = text.width + 8;
+        final badgeHeight = text.height + 4;
+        var badgeX = x + 7;
+        if (badgeX + badgeWidth > w - 3) badgeX = x - badgeWidth - 7;
+        badgeX =
+            badgeX.clamp(2.0, math.max(2.0, w - badgeWidth - 2)).toDouble();
+        final badgeY = (markerY - badgeHeight / 2)
+            .clamp(4.0, math.max(4.0, h - badgeHeight - 4))
+            .toDouble();
+        final badge = RRect.fromRectAndRadius(
+          Rect.fromLTWH(badgeX, badgeY, badgeWidth, badgeHeight),
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(
+          badge,
+          Paint()..color = AppColors.card.withOpacity(0.94),
+        );
+        canvas.drawRRect(
+          badge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = color.withOpacity(0.9),
+        );
+        text.paint(canvas, Offset(badgeX + 4, badgeY + 2));
       }
     }
 
