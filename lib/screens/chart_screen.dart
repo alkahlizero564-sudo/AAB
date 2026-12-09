@@ -708,10 +708,10 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.po = !layers.po
         ),
         (
-          name: 'LO',
+          name: 'خط السيولة',
           emoji: '💧',
           desc:
-              'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
+              'خط سيولة واحد ينتقل إلى أحدث منطقة مؤكدة عند الإغلاق، ويصل بين المستويات بخط مائل؛ إشارات وصفقات LO كما هي',
           health: null,
           on: layers.lo,
           toggle: () => layers.lo = !layers.lo
@@ -1110,7 +1110,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'AOR',
               'AM',
               'VO',
-              'LO',
+              'خط السيولة',
               'D',
               'TR',
               'AN0',
@@ -1249,7 +1249,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 ? 'الخط أخضر فوق POC وأحمر تحته؛ الأسهم الأصلية كما هي، وعلامة 3/3 عند اتفاق EPRO وHH وFR فوقه أو تحته بعد إغلاق الشمعة. الإشارات إرشادية وليست ضماناً'
                 : 'جاهز للتفعيل؛ الأسهم وإشارة 3/3 إرشادية وليست ضماناً للاتجاه';
           }
-          if (x.name == 'LO') {
+          if (x.name == 'خط السيولة') {
             final result = st.loResult;
             if (result == null) return 'جاري حساب مناطق السيولة…';
             final active = result.trades.where((t) => t.exitI < 0).toList();

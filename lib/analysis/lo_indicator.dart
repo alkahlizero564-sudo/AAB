@@ -55,8 +55,10 @@ class LOResult {
   final List<LiquidityPool> pools;
   final List<LiquidityTrade> trades;
   final List<double> atrValues;
+  final List<double?> movingLiquidity;
 
-  const LOResult(this.pools, this.trades, this.atrValues);
+  const LOResult(this.pools, this.trades, this.atrValues,
+      [this.movingLiquidity = const []]);
 }
 
 /// LO (Liquidity Observer): confirmed equal-high/low pools and wick-sweep reclaims.
@@ -64,20 +66,25 @@ class LOResult {
 LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3, bool useEma50Filter = true}) {
   const pivotLeft = 3;
   const pivotRight = 3;
+  const linePivotRight = 1;
   const atrLen = 14;
   const poolAtrTolerance = 0.18;
   const stopAtrBuffer = 0.20;
 
   final n = candles.length;
-  if (n == 0) return const LOResult([], [], []);
+  if (n == 0) return const LOResult([], [], [], []);
   final atrValues = atr(candles, atrLen);
   final ema50 = useEma50Filter ? ema([for (final candle in candles) candle.close], 50) : const <double>[];
   final pools = <LiquidityPool>[];
+  final movingPools = <LiquidityPool>[];
   final trades = <LiquidityTrade>[];
+  final movingLiquidity = List<double?>.filled(n, null);
+  double? activeLiquidityPrice;
   var activeTrade = -1;
   final completedEnd = n - 2; // current app candle is live/unconfirmed.
 
-  void addConfirmedPivot(int side, int pivotI, double price, double tolerance) {
+  LiquidityPool addConfirmedPivot(
+      int side, int pivotI, double price, double tolerance) {
     LiquidityPool? match;
     for (final pool in pools.reversed) {
       if (pool.swept || pool.side != side) continue;
@@ -95,13 +102,43 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3, bool useEma
         firstI: pivotI,
         lastI: pivotI,
       ));
+      return pools.last;
     } else {
       final oldTouches = match.touches;
       match.price = (match.price * oldTouches + price) / (oldTouches + 1);
       match.halfWidth = math.max(match.halfWidth, tolerance).toDouble();
       match.lastI = pivotI;
       match.touches++;
+      return match;
     }
+  }
+
+  double addMovingPivot(int side, int pivotI, double price, double tolerance) {
+    LiquidityPool? match;
+    for (final pool in movingPools.reversed) {
+      if (pool.side != side) continue;
+      final allowed = math.max(pool.halfWidth, tolerance);
+      if ((pool.price - price).abs() <= allowed) {
+        match = pool;
+        break;
+      }
+    }
+    if (match == null) {
+      movingPools.add(LiquidityPool(
+        side: side,
+        price: price,
+        halfWidth: tolerance,
+        firstI: pivotI,
+        lastI: pivotI,
+      ));
+      return price;
+    }
+    final oldTouches = match.touches;
+    match.price = (match.price * oldTouches + price) / (oldTouches + 1);
+    match.halfWidth = math.max(match.halfWidth, tolerance).toDouble();
+    match.lastI = pivotI;
+    match.touches++;
+    return match.price;
   }
 
   for (var i = 1; i <= completedEnd; i++) {
@@ -191,10 +228,48 @@ LOResult buildLo(List<Candle> candles, {int minTouchesForSignal = 3, bool useEma
         if (candles[j].low <= candles[p].low) isLow = false;
       }
       final tolerance = math.max(atrValues[p] * poolAtrTolerance, 1e-12).toDouble();
-      if (isHigh) addConfirmedPivot(1, p, candles[p].high, tolerance);
-      if (isLow) addConfirmedPivot(-1, p, candles[p].low, tolerance);
+      if (isHigh) {
+        addConfirmedPivot(1, p, candles[p].high, tolerance);
+      }
+      if (isLow) {
+        addConfirmedPivot(-1, p, candles[p].low, tolerance);
+      }
     }
+
+    // The display line reacts after one closed candle; LO trade pools retain
+    // their slower three-candle confirmation to avoid changing signal logic.
+    final linePivot = i - linePivotRight;
+    if (linePivot >= pivotLeft &&
+        !atrValues[linePivot].isNaN &&
+        atrValues[linePivot] > 0) {
+      var isLineHigh = true;
+      var isLineLow = true;
+      for (var j = linePivot - pivotLeft; j <= i; j++) {
+        if (j == linePivot) continue;
+        if (candles[j].high >= candles[linePivot].high) isLineHigh = false;
+        if (candles[j].low <= candles[linePivot].low) isLineLow = false;
+      }
+      final confirmedLevels = <double>[];
+      final tolerance =
+          math.max(atrValues[linePivot] * poolAtrTolerance, 1e-12).toDouble();
+      if (isLineHigh) {
+        confirmedLevels.add(
+            addMovingPivot(1, linePivot, candles[linePivot].high, tolerance));
+      }
+      if (isLineLow) {
+        confirmedLevels.add(
+            addMovingPivot(-1, linePivot, candles[linePivot].low, tolerance));
+      }
+      if (confirmedLevels.isNotEmpty) {
+        confirmedLevels.sort((a, b) =>
+            (a - candles[i].close).abs().compareTo((b - candles[i].close).abs()));
+        activeLiquidityPrice = confirmedLevels.first;
+      }
+    }
+    movingLiquidity[i] = activeLiquidityPrice;
   }
 
-  return LOResult(pools, trades, atrValues);
+  // Keep the last confirmed level visible through the live, unconfirmed candle.
+  if (n > 1) movingLiquidity[n - 1] = activeLiquidityPrice;
+  return LOResult(pools, trades, atrValues, movingLiquidity);
 }

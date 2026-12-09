@@ -4605,11 +4605,68 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // LO — pool logic remains internal; only signal and target balloons are plotted.
+    // LO — one confirmed moving liquidity line plus the existing trade markers.
     if (L.lo && lor != null) {
       const buyColor = Color(0xFF16C784);
       const sellColor = Color(0xFFEA3943);
       const targetColor = Color(0xFFFFC857);
+      final liquidityLine = lor!.movingLiquidity;
+      if (liquidityLine.length == n) {
+        final path = Path();
+        var open = false;
+        double? latestLevel;
+        var latestIndex = -1;
+        for (var i = math.max(0, i0).toInt();
+            i <= i1 && i < liquidityLine.length;
+            i++) {
+          final price = liquidityLine[i];
+          if (price == null || !price.isFinite) {
+            open = false;
+            continue;
+          }
+          final point = Offset(xOf(i.toDouble()), yOf(price));
+          if (open) {
+            path.lineTo(point.dx, point.dy);
+          } else {
+            path.moveTo(point.dx, point.dy);
+            open = true;
+          }
+          latestLevel = price;
+          latestIndex = i;
+        }
+        cv.save();
+        cv.clipRect(Rect.fromLTWH(0, 0, w, h));
+        cv.drawPath(
+          path,
+          Paint()
+            ..color = const Color(0xFF35D8D0).withValues(alpha: 0.28)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..strokeCap = StrokeCap.round,
+        );
+        cv.drawPath(
+          path,
+          Paint()
+            ..color = const Color(0xFF35D8D0)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..strokeCap = StrokeCap.round,
+        );
+        cv.restore();
+        if (latestLevel != null && inY(latestLevel)) {
+          _txt(
+            cv,
+            'سيولة ${sym.fmt(latestLevel)}',
+            Offset(math.max(2.0, xOf(latestIndex.toDouble()) - 4),
+                yOf(latestLevel) - 13),
+            color: const Color(0xFF35D8D0),
+            size: 9,
+            bold: true,
+            bg: const Color(0xDD111827),
+            endAt: true,
+          );
+        }
+      }
       LiquidityTrade? latestTrade;
       for (final trade in lor!.trades) {
         final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
