@@ -673,6 +673,22 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.fr = !layers.fr
         ),
         (
+          name: 'GF',
+          emoji: '🎯',
+          desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
+          health: null,
+          on: layers.gf,
+          toggle: () => layers.gf = !layers.gf
+        ),
+        (
+          name: 'SS',
+          emoji: '📐',
+          desc: 'قمم/قيعان متساوية وخطوط مقاومة هابطة ودعم صاعد؛ شراء أو بيع عند اختراق بإغلاق مؤكد. تجريبي ولا يضمن اتجاه السوق.',
+          health: null,
+          on: layers.ss,
+          toggle: () => layers.ss = !layers.ss
+        ),
+        (
           name: 'LO',
           emoji: '💧',
           desc: 'مناطق سيولة من قمم/قيعان متقاربة مؤكدة؛ يرصد السحب والعودة داخل المنطقة مع دخول ووقف وهدف',
@@ -2174,6 +2190,8 @@ class _ChartScreenState extends State<ChartScreen> {
               algo: st.algo,
               elgo: st.elgo,
               dResult: st.dResult,
+              gfResult: layers.gf ? st.gfResult : null,
+              ssResult: layers.ss ? st.ssResult : null,
               trResult: st.trResult,
               an0Result: st.an0Result,
               loResult: st.loResult,

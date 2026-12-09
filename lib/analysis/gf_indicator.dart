@@ -2,22 +2,26 @@ import 'dart:math' as math;
 
 import '../models.dart';
 import 'epro_indicator.dart';
+import 'fr_indicator.dart';
 import 'indicators.dart';
 
-/// اتجاه/إشارة GF: لا تُنشر إلا بعد إغلاق الشمعة، ولا تستخدم شموعًا مستقبلية.
+/// صفقة GF المؤكدة بعد إغلاق شمعة الكسر.
+/// [i] هو موضع شمعة الإشارة، و[entryIndex] افتتاح الشمعة التالية.
 class GfSignal {
   final int i;
+  final int entryIndex;
   final int dir; // +1 شراء، -1 بيع
   final double entry;
   final double stop;
   final double target1;
   final double target2;
   final double target3;
-  final int score; // 0..3: EPRO + HH + FR
+  final int score; // توافق EPRO + HH + FR (ثلاثة من ثلاثة)
   final String reason;
 
   const GfSignal({
     required this.i,
+    required this.entryIndex,
     required this.dir,
     required this.entry,
     required this.stop,
@@ -55,81 +59,127 @@ class GfResult {
   });
 }
 
-/// GF: انتقال توافق EPRO + HH + FR مع هيكل مؤكد.
+/// إعدادات ثابتة قابلة لإعادة الإنتاج؛ تجنبنا كشف مقابض كثيرة لضبط النتيجة.
+class GfConfig {
+  final double minEfficiency;
+  final int eproSlopeBars;
+  final int hhSlopeBars;
+  final int atrPeriod;
+  final int pivotLeft;
+  final int pivotRight;
+  final double breakoutAtrBuffer;
+  final double minBodyAtr;
+  final double stopAtr;
+  final double stopBufferAtr;
+  final double maxRiskAtr;
+  final double maxGapAtr;
+  final int cooldownBars;
+  final int volumePeriod;
+
+  const GfConfig({
+    this.minEfficiency = 0.15,
+    this.eproSlopeBars = 5,
+    this.hhSlopeBars = 2,
+    this.atrPeriod = 14,
+    this.pivotLeft = 3,
+    this.pivotRight = 3,
+    this.breakoutAtrBuffer = 0.10,
+    this.minBodyAtr = 0.20,
+    this.stopAtr = 1.50,
+    this.stopBufferAtr = 0.20,
+    this.maxRiskAtr = 3.00,
+    this.maxGapAtr = 0.50,
+    this.cooldownBars = 12,
+    this.volumePeriod = 20,
+  });
+}
+
+/// يبني GF من الحسابات الفعلية للمشروع، دون بدائل تقريبية أو شموع مستقبلية.
 ///
-/// تعريفات GF العملية:
-/// - EPRO: اتجاه المتوسط المتكيف مع ER >= 0.15.
-/// - HH: Hull-style zero-lag line مع فلتر توسع ATR؛ يمنع الاتجاه الضعيف.
-/// - FR: Range Filter سريع متكيف مع ATR؛ اتجاهه يحدد الزخم القريب.
-/// - الهيكل: القمم والقيعان المحلية لا تُعتمد إلا بعد [pivotRight] شموع.
-/// - الدخول: عند انتقال الأصوات الثلاثة لأول مرة إلى توافق صاعد/هابط،
-///   مع شمعة تأكيد وحجم أعلى من متوسطه، بدل مطاردة كسر القمة/القاع.
-/// - الوقف: خلف آخر قاع/قمة مؤكدة مع هامش ATR، والأهداف 1R/2R/3R.
-GfResult buildGf(List<Candle> candles) {
-  const minEfficiency = 0.15;
-  const slopeBars = 5;
-  const atrLen = 14;
-  const pivotLeft = 3;
-  const pivotRight = 3;
-  const atrStopBuffer = 0.20;
-  const cooldownBars = 12;
-  const volumePeriod = 20;
-  const n = candles.length;
+/// القرار عند إغلاق i، والتنفيذ الافتراضي عند افتتاح i+1. لذلك لا تصدر
+/// إشارة للشمعة الأخيرة إذ لا توجد شمعة تالية لتنفيذها. الهيكل هو آخر Pivot
+/// مؤكد بعد [pivotRight] شموع؛ يلزم إغلاق عابر للمستوى مع هامش ATR، واتجاه
+/// EPRO/HH/FR الثلاثة، واندفاع شمعة وحجم أعلى من متوسط العشرين السابقة.
+GfResult buildGf(List<Candle> candles, {GfConfig config = const GfConfig()}) {
+  final n = candles.length;
   if (n == 0) {
     return const GfResult(
-      epro: [], hh: [], fr: [], eproTrend: [], hhTrend: [], frTrend: [],
-      structure: [], lastSwingHigh: [], lastSwingLow: [], signals: [],
+      epro: [],
+      hh: [],
+      fr: [],
+      eproTrend: [],
+      hhTrend: [],
+      frTrend: [],
+      structure: [],
+      lastSwingHigh: [],
+      lastSwingLow: [],
+      signals: [],
     );
   }
 
-  final close = [for (final x in candles) x.close];
+  // دوال التطبيق نفسها؛ EPRO وFR يستبعدان الذيل الحي افتراضياً.
   final eproResult = buildEpro(candles);
-  final eproLine = eproResult.average;
-  final at = atr(candles, atrLen);
-  final volumeSma = List<double>.filled(n, double.nan);
-  var volumeSum = 0.0;
-  for (var i = 0; i < n; i++) {
-    volumeSum += candles[i].volume;
-    if (i >= volumePeriod) volumeSum -= candles[i - volumePeriod].volume;
-    if (i >= volumePeriod - 1) volumeSma[i] = volumeSum / volumePeriod;
-  }
-  final hh = _hhLine(close);
-  final fr = _frLine(close, at);
+  final frResult = buildFr(candles);
+  final epro = eproResult.average;
+  final fr = frResult.average;
+  final hh = hhSeries(candles);
+  final at = atr(candles, config.atrPeriod);
   final eproTrend = List<int>.filled(n, 0);
   final hhTrend = List<int>.filled(n, 0);
   final frTrend = List<int>.filled(n, 0);
   final structure = List<int>.filled(n, 0);
   final lastHigh = List<double>.filled(n, double.nan);
   final lastLow = List<double>.filled(n, double.nan);
+  final volumeSma = List<double>.filled(n, double.nan);
   final signals = <GfSignal>[];
+
+  // متوسط الحجم السابق فقط (لا يضم حجم شمعة الإشارة نفسها).
+  var volumeSum = 0.0;
+  for (var i = 0; i < n; i++) {
+    if (i > 0) volumeSum += candles[i - 1].volume;
+    if (i > config.volumePeriod) {
+      volumeSum -= candles[i - config.volumePeriod - 1].volume;
+    }
+    if (i >= config.volumePeriod) {
+      volumeSma[i] = volumeSum / config.volumePeriod;
+    }
+  }
 
   var swingHigh = double.nan;
   var swingLow = double.nan;
   var previousSwingHigh = double.nan;
   var previousSwingLow = double.nan;
   var lastStructure = 0;
-  var cooldownUntil = -1;
+  var lastSignal = -config.cooldownBars - 1;
 
+  // candles.last قد تكون حية؛ لا نستخدمها كشمعة إشارة، لكنها افتتاح i+1
+  // عند صدور إشارة الشمعة المغلقة السابقة.
   for (var i = 0; i < n - 1; i++) {
-    if (i >= slopeBars && eproLine[i].isFinite && eproLine[i - slopeBars].isFinite &&
+    if (i >= config.eproSlopeBars &&
+        epro[i].isFinite &&
+        epro[i - config.eproSlopeBars].isFinite &&
         eproResult.efficiencyRatio[i].isFinite &&
-        eproResult.efficiencyRatio[i] >= minEfficiency) {
-      final slope = eproLine[i] - eproLine[i - slopeBars];
+        eproResult.efficiencyRatio[i] >= config.minEfficiency) {
+      final slope = epro[i] - epro[i - config.eproSlopeBars];
       eproTrend[i] = slope > 0 ? 1 : (slope < 0 ? -1 : 0);
     }
-    if (i >= 2 && hh[i].isFinite && hh[i - 2].isFinite) {
-      hhTrend[i] = hh[i] > hh[i - 2] ? 1 : (hh[i] < hh[i - 2] ? -1 : 0);
+    if (i >= config.hhSlopeBars &&
+        hh[i].isFinite &&
+        hh[i - config.hhSlopeBars].isFinite) {
+      final slope = hh[i] - hh[i - config.hhSlopeBars];
+      hhTrend[i] = slope > 0 ? 1 : (slope < 0 ? -1 : 0);
     }
     if (i >= 1 && fr[i].isFinite && fr[i - 1].isFinite) {
-      frTrend[i] = fr[i] > fr[i - 1] ? 1 : (fr[i] < fr[i - 1] ? -1 : 0);
+      final slope = fr[i] - fr[i - 1];
+      frTrend[i] = slope > 0 ? 1 : (slope < 0 ? -1 : 0);
     }
 
-    // Publish a pivot only after the right-side confirmation candles have closed.
-    final p = i - pivotRight;
-    if (p >= pivotLeft) {
+    // Pivot عند p لا يصبح متاحاً إلا بعد إغلاق pivotRight شموع لاحقة.
+    final p = i - config.pivotRight;
+    if (p >= config.pivotLeft) {
       var isHigh = true;
       var isLow = true;
-      for (var j = p - pivotLeft; j <= p + pivotRight; j++) {
+      for (var j = p - config.pivotLeft; j <= p + config.pivotRight; j++) {
         if (j == p) continue;
         if (candles[j].high >= candles[p].high) isHigh = false;
         if (candles[j].low <= candles[p].low) isLow = false;
@@ -154,50 +204,82 @@ GfResult buildGf(List<Candle> candles) {
     lastHigh[i] = swingHigh;
     lastLow[i] = swingLow;
 
-    if (i < 1 || i < cooldownUntil || !at[i].isFinite || at[i] <= 0 ||
-        !volumeSma[i].isFinite || candles[i].volume < volumeSma[i] ||
-        !swingHigh.isFinite || !swingLow.isFinite) continue;
-    final buyScore = (eproTrend[i] == 1 ? 1 : 0) +
-        (hhTrend[i] == 1 ? 1 : 0) + (frTrend[i] == 1 ? 1 : 0);
-    final sellScore = (eproTrend[i] == -1 ? 1 : 0) +
-        (hhTrend[i] == -1 ? 1 : 0) + (frTrend[i] == -1 ? 1 : 0);
-    final priorBuy = i > 0 && eproTrend[i - 1] == 1 &&
-        hhTrend[i - 1] == 1 && frTrend[i - 1] == 1;
-    final priorSell = i > 0 && eproTrend[i - 1] == -1 &&
-        hhTrend[i - 1] == -1 && frTrend[i - 1] == -1;
-    final bullishTransition = buyScore == 3 && !priorBuy &&
-        close[i] > candles[i].open;
-    final bearishTransition = sellScore == 3 && !priorSell &&
-        close[i] < candles[i].open;
-
-    // Require all three votes: the requested high-precision mode.
-    if (bullishTransition) {
-      final entry = close[i];
-      final stop = math.min(swingLow, entry - at[i] * 1.5) - at[i] * atrStopBuffer;
-      final risk = entry - stop;
-      if (risk.isFinite && risk > 0) {
-        signals.add(GfSignal(i: i, dir: 1, entry: entry, stop: stop,
-            target1: entry + risk, target2: entry + risk * 2,
-            target3: entry + risk * 3, score: 3,
-            reason: 'EPRO + HH + FR + كسر قمة مؤكدة'));
-        cooldownUntil = i + cooldownBars;
-      }
-    } else if (bearishTransition) {
-      final entry = close[i];
-      final stop = math.max(swingHigh, entry + at[i] * 1.5) + at[i] * atrStopBuffer;
-      final risk = stop - entry;
-      if (risk.isFinite && risk > 0) {
-        signals.add(GfSignal(i: i, dir: -1, entry: entry, stop: stop,
-            target1: entry - risk, target2: entry - risk * 2,
-            target3: entry - risk * 3, score: 3,
-            reason: 'EPRO + HH + FR + كسر قاع مؤكدة'));
-        cooldownUntil = i + cooldownBars;
-      }
+    if (i < 1 ||
+        i - lastSignal < config.cooldownBars ||
+        !at[i].isFinite ||
+        at[i] <= 0 ||
+        !volumeSma[i].isFinite ||
+        !swingHigh.isFinite ||
+        !swingLow.isFinite) {
+      continue;
     }
+
+    final candle = candles[i];
+    final bodyAtr = (candle.close - candle.open).abs() / at[i];
+    final volumeOk = candle.volume >= volumeSma[i];
+    final impulseOk = bodyAtr >= config.minBodyAtr && volumeOk;
+    final priorClose = candles[i - 1].close;
+    final buyScore = (eproTrend[i] == 1 ? 1 : 0) +
+        (hhTrend[i] == 1 ? 1 : 0) +
+        (frTrend[i] == 1 ? 1 : 0);
+    final sellScore = (eproTrend[i] == -1 ? 1 : 0) +
+        (hhTrend[i] == -1 ? 1 : 0) +
+        (frTrend[i] == -1 ? 1 : 0);
+
+    final longBreak = priorClose <= swingHigh &&
+        candle.close > swingHigh + at[i] * config.breakoutAtrBuffer;
+    final shortBreak = priorClose >= swingLow &&
+        candle.close < swingLow - at[i] * config.breakoutAtrBuffer;
+
+    int? direction;
+    if (buyScore == 3 && longBreak && candle.close > candle.open && impulseOk) {
+      direction = 1;
+    } else if (sellScore == 3 &&
+        shortBreak &&
+        candle.close < candle.open &&
+        impulseOk) {
+      direction = -1;
+    }
+    if (direction == null) continue;
+
+    // سعر الافتتاح التالي متاح في لحظة بدء شمعة التنفيذ، وليس إغلاق إشارة سابقاً.
+    final entry = candles[i + 1].open;
+    if (!entry.isFinite || entry <= 0) continue;
+    final gapAtr = (entry - candle.close).abs() / at[i];
+    if (gapAtr > config.maxGapAtr) continue;
+
+    final stop = direction > 0
+        ? math.min(swingLow, entry - at[i] * config.stopAtr) -
+            at[i] * config.stopBufferAtr
+        : math.max(swingHigh, entry + at[i] * config.stopAtr) +
+            at[i] * config.stopBufferAtr;
+    final risk = direction > 0 ? entry - stop : stop - entry;
+    if (!risk.isFinite || risk <= 0 || risk > at[i] * config.maxRiskAtr) {
+      continue;
+    }
+
+    final sign = direction.toDouble();
+    signals.add(
+      GfSignal(
+        i: i,
+        entryIndex: i + 1,
+        dir: direction,
+        entry: entry,
+        stop: stop,
+        target1: entry + sign * risk,
+        target2: entry + sign * risk * 2,
+        target3: entry + sign * risk * 3,
+        score: 3,
+        reason: direction > 0
+            ? 'EPRO + HH + FR + كسر قمة مؤكدة'
+            : 'EPRO + HH + FR + كسر قاع مؤكد',
+      ),
+    );
+    lastSignal = i;
   }
 
   return GfResult(
-    epro: eproLine,
+    epro: epro,
     hh: hh,
     fr: fr,
     eproTrend: eproTrend,
@@ -208,56 +290,4 @@ GfResult buildGf(List<Candle> candles) {
     lastSwingLow: lastLow,
     signals: signals,
   );
-}
-
-/// HH proxy: zero-lag HMA-style line. ATR expansion is applied in its trend vote.
-List<double> _hhLine(List<double> close) {
-  final fast = _wma(close, 18);
-  final slow = _wma(close, 36);
-  final raw = List<double>.filled(close.length, double.nan);
-  for (var i = 0; i < close.length; i++) {
-    if (fast[i].isFinite && slow[i].isFinite) raw[i] = 2 * fast[i] - slow[i];
-  }
-  return _wma(raw, 6);
-}
-
-/// FR proxy: adaptive range filter that ignores movement smaller than local range.
-List<double> _frLine(List<double> close, List<double> at) {
-  final out = List<double>.filled(close.length, double.nan);
-  if (close.isEmpty) return out;
-  var start = 0;
-  while (start < close.length && (!at[start].isFinite || at[start] <= 0)) {
-    start++;
-  }
-  if (start >= close.length) return out;
-  out[start] = close[start];
-  for (var i = start + 1; i < close.length; i++) {
-    if (!at[i].isFinite || at[i] <= 0 || !out[i - 1].isFinite) continue;
-    final band = at[i] * 0.65;
-    if (close[i] > out[i - 1]) {
-      out[i] = math.max(out[i - 1], close[i] - band);
-    } else {
-      out[i] = math.min(out[i - 1], close[i] + band);
-    }
-  }
-  return out;
-}
-
-List<double> _wma(List<double> values, int period) {
-  final out = List<double>.filled(values.length, double.nan);
-  final denominator = period * (period + 1) / 2;
-  for (var i = period - 1; i < values.length; i++) {
-    var total = 0.0;
-    var valid = true;
-    for (var j = 0; j < period; j++) {
-      final value = values[i - j];
-      if (!value.isFinite) {
-        valid = false;
-        break;
-      }
-      total += value * (period - j);
-    }
-    if (valid) out[i] = total / denominator;
-  }
-  return out;
 }
