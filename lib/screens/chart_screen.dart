@@ -19,6 +19,7 @@ import '../analysis/forecast.dart';
 import '../analysis/health.dart';
 import '../analysis/rsi_grade.dart';
 import '../analysis/trade_check.dart';
+import '../analysis/tp_indicator.dart';
 import '../analysis/lt_indicator.dart';
 import '../widgets/z_widgets.dart';
 import '../widgets/za_widgets.dart';
@@ -753,6 +754,15 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.tr = !layers.tr
         ),
         (
+          name: 'TP',
+          emoji: '🎯',
+          desc:
+              'BOS + إعادة اختبار جسم منطقة العرض/الطلب؛ الوقف خلف المنطقة والهدف 4R. يعمل على اليومي؛ الاختبار التاريخي السابق كان على BTCUSDT اليومي فقط، والأداء غير مثبت على أسواق أو أطر أخرى.',
+          health: null,
+          on: layers.tp,
+          toggle: () => layers.tp = !layers.tp
+        ),
+        (
           name: 'AN0',
           emoji: '🛡️',
           desc:
@@ -1113,6 +1123,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'خط السيولة',
               'D',
               'TR',
+              'TP',
               'AN0',
               'Edge Algo',
               'ZA',
@@ -1178,6 +1189,7 @@ class _ChartScreenState extends State<ChartScreen> {
           'Z': 2,
           'ZA': 1,
           'AN0': 1,
+          'TP': 1,
           'AK': 1,
           'KM': 1,
           'AAB': 1,
@@ -1286,6 +1298,18 @@ class _ChartScreenState extends State<ChartScreen> {
             return result.trades.isEmpty
                 ? 'انتظار BOS + FVG + إعادة اختبار'
                 : '${result.trades.length} صفقة TR تاريخية • الأداء غير مثبت';
+          }
+          if (x.name == 'TP') {
+            if (st.tf != '1d') return 'يعمل على الفريم اليومي فقط';
+            if (st.candles.length < 20) return 'بانتظار شموع يومية كافية';
+            final result = buildTp(st.candles);
+            final latest = result.latest;
+            if (latest == null) return 'بانتظار BOS وإعادة اختبار المنطقة';
+            final age = st.candles.length - 1 - latest.signalI;
+            final side = latest.isBuy ? 'شراء' : 'بيع';
+            return latest.isOpen
+                ? 'صفقة $side • هدف 4R عند ${st.symbol.fmt(latest.target4R)}'
+                : 'آخر إشارة $side منذ $age شمعة • هدف 4R';
           }
           if (x.name == 'AN0') {
             final result = st.an0Result;
@@ -1409,7 +1433,7 @@ class _ChartScreenState extends State<ChartScreen> {
                   ? ('خط + إشارات', AppColors.accent)
                   : x.name == 'EPRO'
                       ? ('متوسط متكيف', AppColors.accent)
-                      : x.name == 'AOR' || x.name == 'AM'
+                      : x.name == 'AOR' || x.name == 'AM' || x.name == 'TP'
                           ? ('شراء وبيع', AppColors.accent)
                           : switch (f) {
                               3 => ('إشارات كثيرة', AppColors.up),
