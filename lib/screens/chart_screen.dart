@@ -699,15 +699,6 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.gf = !layers.gf
         ),
         (
-          name: 'SS',
-          emoji: '📐',
-          desc:
-              'قمم/قيعان متساوية وخطوط مقاومة هابطة ودعم صاعد؛ شراء أو بيع عند اختراق بإغلاق مؤكد. تجريبي ولا يضمن اتجاه السوق.',
-          health: null,
-          on: layers.ss,
-          toggle: () => layers.ss = !layers.ss
-        ),
-        (
           name: 'PO',
           emoji: '〰️',
           desc:
@@ -1116,7 +1107,6 @@ class _ChartScreenState extends State<ChartScreen> {
               'HH',
               'FR',
               'GF',
-              'SS',
               'AOR',
               'AM',
               'VO',
@@ -2502,7 +2492,6 @@ class _ChartScreenState extends State<ChartScreen> {
               elgo: st.elgo,
               dResult: st.dResult,
               gfResult: layers.gf ? st.gfResult : null,
-              ssResult: layers.ss ? st.ssResult : null,
               trResult: st.trResult,
               an0Result: st.an0Result,
               loResult: st.loResult,

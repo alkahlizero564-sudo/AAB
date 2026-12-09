@@ -11,7 +11,6 @@ import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
 import '../analysis/gf_indicator.dart';
-import '../analysis/ss_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
@@ -52,7 +51,6 @@ class ChartLayers {
   bool sigs = false, fc = false, pats = false, ema = false;
   bool hh = false; // HH: خط مركب يجمع Zero-Lag وVolatility وPredictive
   bool gf = false; // GF: EPRO + HH + FR مع كسر هيكل مؤكد ومستويات الصفقة
-  bool ss = false; // SS: قمم/قيعان متساوية وخطوط اتجاه وإشارات اختراق
   bool algo =
       false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
   bool elgo =
@@ -118,7 +116,6 @@ class ChartLayers {
         'ema': ema,
         'hh': hh,
         'gf': gf,
-        'ss': ss,
         'po': po,
         'algo': algo,
         'elgo': elgo,
@@ -175,7 +172,6 @@ class ChartLayers {
     ema = b('ema', ema);
     hh = b('hh', hh);
     gf = b('gf', gf);
-    ss = b('ss', ss);
     po = b('po', po);
     algo = b('algo', algo);
     elgo = b('elgo', elgo);
@@ -232,7 +228,6 @@ class ChartLayers {
           bool? fr,
           bool? hh,
           bool? gf,
-          bool? ss,
           bool? po,
           bool? poc,
           bool? lo,
@@ -261,7 +256,6 @@ class ChartLayers {
         ..ema = ema
         ..hh = hh ?? this.hh
         ..gf = gf ?? this.gf
-        ..ss = ss ?? this.ss
         ..po = po ?? this.po
         ..algo = algo
         ..elgo = elgo ?? this.elgo
@@ -347,7 +341,6 @@ class NativeChart extends StatefulWidget {
   final AlgoResult? elgo;
   final DResult? dResult;
   final GfResult? gfResult;
-  final SsResult? ssResult;
   final TRResult? trResult;
   final AN0Result? an0Result;
   final LOResult? loResult;
@@ -390,7 +383,6 @@ class NativeChart extends StatefulWidget {
     this.elgo,
     this.dResult,
     this.gfResult,
-    this.ssResult,
     this.trResult,
     this.an0Result,
     this.loResult,
@@ -691,8 +683,7 @@ class _NativeChartState extends State<NativeChart>
                   widget.rsiMarks,
                   widget.smcResult,
                   widget.an0Result,
-                  widget.gfResult,
-                  widget.ssResult),
+                  widget.gfResult),
             ),
           ),
         ),
@@ -789,7 +780,6 @@ class _Painter extends CustomPainter {
   final QuantumResult? quantum;
   final SmcResult? smc;
   final AN0Result? an0;
-  final SsResult? ss;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
       this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
       [this.ak,
@@ -822,8 +812,7 @@ class _Painter extends CustomPainter {
       this.rsim,
       this.smc,
       this.an0,
-      this.gf,
-      this.ss])
+      this.gf])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -1131,17 +1120,6 @@ class _Painter extends CustomPainter {
       ]) {
         hi = math.max(hi, price);
         lo = math.min(lo, price);
-      }
-    }
-    if (L.ss && ss != null) {
-      final visibleRight = math.max(i1.toDouble(), rightIdx);
-      for (final line in ss!.lines) {
-        if (line.endIndex < i0 || line.firstIndex > i1) continue;
-        final from = math.max(i0, line.firstIndex).toDouble();
-        final to = math.min(visibleRight, line.endIndex.toDouble());
-        if (to < from) continue;
-        hi = math.max(hi, math.max(line.priceAt(from), line.priceAt(to)));
-        lo = math.min(lo, math.min(line.priceAt(from), line.priceAt(to)));
       }
     }
     if (L.lo && lor != null) {
@@ -2632,7 +2610,7 @@ class _Painter extends CustomPainter {
     }
 
     if (f != null) {
-      _paintForecast(canvas, w, h, barW, xOf, yOf, inY, i0, i1, rightIdx);
+      _paintForecast(canvas, w, h, barW, xOf, yOf, inY, i0, i1);
     }
     if (L.alka && ak != null) {
       _paintTagged(
@@ -4044,7 +4022,6 @@ class _Painter extends CustomPainter {
     bool Function(double) inY,
     int i0,
     int i1,
-    double rightIndex,
   ) {
     final fc = f!;
     final n = c.length;
@@ -4355,79 +4332,6 @@ class _Painter extends CustomPainter {
         level(trade.target2, 'TP2', AppColors.gold);
         level(trade.target3, 'TP3', AppColors.gold);
       }
-    }
-
-    // SS: قمم/قيعان متساوية وخطوط اتجاه مؤكدة، مع الإشارة عند إغلاق الاختراق.
-    if (L.ss && ss != null) {
-      const eqHigh = Color(0xFFFFB547);
-      const eqLow = Color(0xFF55C7E8);
-      const falling = Color(0xFFFF667A);
-      const rising = Color(0xFF39D6A0);
-      cv.save();
-      cv.clipRect(Rect.fromLTWH(0, 0, w, h));
-      final visibleRight = math.max(i1.toDouble(), rightIndex);
-      for (final line in ss!.lines) {
-        final from = math.max(i0, line.firstIndex);
-        final to = math.min(visibleRight, line.endIndex.toDouble());
-        if (to < from) continue;
-        final color = switch (line.type) {
-          SsLineType.equalHighs => eqHigh,
-          SsLineType.equalLows => eqLow,
-          SsLineType.fallingHighs => falling,
-          SsLineType.risingLows => rising,
-        };
-        final paint = Paint()
-          ..color = color.withValues(alpha: 0.88)
-          ..strokeWidth = line.isHorizontal ? 1.25 : 1.7
-          ..style = PaintingStyle.stroke;
-        if (line.isHorizontal) {
-          final y = yOf(line.secondPrice);
-          _dashed(cv, xOf(from.toDouble()), xOf(to.toDouble()), y, paint,
-              dash: 5, gap: 4);
-          _txt(cv, line.label, Offset(xOf(from.toDouble()) + 3, y - 13),
-              color: color,
-              size: 8,
-              bold: true,
-              rtl: true,
-              bg: AppColors.bg.withValues(alpha: 0.72));
-        } else {
-          final path = Path();
-          for (var i = from; i <= to.floor(); i++) {
-            final point =
-                Offset(xOf(i.toDouble()), yOf(line.priceAt(i.toDouble())));
-            if (i == from) {
-              path.moveTo(point.dx, point.dy);
-            } else {
-              path.lineTo(point.dx, point.dy);
-            }
-          }
-          final exactEnd = line.intersectionIndex;
-          final endPosition =
-              exactEnd != null && exactEnd <= to ? exactEnd : to;
-          path.lineTo(xOf(endPosition), yOf(line.priceAt(endPosition)));
-          cv.drawPath(path, paint);
-          _txt(cv, line.label,
-              Offset(xOf(endPosition) - 2, yOf(line.priceAt(endPosition)) - 14),
-              color: color,
-              size: 8,
-              bold: true,
-              rtl: true,
-              endAt: true,
-              bg: AppColors.bg.withValues(alpha: 0.72));
-        }
-      }
-      for (final signal in ss!.signals
-          .where((s) => s.index >= i0 && s.index <= i1)
-          .toList()
-          .reversed
-          .take(8)) {
-        final buy = signal.direction > 0;
-        final anchor = Offset(xOf(signal.index.toDouble()),
-            yOf(buy ? c[signal.index].low : c[signal.index].high));
-        _loBalloon(cv, buy ? 'SS شراء' : 'SS بيع', anchor, buy ? _up : _down,
-            above: buy, maxW: w, maxH: h);
-      }
-      cv.restore();
     }
 
     // D — EPRO average crossover markers and ATR trade levels.
