@@ -1821,38 +1821,25 @@ class _Painter extends CustomPainter {
 
     // ── PO: rolling volume POC with confirmed retest arrows.
     if (poResult != null) {
-      final linePaint = Paint()
-        ..color = const Color(0xFF4DD0E1)
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round;
-      Offset? previousPoint;
-      for (var i = i0; i <= i1; i++) {
-        final value = poResult.poc[i];
-        if (!value.isFinite) {
-          previousPoint = null;
+      // Color each POC segment by the candle close relative to that candle's POC.
+      for (var i = math.max(i0, 1); i <= i1; i++) {
+        final previousPoc = poResult.poc[i - 1];
+        final currentPoc = poResult.poc[i];
+        final side = movingPocPriceSide(c[i].close, currentPoc);
+        if (!previousPoc.isFinite || !currentPoc.isFinite || side == 0) {
           continue;
         }
-        final point = Offset(xOf(i.toDouble()), yOf(value));
-        if (previousPoint != null) canvas.drawLine(previousPoint, point, linePaint);
-        previousPoint = point;
-      }
-
-      // State dots: green when the candle closes above POC, red below it.
-      // These are independent of the confirmed retest arrows drawn underneath.
-      for (var i = i0; i <= i1; i++) {
-        final value = poResult.poc[i];
-        final side = movingPocPriceSide(c[i].close, value);
-        if (side == 0) continue;
-        final point = Offset(xOf(i.toDouble()), yOf(value));
         final color = side > 0
             ? const Color(0xFF35D07F)
             : const Color(0xFFFF6677);
-        canvas.drawCircle(
-          point,
-          3.5,
-          Paint()..color = const Color(0xFF111117),
+        canvas.drawLine(
+          Offset(xOf((i - 1).toDouble()), yOf(previousPoc)),
+          Offset(xOf(i.toDouble()), yOf(currentPoc)),
+          Paint()
+            ..color = color
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round,
         );
-        canvas.drawCircle(point, 2.4, Paint()..color = color);
       }
 
       for (final signal in poResult.signals) {

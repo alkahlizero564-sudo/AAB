@@ -675,7 +675,7 @@ class _ChartScreenState extends State<ChartScreen> {
         (
           name: 'PO',
           emoji: '〰️',
-          desc: 'POC متحرك من حجم التداول؛ نقاط خضراء/حمراء حسب إغلاق السعر، والأسهم الأصلية باقية بشروطها',
+          desc: 'POC متحرك من حجم التداول؛ الخط أخضر عندما يكون السعر فوقه وأحمر عندما يكون تحته',
           health: null,
           on: layers.po,
           toggle: () => layers.po = !layers.po
@@ -1107,7 +1107,7 @@ class _ChartScreenState extends State<ChartScreen> {
               return 'بانتظار 150 شمعة بحجم صالح؛ المتوفر $volumeBars';
             }
             return x.on
-                ? 'خط POC ونقاط الحالة معروضة؛ الأسهم تظهر بعد اكتمال شروط إعادة الاختبار وإغلاق الشمعة'
+                ? 'الخط أخضر فوق POC وأحمر تحته؛ الأسهم تظهر بعد اكتمال شروط إعادة الاختبار وإغلاق الشمعة'
                 : 'جاهز للتفعيل؛ الأسهم إرشادية وليست ضماناً للاتجاه';
           }
           if (x.name == 'LO') {
