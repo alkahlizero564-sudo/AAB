@@ -31,6 +31,7 @@ import '../analysis/am_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/tr_indicator.dart';
+import '../analysis/tp_indicator.dart';
 import '../analysis/an0_indicator.dart';
 import '../analysis/z_indicator.dart' show ZResult;
 import '../analysis/z_dots.dart';
@@ -57,6 +58,7 @@ class ChartLayers {
       false; // Edge Algo: مراحل السوق وإشارات الشراء/البيع ومستويات الصفقة
   bool d = false; // D: EPRO + اختراق مؤكد + إشارات ومستويات ATR
   bool tr = false; // TR: BOS + FVG + إعادة الاختبار + Protected High/Low
+  bool tp = false; // TP: بنية السوق + العرض/الطلب + دخول ووقف وهدف 4R
   bool an0 = false; // AN0: انتقائي، شراء/بيع بعد إعادة اختبار مؤكدة
   bool aor =
       false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
@@ -121,6 +123,7 @@ class ChartLayers {
         'elgo': elgo,
         'd': d,
         'tr': tr,
+        'tp': tp,
         'an0': an0,
         'aor': aor,
         'am': am,
@@ -177,6 +180,7 @@ class ChartLayers {
     elgo = b('elgo', elgo);
     d = b('d', d);
     tr = b('tr', tr);
+    tp = b('tp', tp);
     an0 = b('an0', an0);
     aor = b('aor', aor);
     am = b('am', am);
@@ -221,6 +225,7 @@ class ChartLayers {
           bool? elgo,
           bool? d,
           bool? tr,
+          bool? tp,
           bool? an0,
           bool? aor,
           bool? am,
@@ -261,6 +266,7 @@ class ChartLayers {
         ..elgo = elgo ?? this.elgo
         ..d = d ?? this.d
         ..tr = tr ?? this.tr
+        ..tp = tp ?? this.tp
         ..an0 = an0 ?? this.an0
         ..aor = aor ?? this.aor
         ..am = am ?? this.am
@@ -1040,6 +1046,7 @@ class _Painter extends CustomPainter {
     if (i0 > i1) return;
     final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
+    final tpResult = L.tp && tf == '1d' ? buildTp(c) : null;
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
     GfSignal? latestVisibleGf;
@@ -1062,6 +1069,13 @@ class _Painter extends CustomPainter {
     AorSignal? latestVisibleAor;
     for (final signal in aorSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAor = signal;
+    }
+    TpTrade? latestVisibleTp;
+    for (final trade in tpResult?.trades ?? const <TpTrade>[]) {
+      final signalVisible = trade.signalI >= i0 && trade.signalI <= i1;
+      final tradeVisible =
+          trade.entryI <= i1 && (trade.exitI < 0 || trade.exitI >= i0);
+      if (signalVisible || tradeVisible) latestVisibleTp = trade;
     }
     final zaProfile = zaProfileForTimeframe(tf);
     final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
@@ -1099,6 +1113,20 @@ class _Painter extends CustomPainter {
           ),
         ),
       );
+    }
+    if (latestVisibleTp != null) {
+      final trade = latestVisibleTp!;
+      for (final price in [
+        trade.zoneTop,
+        trade.zoneBottom,
+        trade.entry,
+        trade.stop,
+        trade.target4R,
+        trade.bosLevel,
+      ]) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
+      }
     }
     if (latestVisibleAn0 != null) {
       final signal = latestVisibleAn0!;
@@ -3359,6 +3387,119 @@ class _Painter extends CustomPainter {
               bg: const Color(0xFF111827).withValues(alpha: 0.95),
               rtl: false);
         }
+      }
+    }
+
+    // TP: بنية السوق ومنطقة العرض/الطلب وإشارة الاتجاه ومستويات الصفقة.
+    if (L.tp) {
+      if (tf != '1d') {
+        _txt(canvas, 'TP يعمل على الفريم اليومي فقط', const Offset(12, 28),
+            color: const Color(0xFFFFC857),
+            size: 10,
+            bold: true,
+            bg: const Color(0xFF111827).withValues(alpha: 0.92),
+            rtl: true);
+      } else if (latestVisibleTp != null) {
+        final trade = latestVisibleTp!;
+        final color = trade.isBuy ? _up : _down;
+        final zoneColor =
+            trade.isBuy ? const Color(0xFF00C853) : const Color(0xFFFF5252);
+        canvas.save();
+        canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+        final x1 =
+            (xOf(trade.bosI.toDouble()) - barW / 2).clamp(0.0, w).toDouble();
+        final x2 =
+            (xOf(trade.signalI.toDouble()) + barW / 2).clamp(0.0, w).toDouble();
+        if (x2 > x1) {
+          final top = yOf(trade.zoneTop).clamp(0.0, h).toDouble();
+          final bottom = yOf(trade.zoneBottom).clamp(0.0, h).toDouble();
+          final zoneRect = Rect.fromLTRB(x1, top, x2, bottom);
+          canvas.drawRect(
+              zoneRect, Paint()..color = zoneColor.withValues(alpha: 0.14));
+          final bodyTop = yOf(trade.bodyTop).clamp(0.0, h).toDouble();
+          final bodyBottom = yOf(trade.bodyBottom).clamp(0.0, h).toDouble();
+          canvas.drawRect(Rect.fromLTRB(x1, bodyTop, x2, bodyBottom),
+              Paint()..color = zoneColor.withValues(alpha: 0.28));
+          _txt(canvas, trade.isBuy ? 'TP • طلب' : 'TP • عرض',
+              Offset(math.max(2.0, x1 + 3), math.max(2.0, top + 3)),
+              color: Colors.white,
+              size: 9,
+              bold: true,
+              bg: zoneColor,
+              rtl: true);
+        }
+        if (trade.swingHighI >= i0 && trade.swingHighI <= i1) {
+          final x = xOf(trade.swingHighI.toDouble());
+          final y = yOf(c[trade.swingHighI].high);
+          canvas.drawCircle(Offset(x, y), 3.5, Paint()..color = color);
+          _txt(canvas, trade.isBuy ? 'HH' : 'LH',
+              Offset(math.max(1.0, x - 12), math.max(1.0, y - 20)),
+              color: color, size: 9, bold: true);
+        }
+        if (trade.swingLowI >= i0 && trade.swingLowI <= i1) {
+          final x = xOf(trade.swingLowI.toDouble());
+          final y = yOf(c[trade.swingLowI].low);
+          canvas.drawCircle(Offset(x, y), 3.5, Paint()..color = color);
+          _txt(canvas, trade.isBuy ? 'HL' : 'LL',
+              Offset(math.max(1.0, x - 12), y + 5),
+              color: color, size: 9, bold: true);
+        }
+        if (inY(trade.bosLevel)) {
+          final y = yOf(trade.bosLevel);
+          _dashed(
+              canvas,
+              xOf(trade.bosI.toDouble()).clamp(0.0, w).toDouble(),
+              xOf(trade.signalI.toDouble()).clamp(0.0, w).toDouble(),
+              y,
+              Paint()
+                ..color = color
+                ..strokeWidth = 1.4);
+          _txt(canvas, 'BOS', Offset(math.max(2.0, x1), y - 16),
+              color: color, size: 9, bold: true);
+        }
+        if (trade.signalI >= i0 && trade.signalI <= i1) {
+          final x = xOf(trade.signalI.toDouble());
+          final y = trade.isBuy
+              ? yOf(c[trade.signalI].low) + 12
+              : yOf(c[trade.signalI].high) - 12;
+          canvas.drawCircle(
+              Offset(x, y), 9, Paint()..color = color.withValues(alpha: 0.25));
+          _txt(canvas, trade.isBuy ? 'TP شراء' : 'TP بيع',
+              Offset(math.max(1.0, x - 34), y - 22),
+              color: Colors.white, size: 9, bold: true, bg: color, rtl: true);
+        }
+        final startX = xOf(trade.entryI.toDouble()).clamp(0.0, w).toDouble();
+        final endX = trade.exitI < 0
+            ? w
+            : xOf(math.min(trade.exitI, i1).toDouble())
+                .clamp(0.0, w)
+                .toDouble();
+        void tpLevel(double price, String label, Color levelColor,
+            {bool dashed = false}) {
+          if (!inY(price)) return;
+          final y = yOf(price);
+          final paint = Paint()
+            ..color = levelColor
+            ..strokeWidth = 1.3;
+          if (dashed) {
+            _dashed(canvas, startX, endX, y, paint);
+          } else {
+            canvas.drawLine(Offset(startX, y), Offset(endX, y), paint);
+          }
+          _txt(canvas, 'TP $label ${sym.fmt(price)}',
+              Offset(math.max(2.0, w - 135), y - 14),
+              color: Colors.white,
+              size: 9,
+              bold: true,
+              bg: levelColor,
+              rtl: true);
+          _axis.add((y, sym.fmt(price), 'TP $label', levelColor));
+        }
+
+        tpLevel(trade.entry, 'دخول', const Color(0xFF42A5F5));
+        tpLevel(trade.stop, 'وقف', const Color(0xFFFF5252), dashed: true);
+        tpLevel(trade.target4R, '4R', const Color(0xFF00C853));
+        canvas.restore();
       }
     }
 

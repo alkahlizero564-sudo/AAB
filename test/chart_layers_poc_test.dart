@@ -26,6 +26,17 @@ void main() {
     expect(restored.po, isTrue);
   });
 
+  test('TP selection persists and can be toggled independently', () {
+    final enabled = ChartLayers()..tp = true;
+    expect(enabled.toJson()['tp'], isTrue);
+
+    final restored = ChartLayers()..fromJson(enabled.toJson());
+    expect(restored.tp, isTrue);
+    expect(restored.copyWith().tp, isTrue);
+    expect(restored.copyWith(tp: false).tp, isFalse);
+    expect(restored.tp, isTrue);
+  });
+
   test('filtered fast MACD selection persists', () {
     final selected = ChartLayers()..sub = 'macd_fast';
     final restored = ChartLayers()..fromJson(selected.toJson());
