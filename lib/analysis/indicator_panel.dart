@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import '../models.dart';
-import 'bb_signal_indicator.dart';
 import 'indicators.dart';
 
 /// مؤشر واحد ضمن اللوحة: اسمه، طريقة عمله، وقيمه على كل شمعة.
@@ -69,18 +68,6 @@ List<Ind> buildPanel(List<Candle> c, List<double> at) {
   final cl = c.map((e) => e.close).toList();
   final out = <Ind>[];
   double a(int i) => at[i].isNaN ? (c[i].high - c[i].low) : at[i];
-
-  // ── BB Signal: Bollinger Bands converted to one oscillator line
-  {
-    final bb = buildBbSignal(c);
-    out.add(Ind(
-      'bb',
-      'BB (خط واحد)',
-      'خط موجب للصعود وسالب للهبوط؛ الإشارة عند عبور الخط للصفر. عرض النطاق يرفع أو يخفض قوة الخط.',
-      bb.trigger,
-      bb.bias,
-    ));
-  }
 
   // ── Stochastic 14/3/3
   {

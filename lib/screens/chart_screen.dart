@@ -681,14 +681,6 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.hh = !layers.hh
         ),
         (
-          name: 'BB',
-          emoji: '〰️',
-          desc: 'خط واحد متحرك فوق السعر مشتق من Bollinger؛ أخضر للميل الموجب وبرتقالي للميل السالب',
-          health: null,
-          on: layers.bb,
-          toggle: () => layers.bb = !layers.bb
-        ),
-        (
           name: 'FR',
           emoji: '⚡',
           desc:
@@ -1113,7 +1105,6 @@ class _ChartScreenState extends State<ChartScreen> {
               'EPRO',
               'PO',
               'HH',
-              'BB',
               'FR',
               'GF',
               'AOR',
