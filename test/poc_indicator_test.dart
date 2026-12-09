@@ -23,6 +23,27 @@ void main() {
       expect(movingPocPriceSide(10.0, double.nan), 0);
     });
 
+    test('3/3 signal requires alignment and emits once on closed-bar changes', () {
+      final poc = List<double>.filled(6, 10.0);
+      final epro = [11.0, 11.0, 9.0, 11.0, 9.0, 11.0];
+      final hh = [12.0, 12.0, 9.0, 9.0, 9.0, 11.0];
+      final fr = [13.0, 12.0, 8.0, 9.0, 8.0, 11.0];
+
+      final confirmed = buildPocConfluenceSignals(poc, epro, hh, fr);
+      expect(confirmed.map((signal) => signal.index), [0, 2, 4]);
+      expect(confirmed.map((signal) => signal.direction), [1, -1, -1]);
+
+      final includingLive = buildPocConfluenceSignals(
+        poc,
+        epro,
+        hh,
+        fr,
+        includeLastSignal: true,
+      );
+      expect(includingLive.map((signal) => signal.index), [0, 2, 4, 5]);
+      expect(includingLive.last.isBuy, isTrue);
+    });
+
     test('allocates candle volume across the bins touched by its range', () {
       final result = buildMovingPoc(
         [

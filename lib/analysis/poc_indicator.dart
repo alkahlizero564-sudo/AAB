@@ -1,5 +1,8 @@
 import 'dart:math' as math;
 
+import 'epro_indicator.dart';
+import 'fr_indicator.dart';
+import 'indicators.dart' show hhSeries;
 import '../models.dart';
 
 const int movingPocLookback = 150;
@@ -23,6 +26,21 @@ class MovingPocSignal {
   bool get isBuy => direction > 0;
 }
 
+/// Additional PO signal when EPRO, HH, and FR align on one side of POC.
+class MovingPocConfluenceSignal {
+  final int index;
+  final int direction; // +1 buy, -1 sell
+  final double poc;
+
+  const MovingPocConfluenceSignal({
+    required this.index,
+    required this.direction,
+    required this.poc,
+  });
+
+  bool get isBuy => direction > 0;
+}
+
 class MovingPocResult {
   /// Rolling POC aligned with the source candles; the current bar may update it.
   final List<double> poc;
@@ -30,13 +48,58 @@ class MovingPocResult {
   /// Confirmed signals only; by default the potentially-live last bar is omitted.
   final List<MovingPocSignal> signals;
 
-  const MovingPocResult({required this.poc, required this.signals});
+  /// Separate EPRO + HH + FR signals; the legacy arrows remain unchanged.
+  final List<MovingPocConfluenceSignal> confluenceSignals;
+
+  const MovingPocResult({
+    required this.poc,
+    required this.signals,
+    required this.confluenceSignals,
+  });
 }
 
 /// Returns +1 when price is above POC, -1 when below, and 0 when equal/invalid.
 int movingPocPriceSide(double price, double poc) {
   if (!price.isFinite || !poc.isFinite || price == poc) return 0;
   return price > poc ? 1 : -1;
+}
+
+/// Emits once when all three lines first align above or below POC.
+/// The potentially-live last bar is omitted unless [includeLastSignal] is true.
+List<MovingPocConfluenceSignal> buildPocConfluenceSignals(
+  List<double> poc,
+  List<double> epro,
+  List<double> hh,
+  List<double> fr, {
+  bool includeLastSignal = false,
+}) {
+  final barCount = math
+      .min(math.min(poc.length, epro.length), math.min(hh.length, fr.length))
+      .toInt();
+  final end = includeLastSignal ? barCount : math.max(0, barCount - 1).toInt();
+  final signals = <MovingPocConfluenceSignal>[];
+  var previousState = 0;
+
+  for (var i = 0; i < end; i++) {
+    final eproSide = movingPocPriceSide(epro[i], poc[i]);
+    final hhSide = movingPocPriceSide(hh[i], poc[i]);
+    final frSide = movingPocPriceSide(fr[i], poc[i]);
+    final state = eproSide != 0 && eproSide == hhSide && hhSide == frSide
+        ? eproSide
+        : 0;
+
+    if (state != 0 && state != previousState) {
+      signals.add(
+        MovingPocConfluenceSignal(
+          index: i,
+          direction: state,
+          poc: poc[i],
+        ),
+      );
+    }
+    previousState = state;
+  }
+  return signals;
 }
 
 /// Builds a rolling volume POC using the historical PO test's rules: the
@@ -113,7 +176,22 @@ MovingPocResult buildMovingPoc(
       ),
     );
   }
-  return MovingPocResult(poc: poc, signals: signals);
+  final epro = buildEpro(candles, includeLastCandle: includeLastSignal).average;
+  final hh = hhSeries(candles);
+  final fr = buildFr(candles, includeLastCandle: includeLastSignal).average;
+  final confluenceSignals = buildPocConfluenceSignals(
+    poc,
+    epro,
+    hh,
+    fr,
+    includeLastSignal: includeLastSignal,
+  );
+
+  return MovingPocResult(
+    poc: poc,
+    signals: signals,
+    confluenceSignals: confluenceSignals,
+  );
 }
 
 List<double> _rollingPoc(List<Candle> candles, int lookback, int bins) {

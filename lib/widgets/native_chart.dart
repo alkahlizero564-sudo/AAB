@@ -1874,6 +1874,68 @@ class _Painter extends CustomPainter {
         arrow.close();
         canvas.drawPath(arrow, Paint()..color = color);
       }
+
+      // Additional 3/3 EPRO + HH + FR alignment markers, kept visually
+      // separate from the original retest arrows above.
+      for (final signal in poResult.confluenceSignals) {
+        if (signal.index < i0 || signal.index > i1 || !signal.poc.isFinite) {
+          continue;
+        }
+        final x = xOf(signal.index.toDouble());
+        final pocY = yOf(signal.poc);
+        final markerY = (signal.isBuy ? pocY - 28 : pocY + 28)
+            .clamp(8.0, h - 8.0)
+            .toDouble();
+        final color = signal.isBuy
+            ? const Color(0xFF35D07F)
+            : const Color(0xFFFF6677);
+
+        final diamond = Path()
+          ..moveTo(x, markerY - 5)
+          ..lineTo(x + 5, markerY)
+          ..lineTo(x, markerY + 5)
+          ..lineTo(x - 5, markerY)
+          ..close();
+        canvas.drawPath(diamond, Paint()..color = color);
+
+        final label = signal.isBuy ? '3/3 ↑' : '3/3 ↓';
+        final text = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontFamily: chartFont,
+              color: color,
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        final badgeWidth = text.width + 8;
+        final badgeHeight = text.height + 4;
+        var badgeX = x + 7;
+        if (badgeX + badgeWidth > w - 3) badgeX = x - badgeWidth - 7;
+        badgeX = badgeX.clamp(2.0, math.max(2.0, w - badgeWidth - 2)).toDouble();
+        final badgeY = (markerY - badgeHeight / 2)
+            .clamp(4.0, math.max(4.0, h - badgeHeight - 4))
+            .toDouble();
+        final badge = RRect.fromRectAndRadius(
+          Rect.fromLTWH(badgeX, badgeY, badgeWidth, badgeHeight),
+          const Radius.circular(5),
+        );
+        canvas.drawRRect(
+          badge,
+          Paint()..color = AppColors.card.withOpacity(0.94),
+        );
+        canvas.drawRRect(
+          badge,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = color.withOpacity(0.9),
+        );
+        text.paint(canvas, Offset(badgeX + 4, badgeY + 2));
+      }
     }
 
     // ── أعلى وأدنى سعر في المدى الظاهر (مثل TradingView)
