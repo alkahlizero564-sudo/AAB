@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../analysis/gf_indicator.dart';
-import '../analysis/ss_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -65,7 +64,6 @@ class AppState extends ChangeNotifier {
   AlgoResult? elgo; // Elgo مستقل بحساسية 2.5؛ دقته غير مثبتة
   DResult? dResult; // D مستقل: EPRO + اختراق مؤكد + مستويات ATR
   GfResult? gfResult; // GF: توافق EPRO + HH + FR وكسر هيكل مؤكد
-  SsResult? ssResult; // SS: قمم/قيعان متساوية وخطوط اتجاه مع اختراق مؤكد
   LOResult? loResult; // LO مستقل: تجمعات سيولة مؤكدة وسحب/استرداد المنطقة
   QuantumResult? quantumResult; // Quantum Structure: توافق الاتجاه والسيولة والهيكل
   TRResult? trResult; // TR: BOS + FVG + إعادة اختبار + Protected High/Low
@@ -545,7 +543,6 @@ class AppState extends ChangeNotifier {
     elgo = null;
     dResult = null;
     gfResult = null;
-    ssResult = null;
     loResult = null;
     quantumResult = null;
     trResult = null;
@@ -658,7 +655,6 @@ class AppState extends ChangeNotifier {
     elgo = eg;
     dResult = d;
     gfResult = gf;
-    ssResult = buildSs(candles);
     loResult = lo;
     quantumResult = quantum;
     trResult = tr;
