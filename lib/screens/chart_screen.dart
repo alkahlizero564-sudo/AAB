@@ -757,7 +757,7 @@ class _ChartScreenState extends State<ChartScreen> {
           name: 'TP',
           emoji: '🎯',
           desc:
-              'BOS + إعادة اختبار جسم منطقة العرض/الطلب؛ الوقف خلف المنطقة والهدف 4R. يعمل على اليومي؛ الاختبار التاريخي السابق كان على BTCUSDT اليومي فقط، والأداء غير مثبت على أسواق أو أطر أخرى.',
+              'BOS + إعادة اختبار جسم منطقة العرض/الطلب؛ الوقف خلف المنطقة والهدف 4R. يدعم 30m و1h و4h واليومي. نتائج الاختبار تعتمد على الفريم والسوق.',
           health: null,
           on: layers.tp,
           toggle: () => layers.tp = !layers.tp
@@ -1300,9 +1300,16 @@ class _ChartScreenState extends State<ChartScreen> {
                 : '${result.trades.length} صفقة TR تاريخية • الأداء غير مثبت';
           }
           if (x.name == 'TP') {
-            if (st.tf != '1d') return 'يعمل على الفريم اليومي فقط';
-            if (st.candles.length < 20) return 'بانتظار شموع يومية كافية';
-            final result = buildTp(st.candles);
+            final candleDuration = tpDurationForTimeframe(st.tf);
+            if (candleDuration == null) {
+              return 'يدعم 30m و1h و4h واليومي فقط';
+            }
+            if (st.candles.length < 20)
+              return 'بانتظار شموع كافية على ${st.tf}';
+            final result = buildTp(
+              st.candles,
+              candleDuration: candleDuration,
+            );
             final latest = result.latest;
             if (latest == null) return 'بانتظار BOS وإعادة اختبار المنطقة';
             final age = st.candles.length - 1 - latest.signalI;
