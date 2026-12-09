@@ -3,6 +3,17 @@ import 'dart:math' as math;
 import '../models.dart';
 import 'indicators.dart';
 
+/// مدد الفريمات التي يدعمها مؤشر TP.
+const tpTimeframeDurations = <String, Duration>{
+  '30m': Duration(minutes: 30),
+  '1h': Duration(hours: 1),
+  '4h': Duration(hours: 4),
+  '1d': Duration(days: 1),
+};
+
+Duration? tpDurationForTimeframe(String timeframe) =>
+    tpTimeframeDurations[timeframe];
+
 /// صفقة TP المرسومة على الشارت. تُحفظ الأسعار كما حُسبت لحظة الإشارة.
 class TpTrade {
   final int signalI;
@@ -88,10 +99,14 @@ class _TpCandidate {
 }
 
 /// TP = اتجاه السوق المؤكد (قمم/قيعان 3 شموع) + BOS + إعادة اختبار جسم آخر
-/// شمعة معاكسة ضمن آخر خمس شموع قبل الكسر. إشارة الإغلاق تدخل عند افتتاح اليوم
-/// التالي، والوقف وراء طرف المنطقة الكاملة بهامش 0.25 ATR، والهدف ثابت عند 4R.
-/// يتجاهل الشمعة اليومية غير المكتملة ويتجاهل الإشارات أثناء وجود صفقة مفتوحة.
-TpResult buildTp(List<Candle> candles, {DateTime? nowUtc}) {
+/// شمعة معاكسة ضمن آخر خمس شموع قبل الكسر. إشارة الإغلاق تدخل عند افتتاح الشمعة
+/// التالية، والوقف وراء طرف المنطقة الكاملة بهامش 0.25 ATR، والهدف ثابت عند 4R.
+/// يتجاهل الشمعة غير المكتملة ويتجاهل الإشارات أثناء وجود صفقة مفتوحة.
+TpResult buildTp(
+  List<Candle> candles, {
+  DateTime? nowUtc,
+  Duration candleDuration = const Duration(days: 1),
+}) {
   const radius = 3;
   const maxZoneAge = 60;
   const maxHold = 365;
@@ -101,10 +116,13 @@ TpResult buildTp(List<Candle> candles, {DateTime? nowUtc}) {
 
   final n = candles.length;
   if (n < 20) return const TpResult(<TpTrade>[]);
+  if (candleDuration.inMicroseconds <= 0) {
+    throw ArgumentError.value(candleDuration, 'candleDuration');
+  }
 
   final now = (nowUtc ?? DateTime.now()).toUtc();
   var completedEnd = n - 1;
-  if (candles.last.time.add(const Duration(days: 1)).isAfter(now)) {
+  if (candles.last.time.add(candleDuration).isAfter(now)) {
     completedEnd--;
   }
   if (completedEnd < 1) return const TpResult(<TpTrade>[]);

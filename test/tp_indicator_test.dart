@@ -2,9 +2,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:aab/analysis/tp_indicator.dart';
 import 'package:aab/models.dart';
 
-List<Candle> _bullishSetup({int count = 22}) {
+List<Candle> _bullishSetup({
+  int count = 22,
+  Duration step = const Duration(days: 1),
+}) {
   final bars = List.generate(count, (i) {
-    final time = DateTime.utc(2023, 1, 1).add(Duration(days: i));
+    final time = DateTime.utc(2023, 1, 1).add(step * i);
     return Candle(time, 100, 103, 98, 101);
   });
   bars[5] = Candle(bars[5].time, 105, 110, 104, 106);
@@ -20,9 +23,12 @@ List<Candle> _bullishSetup({int count = 22}) {
   return bars;
 }
 
-List<Candle> _bearishSetup({int count = 22}) {
+List<Candle> _bearishSetup({
+  int count = 22,
+  Duration step = const Duration(days: 1),
+}) {
   final bars = List.generate(count, (i) {
-    final time = DateTime.utc(2023, 1, 1).add(Duration(days: i));
+    final time = DateTime.utc(2023, 1, 1).add(step * i);
     return Candle(time, 100, 103, 98, 101);
   });
   bars[5] = Candle(bars[5].time, 105, 110, 102, 104);
@@ -75,5 +81,65 @@ void main() {
     final duringLastCandle = bars.last.time.add(const Duration(hours: 12));
     final result = buildTp(bars, nowUtc: duringLastCandle);
     expect(result.trades, isEmpty);
+  });
+
+  for (final timeframe in ['30m', '1h', '4h']) {
+    test('supports $timeframe buy and sell setups at 4R', () {
+      final duration = tpDurationForTimeframe(timeframe)!;
+      final bullish = _bullishSetup(step: duration);
+      final bearish = _bearishSetup(step: duration);
+      final now =
+          bullish.last.time.add(duration).add(const Duration(seconds: 1));
+
+      final buyResult = buildTp(
+        bullish,
+        nowUtc: now,
+        candleDuration: duration,
+      );
+      final sellResult = buildTp(
+        bearish,
+        nowUtc: now,
+        candleDuration: duration,
+      );
+
+      expect(buyResult.latest?.isBuy, isTrue);
+      expect(sellResult.latest?.isBuy, isFalse);
+      expect(
+        buyResult.latest!.target4R,
+        closeTo(
+          buyResult.latest!.entry +
+              4 * (buyResult.latest!.entry - buyResult.latest!.stop),
+          1e-9,
+        ),
+      );
+      expect(
+        sellResult.latest!.target4R,
+        closeTo(
+          sellResult.latest!.entry -
+              4 * (sellResult.latest!.stop - sellResult.latest!.entry),
+          1e-9,
+        ),
+      );
+    });
+  }
+
+  test('excludes the unfinished 30m candle using its own duration', () {
+    final duration = tpDurationForTimeframe('30m')!;
+    final bars = _bullishSetup(count: 21, step: duration);
+    final duringLastCandle = bars.last.time.add(const Duration(minutes: 15));
+    final result = buildTp(
+      bars,
+      nowUtc: duringLastCandle,
+      candleDuration: duration,
+    );
+    expect(result.trades, isEmpty);
+  });
+
+  test('limits TP timeframe support to documented chart intervals', () {
+    expect(tpDurationForTimeframe('30m'), const Duration(minutes: 30));
+    expect(tpDurationForTimeframe('1h'), const Duration(hours: 1));
+    expect(tpDurationForTimeframe('4h'), const Duration(hours: 4));
+    expect(tpDurationForTimeframe('1d'), const Duration(days: 1));
+    expect(tpDurationForTimeframe('15m'), isNull);
   });
 }

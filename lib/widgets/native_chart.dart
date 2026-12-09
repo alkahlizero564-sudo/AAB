@@ -1046,7 +1046,10 @@ class _Painter extends CustomPainter {
     if (i0 > i1) return;
     final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
-    final tpResult = L.tp && tf == '1d' ? buildTp(c) : null;
+    final tpDuration = tpDurationForTimeframe(tf);
+    final tpResult = L.tp && tpDuration != null
+        ? buildTp(c, candleDuration: tpDuration)
+        : null;
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
     GfSignal? latestVisibleGf;
@@ -2154,8 +2157,6 @@ class _Painter extends CustomPainter {
         arrow.close();
         canvas.drawPath(arrow, Paint()..color = color);
       }
-
-
     }
 
     // ── أعلى وأدنى سعر في المدى الظاهر (مثل TradingView)
@@ -3392,8 +3393,8 @@ class _Painter extends CustomPainter {
 
     // TP: بنية السوق ومنطقة العرض/الطلب وإشارة الاتجاه ومستويات الصفقة.
     if (L.tp) {
-      if (tf != '1d') {
-        _txt(canvas, 'TP يعمل على الفريم اليومي فقط', const Offset(12, 28),
+      if (tpDuration == null) {
+        _txt(canvas, 'TP يدعم 30m و1h و4h واليومي', const Offset(12, 28),
             color: const Color(0xFFFFC857),
             size: 10,
             bold: true,
