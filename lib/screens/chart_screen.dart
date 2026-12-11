@@ -1143,6 +1143,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'خط السيولة',
               'D',
               'TR',
+              'المايسترو',
               'TP',
               'AN0',
               'Edge Algo',
