@@ -22,11 +22,13 @@ TradeSignal? buildAlmaestro(List<Candle> c) {
   }
   pressure = (pressure / (i - from + 1)).clamp(-1.0, 1.0);
   final score = (0.5 * pressure + 0.35 * trend + 0.15 * candlePressure).clamp(-1.0, 1.0);
+  // لا نترك الخريطة فارغة: عند عدم بلوغ عتبة الضغط، نستخدم اتجاه EMA
+  // كخطة سياقية احتياطية حتى يستطيع المستخدم رؤية ENTRY/SL/TP وتبديل الطبقة.
   final dir = score >= 0.18
       ? Direction.buy
       : score <= -0.18
           ? Direction.sell
-          : Direction.neutral;
+          : (trend >= 0 ? Direction.buy : Direction.sell);
   final sign = dir == Direction.buy ? 1.0 : -1.0;
   final entry = c[i].close;
   final risk = 1.2 * a;
