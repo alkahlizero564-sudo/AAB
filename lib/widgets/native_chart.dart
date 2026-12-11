@@ -3242,15 +3242,17 @@ class _Painter extends CustomPainter {
         final buy = maestroSignal.direction == Direction.buy;
         final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
         final side = buy ? 'BUY' : 'SELL';
+        // بطاقة الاتجاه تُرسم داخل منطقة الخطة قرب الدخول، لا في أعلى الشارت؛
+        // حتى تبقى BUY/SELL مرتبطة بصرياً بالصفقة الحالية.
+        final directionY = (yE - 20).clamp(4.0, h - 24.0).toDouble();
         _txt(
           canvas,
-          buy ? 'المايسترو — صعود' : 'المايسترو — هبوط',
-          Offset(w - 150, 12),
+          buy ? 'BUY — شراء' : 'SELL — بيع',
+          Offset(x0 + 8, directionY),
           color: Colors.white,
           size: 11,
           bold: true,
           bg: main.withOpacity(0.88),
-          rtl: true,
         );
         canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)), Paint()..color = main.withOpacity(0.10));
         canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)), Paint()..color = _down.withOpacity(0.10));
