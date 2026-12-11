@@ -3235,7 +3235,7 @@ class _Painter extends CustomPainter {
 
     // ── المايسترو: Flow Core v8 Trade Map مستقل قابل للتشغيل والإيقاف
     final maestroSignal = L.maestro ? buildAlmaestro(c) : null;
-    if (f == null && maestroSignal != null && maestroSignal.direction != Direction.neutral) {
+    if (maestroSignal != null && maestroSignal.direction != Direction.neutral) {
       final x0 = math.max(0.0, xOf((n - 1).toDouble()) - barW / 2);
       if (x0 < w) {
         final yE = yOf(maestroSignal.entry), yS = yOf(maestroSignal.stopLoss), yT = yOf(maestroSignal.tp3);
