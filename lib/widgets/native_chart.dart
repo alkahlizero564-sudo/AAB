@@ -3241,6 +3241,16 @@ class _Painter extends CustomPainter {
         final yE = yOf(maestroSignal.entry), yS = yOf(maestroSignal.stopLoss), yT = yOf(maestroSignal.tp3);
         final buy = maestroSignal.direction == Direction.buy;
         final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
+        _txt(
+          canvas,
+          buy ? 'المايسترو — صعود' : 'المايسترو — هبوط',
+          Offset(w - 150, 12),
+          color: Colors.white,
+          size: 11,
+          bold: true,
+          bg: main.withOpacity(0.88),
+          rtl: true,
+        );
         canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)), Paint()..color = main.withOpacity(0.10));
         canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)), Paint()..color = _down.withOpacity(0.10));
         void maestroLevel(String name, double price, Color color, {bool dashed = false}) {
