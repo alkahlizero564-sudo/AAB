@@ -23,11 +23,15 @@ List<Candle> _waves() {
 }
 
 void main() {
-  test('FL emits both BUY and SELL on confirmed line crossovers', () {
+  test('FL emits only confirmed crossovers matching the two-line state', () {
     final result = buildFl(_waves());
+    expect(result.state, contains(1));
+    expect(result.state, contains(-1));
     expect(result.signals, isNotEmpty);
-    expect(result.signals.any((s) => s.isBuy), isTrue);
-    expect(result.signals.any((s) => !s.isBuy), isTrue);
+    for (final signal in result.signals) {
+      expect(signal.index, greaterThan(0));
+      expect(result.state[signal.index], signal.direction);
+    }
   });
 
   test('green is above red for BUY state and below for SELL state', () {
