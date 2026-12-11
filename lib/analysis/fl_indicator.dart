@@ -80,14 +80,8 @@ FlResult buildFl(
         confirmation - lastSignal <= cooldownBars) {
       continue;
     }
-    final candle = candles[confirmation];
-    final candleAgrees = direction > 0
-        ? candle.close > candle.open
-        : candle.close < candle.open;
-    if (candleAgrees) {
-      signals.add(FlSignal(confirmation, direction));
-      lastSignal = confirmation;
-    }
+    signals.add(FlSignal(confirmation, direction));
+    lastSignal = confirmation;
   }
 
   // Keep invalid leading values explicit for safe chart bounds.
