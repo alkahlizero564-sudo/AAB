@@ -12,7 +12,7 @@ List<Candle> _waves() {
     for (var i = 0; i < closes.length; i++)
       Candle(
         DateTime.utc(2025, 1, 1).add(Duration(minutes: i * 15)),
-        closes[i] - 0.15,
+        i == 0 ? closes[i] : closes[i - 1],
         closes[i] + 0.25,
         closes[i] - 0.25,
         closes[i],

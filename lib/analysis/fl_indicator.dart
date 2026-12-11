@@ -30,11 +30,18 @@ class FlResult {
 /// The green line represents buying pressure and the red line selling pressure.
 /// A confirmed close where green moves above red emits BUY; the inverse emits
 /// SELL. The calculation uses only the current and previous closed candles.
-FlResult buildFl(List<Candle> candles, {int emaPeriod = 9, int atrPeriod = 14}) {
+FlResult buildFl(
+  List<Candle> candles, {
+  int emaPeriod = 9,
+  int atrPeriod = 14,
+  double minPressure = 0.12,
+  int cooldownBars = 8,
+}) {
   final n = candles.length;
   final green = List<double>.filled(n, double.nan);
   final red = List<double>.filled(n, double.nan);
   final state = List<int>.filled(n, 0);
+  final pressureValues = List<double>.filled(n, double.nan);
   final signals = <FlSignal>[];
   if (n == 0) {
     return FlResult(green: green, red: red, state: state, signals: signals);
@@ -52,11 +59,34 @@ FlResult buildFl(List<Candle> candles, {int emaPeriod = 9, int atrPeriod = 14}) 
     final pressure = ((center[i] - center[i - 1]) / volatility[i])
         .clamp(-1.0, 1.0)
         .toDouble();
+    pressureValues[i] = pressure;
     green[i] = center[i] + 0.42 * pressure * volatility[i];
     red[i] = center[i] - 0.42 * pressure * volatility[i];
     state[i] = green[i] > red[i] ? 1 : green[i] < red[i] ? -1 : 0;
-    if (state[i] != 0 && state[i - 1] != 0 && state[i] != state[i - 1]) {
-      signals.add(FlSignal(i, state[i]));
+  }
+
+  // Only accept a cross after the next candle confirms it. The pressure and
+  // cooldown filters suppress weak flips and repeated signals in a range.
+  var lastSignal = -cooldownBars - 1;
+  for (var i = 1; i < n - 1; i++) {
+    final direction = state[i];
+    if (direction == 0 || state[i - 1] == 0 || direction == state[i - 1]) {
+      continue;
+    }
+    final confirmation = i + 1;
+    if (state[confirmation] != direction ||
+        pressureValues[i].abs() < minPressure ||
+        pressureValues[confirmation].abs() < minPressure ||
+        confirmation - lastSignal <= cooldownBars) {
+      continue;
+    }
+    final candle = candles[confirmation];
+    final candleAgrees = direction > 0
+        ? candle.close > candle.open
+        : candle.close < candle.open;
+    if (candleAgrees) {
+      signals.add(FlSignal(confirmation, direction));
+      lastSignal = confirmation;
     }
   }
 
