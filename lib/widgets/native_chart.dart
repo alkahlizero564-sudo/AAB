@@ -3241,6 +3241,7 @@ class _Painter extends CustomPainter {
         final yE = yOf(maestroSignal.entry), yS = yOf(maestroSignal.stopLoss), yT = yOf(maestroSignal.tp3);
         final buy = maestroSignal.direction == Direction.buy;
         final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
+        final side = buy ? 'BUY' : 'SELL';
         _txt(
           canvas,
           buy ? 'المايسترو — صعود' : 'المايسترو — هبوط',
@@ -3264,11 +3265,11 @@ class _Painter extends CustomPainter {
           }
           _txt(canvas, '$name ${sym.fmt(price)}', Offset(w - 102, y - 12), color: Colors.white, size: 9, bg: color.withOpacity(0.85));
         }
-        maestroLevel('MAIESTRO ENTRY', maestroSignal.entry, const Color(0xFFF4F7F8), dashed: true);
-        maestroLevel('MAIESTRO SL', maestroSignal.stopLoss, _down);
-        maestroLevel('MAIESTRO TP1', maestroSignal.tp1, const Color(0xFF54D8FF));
-        maestroLevel('MAIESTRO TP2', maestroSignal.tp2, const Color(0xFFB78CFF));
-        maestroLevel('MAIESTRO TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
+        maestroLevel('$side ENTRY', maestroSignal.entry, const Color(0xFFF4F7F8), dashed: true);
+        maestroLevel('$side SL', maestroSignal.stopLoss, _down);
+        maestroLevel('$side TP1', maestroSignal.tp1, const Color(0xFF54D8FF));
+        maestroLevel('$side TP2', maestroSignal.tp2, const Color(0xFFB78CFF));
+        maestroLevel('$side TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
       }
     }
 
