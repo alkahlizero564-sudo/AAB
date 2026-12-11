@@ -4,9 +4,10 @@ import 'package:aab/models.dart';
 
 List<Candle> _waves() {
   final closes = [
-    for (var i = 0; i < 20; i++) 100 + i * 0.4,
-    for (var i = 0; i < 12; i++) 108 - i * 0.6,
-    for (var i = 0; i < 14; i++) 100.8 + i * 0.6,
+    for (var i = 0; i < 20; i++) 108 - i * 0.4,
+    for (var i = 0; i < 20; i++) 100.8 + i * 0.6,
+    for (var i = 0; i < 16; i++) 112 - i * 0.7,
+    for (var i = 0; i < 18; i++) 101.8 + i * 0.7,
   ];
   return [
     for (var i = 0; i < closes.length; i++)
