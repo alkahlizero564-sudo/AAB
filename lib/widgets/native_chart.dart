@@ -39,6 +39,7 @@ import '../analysis/z_dots.dart';
 import '../analysis/indicators.dart';
 import '../analysis/rsi_grade.dart';
 import '../analysis/za_indicator.dart' show zaProfileForTimeframe;
+import '../analysis/almaestro.dart';
 import '../models.dart';
 import '../theme.dart';
 
@@ -100,6 +101,7 @@ class ChartLayers {
   bool zz =
       false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
+  bool maestro = false; // المايسترو: Flow Core v8 مع خريطة Entry/SL/TP
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
@@ -158,6 +160,7 @@ class ChartLayers {
         'mtf': mtf,
         'zz': zz,
         'za': za,
+        'maestro': maestro,
         'structureDots': structureDots,
         'rsiGrade7': rsiGrade7,
         'type': type,
@@ -216,6 +219,7 @@ class ChartLayers {
     mtf = b('mtf', mtf);
     zz = b('zz', zz);
     za = b('za', za);
+    maestro = b('maestro', maestro);
     structureDots = b('structureDots', structureDots);
     // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
     rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
@@ -251,7 +255,8 @@ class ChartLayers {
           bool? km,
           bool? dm,
           bool? st,
-          bool? star}) =>
+          bool? star,
+          bool? maestro}) =>
       ChartLayers()
         ..fib = fib
         ..vp = vp
@@ -303,6 +308,7 @@ class ChartLayers {
         ..vote = vote
         ..zz = zz
         ..za = za
+        ..maestro = maestro ?? this.maestro
         ..structureDots = structureDots
         ..rsiGrade7 = rsiGrade7
         ..tz = tz
@@ -3224,6 +3230,35 @@ class _Painter extends CustomPainter {
         tag('TP1', s!.tp1, _up);
         tag('TP2', s!.tp2, _up);
         tag('TP3', s!.tp3, _up);
+      }
+    }
+
+    // ── المايسترو: Flow Core v8 Trade Map مستقل قابل للتشغيل والإيقاف
+    final maestroSignal = L.maestro ? buildAlmaestro(c) : null;
+    if (f == null && maestroSignal != null && maestroSignal.direction != Direction.neutral) {
+      final x0 = math.max(0.0, xOf((n - 1).toDouble()) - barW / 2);
+      if (x0 < w) {
+        final yE = yOf(maestroSignal.entry), yS = yOf(maestroSignal.stopLoss), yT = yOf(maestroSignal.tp3);
+        final buy = maestroSignal.direction == Direction.buy;
+        final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
+        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)), Paint()..color = main.withOpacity(0.10));
+        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)), Paint()..color = _down.withOpacity(0.10));
+        void maestroLevel(String name, double price, Color color, {bool dashed = false}) {
+          if (!inY(price)) return;
+          final y = yOf(price);
+          final pen = Paint()..color = color..strokeWidth = 1.35;
+          if (dashed) {
+            _dashed(canvas, x0, w, y, pen);
+          } else {
+            canvas.drawLine(Offset(x0, y), Offset(w, y), pen);
+          }
+          _txt(canvas, '$name ${sym.fmt(price)}', Offset(w - 102, y - 12), color: Colors.white, size: 9, bg: color.withOpacity(0.85));
+        }
+        maestroLevel('MAIESTRO ENTRY', maestroSignal.entry, const Color(0xFFF4F7F8), dashed: true);
+        maestroLevel('MAIESTRO SL', maestroSignal.stopLoss, _down);
+        maestroLevel('MAIESTRO TP1', maestroSignal.tp1, const Color(0xFF54D8FF));
+        maestroLevel('MAIESTRO TP2', maestroSignal.tp2, const Color(0xFFB78CFF));
+        maestroLevel('MAIESTRO TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
       }
     }
 

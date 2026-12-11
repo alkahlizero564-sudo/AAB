@@ -764,6 +764,15 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.tr = !layers.tr
         ),
         (
+          name: 'المايسترو',
+          emoji: '🎼',
+          desc:
+              'Flow Core v8: خطة تداول داخل الشارت مع ENTRY وSL وTP1 وTP2 وTP3؛ يمكن تشغيله أو إيقافه مستقلًا',
+          health: null,
+          on: layers.maestro,
+          toggle: () => layers.maestro = !layers.maestro
+        ),
+        (
           name: 'TP',
           emoji: '🎯',
           desc:
