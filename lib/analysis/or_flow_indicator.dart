@@ -3,6 +3,13 @@ import 'dart:math' as math;
 import '../models.dart';
 import 'indicators.dart';
 
+double _tanh(double value) {
+  if (value >= 20) return 1;
+  if (value <= -20) return -1;
+  final e = math.exp(2 * value);
+  return (e - 1) / (e + 1);
+}
+
 class OrFlowPoint {
   final double spine;
   final double upper;
@@ -62,7 +69,7 @@ OrFlowResult buildOrFlow(List<Candle> candles) {
       points.add(OrFlowPoint.empty);
       continue;
     }
-    final p = math.tanh(velocity[i] / math.max(a * 0.28, 0.001));
+    final p = _tanh(velocity[i] / math.max(a * 0.28, 0.001));
     final width = a * (1.25 + 0.40 * math.min(1.0, p.abs()));
     final up = spine[i] + width * (1 + math.max(p, 0) * 0.85);
     final dn = spine[i] - width * (1 + math.max(-p, 0) * 0.85);
