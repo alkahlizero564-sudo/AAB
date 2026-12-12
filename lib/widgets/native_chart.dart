@@ -4065,53 +4065,44 @@ class _Painter extends CustomPainter {
     cv.clipRect(Rect.fromLTWH(0, 0, w, h));
     final buy = const Color(0xFF25E3AE);
     final sell = const Color(0xFFFF6982);
+    final neutral = AppColors.muted.withOpacity(0.42);
 
-    // OR Flow River: نهر واحد على جانب الضغط الفعّال بدل عدة أحزمة متداخلة.
+    // OR Flow Ladder: كتل منفصلة بدل النهر أو الحزام المستمر.
     for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
-      final a = result.points[i], b = result.points[i + 1];
-      if (!a.spine.isFinite || !b.spine.isFinite) continue;
-      final aUp = a.pressure >= 0;
-      final bUp = b.pressure >= 0;
-      final aReach = (a.upper - a.spine) * (0.16 + 0.84 * a.pressure.abs());
-      final bReach = (b.upper - b.spine) * (0.16 + 0.84 * b.pressure.abs());
-      final aLowReach = (a.spine - a.lower) * (0.16 + 0.84 * a.pressure.abs());
-      final bLowReach = (b.spine - b.lower) * (0.16 + 0.84 * b.pressure.abs());
-      final color = (aUp && bUp) ? buy : (!aUp && !bUp) ? sell : (aUp ? buy : sell);
-      final topA = aUp ? a.spine + aReach : a.spine;
-      final topB = bUp ? b.spine + bReach : b.spine;
-      final bottomA = aUp ? a.spine : a.spine - aLowReach;
-      final bottomB = bUp ? b.spine : b.spine - bLowReach;
-      final river = Path()
-        ..moveTo(xOf(i.toDouble()), yOf(bottomA))
-        ..lineTo(xOf((i + 1).toDouble()), yOf(bottomB))
-        ..lineTo(xOf((i + 1).toDouble()), yOf(topB))
-        ..lineTo(xOf(i.toDouble()), yOf(topA))
-        ..close();
-      cv.drawPath(river, Paint()..color = color.withOpacity(0.16 + 0.18 * a.pressure.abs()));
-
-      // قلب مضيء داخل النهر يجعل الاتجاه واضحًا حتى عند تصغير الشارت.
-      final coreTopA = aUp ? a.spine + aReach * 0.55 : a.spine;
-      final coreTopB = bUp ? b.spine + bReach * 0.55 : b.spine;
-      final coreBottomA = aUp ? a.spine : a.spine - aLowReach * 0.55;
-      final coreBottomB = bUp ? b.spine : b.spine - bLowReach * 0.55;
-      final core = Path()
-        ..moveTo(xOf(i.toDouble()), yOf(coreBottomA))
-        ..lineTo(xOf((i + 1).toDouble()), yOf(coreBottomB))
-        ..lineTo(xOf((i + 1).toDouble()), yOf(coreTopB))
-        ..lineTo(xOf(i.toDouble()), yOf(coreTopA))
-        ..close();
-      cv.drawPath(core, Paint()..color = color.withOpacity(0.22 + 0.22 * a.pressure.abs()));
+      final point = result.points[i];
+      if (!point.spine.isFinite || !point.upper.isFinite || !point.lower.isFinite) continue;
+      final pressure = point.pressure.clamp(-1.0, 1.0).toDouble();
+      final amount = pressure.abs();
+      final levels = (amount * 4).ceil();
+      if (levels == 0) continue;
+      final isBuy = pressure >= 0;
+      final color = isBuy ? buy : sell;
+      final range = (isBuy ? point.upper - point.spine : point.spine - point.lower) / 4;
+      final width = ((xOf((i + 1).toDouble()) - xOf(i.toDouble())) * 0.72).clamp(3.0, 14.0).toDouble();
+      final left = xOf(i.toDouble()) - width / 2;
+      for (var level = 0; level < levels; level++) {
+        final inner = level * range;
+        final outer = (level + 1) * range;
+        final priceA = isBuy ? point.spine + inner : point.spine - inner;
+        final priceB = isBuy ? point.spine + outer : point.spine - outer;
+        final top = math.min(yOf(priceA), yOf(priceB));
+        final bottom = math.max(yOf(priceA), yOf(priceB));
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTRB(left, top + 0.7, left + width, bottom - 0.7),
+          const Radius.circular(1.6),
+        );
+        cv.drawRRect(rect, Paint()..color = color.withOpacity(0.28 + level * 0.13));
+      }
     }
 
-    // خط التدفق المركزي، يتلون حسب اتجاه الضغط.
+    // محور توازن رفيع يربط السلم بالسعر دون إنشاء قناة مستمرة.
     for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
       final a = result.points[i], b = result.points[i + 1];
       if (!a.spine.isFinite || !b.spine.isFinite) continue;
-      final color = a.pressure >= 0 ? buy : sell;
       cv.drawLine(
         Offset(xOf(i.toDouble()), yOf(a.spine)),
         Offset(xOf((i + 1).toDouble()), yOf(b.spine)),
-        Paint()..color = color..strokeWidth = 2.3..strokeCap = StrokeCap.round,
+        Paint()..color = neutral..strokeWidth = 1.15,
       );
     }
 
@@ -4122,16 +4113,21 @@ class _Painter extends CustomPainter {
       final isBuy = signal.dir > 0;
       final color = isBuy ? buy : sell;
       final y = yOf(isBuy ? point.upper + point.atr * 0.20 : point.lower - point.atr * 0.20);
-      cv.drawCircle(Offset(xOf(signal.i.toDouble()), y), 3.8, Paint()..color = color);
+      final x = xOf(signal.i.toDouble());
+      final marker = Path();
+      if (isBuy) {
+        marker..moveTo(x, y - 5)..lineTo(x - 5, y + 3.5)..lineTo(x + 5, y + 3.5)..close();
+      } else {
+        marker..moveTo(x, y + 5)..lineTo(x - 5, y - 3.5)..lineTo(x + 5, y - 3.5)..close();
+      }
+      cv.drawPath(marker, Paint()..color = color);
+      _txt(cv, isBuy ? 'BUY' : 'SELL', Offset(x + 5, y + (isBuy ? -15 : 5)), color: color, size: 7.5, bold: true, bg: AppColors.bg.withOpacity(0.72));
     }
 
     final last = result.points[math.min(i1, result.points.length - 1)];
-    if (last.pressure.isFinite && last.spine.isFinite) {
-      final isBuy = last.pressure >= 0;
-      final color = isBuy ? buy : sell;
-      final label = isBuy ? 'BUY FLOW' : 'SELL FLOW';
-      final labelY = yOf(last.spine + (isBuy ? (last.upper - last.spine) * 0.58 : -(last.spine - last.lower) * 0.58));
-      _txt(cv, label, Offset(w - 72, labelY.clamp(10.0, h - 12).toDouble()), color: color, size: 8, bold: true, bg: AppColors.bg.withOpacity(0.72));
+    if (last.pressure.isFinite) {
+      final color = last.pressure >= 0 ? buy : sell;
+      _txt(cv, last.pressure >= 0 ? 'BUY LADDER' : 'SELL LADDER', Offset(w - 82, 12), color: color, size: 8, bold: true, bg: AppColors.bg.withOpacity(0.72));
     }
     cv.restore();
   }
@@ -4189,32 +4185,30 @@ class _Painter extends CustomPainter {
       _txt(cv, 'BUY ZONE', Offset(r.left + 5, r.top + 2), color: _up.withOpacity(0.9), size: 7.5, bold: true);
       _txt(cv, 'SELL ZONE', Offset(r.left + 5, r.bottom - 12), color: _down.withOpacity(0.9), size: 7.5, bold: true);
       final pressure = [for (final point in result.points) point.pressure];
-      final buyArea = Path();
-      final sellArea = Path();
-      var buyStarted = false;
-      var sellStarted = false;
-      for (var i = i0; i <= i1; i++) {
-        if (i >= pressure.length || !pressure[i].isFinite) { buyStarted = false; sellStarted = false; continue; }
-        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
-        final area = pressure[i] >= 0 ? buyArea : sellArea;
-        final started = pressure[i] >= 0 ? buyStarted : sellStarted;
-        if (!started) { area.moveTo(point.dx, zero); area.lineTo(point.dx, point.dy); }
-        else { area.lineTo(point.dx, point.dy); }
-        if (pressure[i] >= 0) buyStarted = true; else sellStarted = true;
-      }
-      if (buyStarted) { buyArea.lineTo(xOf(i1.toDouble()), zero); buyArea.close(); }
-      if (sellStarted) { sellArea.lineTo(xOf(i1.toDouble()), zero); sellArea.close(); }
       final lastPressure = i1 < pressure.length ? pressure[i1] : double.nan;
-      cv.drawPath(buyArea, Paint()..color = _up.withOpacity(0.20));
-      cv.drawPath(sellArea, Paint()..color = _down.withOpacity(0.20));
-      final linePath = Path();
-      var open = false;
-      for (var i = i0; i <= i1; i++) {
-        if (i >= pressure.length || !pressure[i].isFinite) { open = false; continue; }
-        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
-        if (open) linePath.lineTo(point.dx, point.dy); else { linePath.moveTo(point.dx, point.dy); open = true; }
+      final columnWidth = (barW * 0.66).clamp(2.0, 12.0).toDouble();
+      for (var i = i0; i <= i1 && i < pressure.length; i++) {
+        if (!pressure[i].isFinite) continue;
+        final value = pressure[i].clamp(-1.0, 1.0).toDouble();
+        final top = math.min(zero, y(value));
+        final bottom = math.max(zero, y(value));
+        final color = value >= 0 ? _up : _down;
+        final column = RRect.fromRectAndRadius(
+          Rect.fromLTRB(xOf(i.toDouble()) - columnWidth / 2, top, xOf(i.toDouble()) + columnWidth / 2, bottom),
+          const Radius.circular(1.5),
+        );
+        cv.drawRRect(column, Paint()..color = color.withOpacity(0.28 + value.abs() * 0.34));
       }
-      cv.drawPath(linePath, stroke(lastPressure.isFinite && lastPressure >= 0 ? _up : _down, 1.9));
+      final pressurePath = Path();
+      var pressureOpen = false;
+      for (var i = i0; i <= i1; i++) {
+        if (i >= pressure.length || !pressure[i].isFinite) { pressureOpen = false; continue; }
+        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
+        if (pressureOpen) pressurePath.lineTo(point.dx, point.dy);
+        else { pressurePath.moveTo(point.dx, point.dy); pressureOpen = true; }
+      }
+      cv.drawPath(pressurePath, stroke(lastPressure.isFinite && lastPressure >= 0 ? _up : _down, 1.25));
+      _txt(cv, 'FLOW LADDER', Offset(r.right - 70, r.top + 2), color: lastPressure.isFinite && lastPressure >= 0 ? _up : _down, size: 7.5, bold: true);
       for (final signal in result.signals) {
         if (signal.i < i0 || signal.i > i1 || signal.i >= pressure.length || !pressure[signal.i].isFinite) continue;
         final buy = signal.dir > 0;
