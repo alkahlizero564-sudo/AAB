@@ -3265,7 +3265,6 @@ class _Painter extends CustomPainter {
       final visualSlow = ema(closes, 34);
       final visualAtr = atr(c, 14);
       final upper = Path(), lower = Path();
-      var latestScore = 0.0;
       var latestRedPrice = double.nan;
       var latestGreenPrice = double.nan;
       var started = false;
@@ -3288,7 +3287,6 @@ class _Painter extends CustomPainter {
         final score = (0.5 * pressure + 0.35 * trend + 0.15 * candlePressure)
             .clamp(-1.0, 1.0)
             .toDouble();
-        latestScore = score;
         // قوة المعادلة توسع الممر، واتجاهها يميل الخطين دون إضافة خط ثالث.
         final confidence = score.abs();
         final gap = a * (0.24 + confidence * 0.22);
@@ -3323,8 +3321,10 @@ class _Painter extends CustomPainter {
       final badgeX = (lastX - 10).clamp(8.0, w - 92.0).toDouble();
       final signalLinePrice = buy ? latestGreenPrice : latestRedPrice;
       final badgeY = (yOf(signalLinePrice) - 18).clamp(4.0, h - 24.0).toDouble();
-      final flowValue = (latestScore * 100).round();
-      _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  FLOW ${flowValue >= 0 ? '+' : ''}$flowValue', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
+      // قيمة البطاقة هي Flow لحظة فتح الخطة المثبتة، لا قراءة الشمعة الحالية؛
+      // حتى لا تظهر SELL مع FLOW موجب أو BUY مع FLOW سالب.
+      final planFlow = maestroSignal.score.round();
+      _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  PLAN ${planFlow >= 0 ? '+' : ''}$planFlow', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
 
       // مستويات الخطة ثابتة عند آخر إشارة، بينما الخطان والممر يتحركان بصرياً.
       final planX = math.max(0.0, lastX - barW * 18);
