@@ -4063,48 +4063,87 @@ class _Painter extends CustomPainter {
   ) {
     cv.save();
     cv.clipRect(Rect.fromLTWH(0, 0, w, h));
-    final bands = <(double, double)>[
-      (1.0, 0.10),
-      (0.76, 0.14),
-      (0.52, 0.20),
-      (0.30, 0.28),
-    ];
-    for (final (fraction, opacity) in bands) {
-      for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
-        final a = result.points[i], b = result.points[i + 1];
-        if (!a.upper.isFinite || !a.lower.isFinite || !b.upper.isFinite || !b.lower.isFinite) continue;
-        final color = a.pressure >= 0 ? const Color(0xFF18D6A3) : const Color(0xFFFF5E78);
-        final upA = a.spine + (a.upper - a.spine) * fraction;
-        final dnA = a.spine - (a.spine - a.lower) * fraction;
-        final upB = b.spine + (b.upper - b.spine) * fraction;
-        final dnB = b.spine - (b.spine - b.lower) * fraction;
-        final path = Path()
-          ..moveTo(xOf(i.toDouble()), yOf(dnA))
-          ..lineTo(xOf((i + 1).toDouble()), yOf(dnB))
-          ..lineTo(xOf((i + 1).toDouble()), yOf(upB))
-          ..lineTo(xOf(i.toDouble()), yOf(upA))
-          ..close();
-        cv.drawPath(path, Paint()..color = color.withOpacity(opacity));
-      }
-    }
+    final buy = const Color(0xFF25E3AE);
+    final sell = const Color(0xFFFF6982);
+
+    // OR Flow River: نهر واحد على جانب الضغط الفعّال بدل عدة أحزمة متداخلة.
     for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
       final a = result.points[i], b = result.points[i + 1];
       if (!a.spine.isFinite || !b.spine.isFinite) continue;
-      final color = a.pressure >= 0 ? const Color(0xFF25E3AE) : const Color(0xFFFF6982);
+      final aUp = a.pressure >= 0;
+      final bUp = b.pressure >= 0;
+      final aReach = (a.upper - a.spine) * (0.16 + 0.84 * a.pressure.abs());
+      final bReach = (b.upper - b.spine) * (0.16 + 0.84 * b.pressure.abs());
+      final aLowReach = (a.spine - a.lower) * (0.16 + 0.84 * a.pressure.abs());
+      final bLowReach = (b.spine - b.lower) * (0.16 + 0.84 * b.pressure.abs());
+      final color = (aUp && bUp) ? buy : (!aUp && !bUp) ? sell : (aUp ? buy : sell);
+      final topA = aUp ? a.spine + aReach : a.spine;
+      final topB = bUp ? b.spine + bReach : b.spine;
+      final bottomA = aUp ? a.spine : a.spine - aLowReach;
+      final bottomB = bUp ? b.spine : b.spine - bLowReach;
+      final river = Path()
+        ..moveTo(xOf(i.toDouble()), yOf(bottomA))
+        ..lineTo(xOf((i + 1).toDouble()), yOf(bottomB))
+        ..lineTo(xOf((i + 1).toDouble()), yOf(topB))
+        ..lineTo(xOf(i.toDouble()), yOf(topA))
+        ..close();
+      cv.drawPath(river, Paint()..color = color.withOpacity(0.16 + 0.18 * a.pressure.abs()));
+
+      // قلب مضيء داخل النهر يجعل الاتجاه واضحًا حتى عند تصغير الشارت.
+      final coreTopA = aUp ? a.spine + aReach * 0.55 : a.spine;
+      final coreTopB = bUp ? b.spine + bReach * 0.55 : b.spine;
+      final coreBottomA = aUp ? a.spine : a.spine - aLowReach * 0.55;
+      final coreBottomB = bUp ? b.spine : b.spine - bLowReach * 0.55;
+      final core = Path()
+        ..moveTo(xOf(i.toDouble()), yOf(coreBottomA))
+        ..lineTo(xOf((i + 1).toDouble()), yOf(coreBottomB))
+        ..lineTo(xOf((i + 1).toDouble()), yOf(coreTopB))
+        ..lineTo(xOf(i.toDouble()), yOf(coreTopA))
+        ..close();
+      cv.drawPath(core, Paint()..color = color.withOpacity(0.22 + 0.22 * a.pressure.abs()));
+    }
+
+    // خط التدفق المركزي، يتلون حسب اتجاه الضغط.
+    for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
+      final a = result.points[i], b = result.points[i + 1];
+      if (!a.spine.isFinite || !b.spine.isFinite) continue;
+      final color = a.pressure >= 0 ? buy : sell;
       cv.drawLine(
         Offset(xOf(i.toDouble()), yOf(a.spine)),
         Offset(xOf((i + 1).toDouble()), yOf(b.spine)),
-        Paint()..color = color.withOpacity(0.95)..strokeWidth = 1.8,
+        Paint()..color = color..strokeWidth = 2.3..strokeCap = StrokeCap.round,
       );
     }
+
+    // جزيئات صغيرة تتحرك داخل النهر، وكثافتها مرتبطة بقوة الضغط.
+    for (var i = math.max(i0, 1); i <= i1 && i < result.points.length; i += 2) {
+      final point = result.points[i];
+      if (!point.spine.isFinite || !point.pressure.isFinite) continue;
+      final amount = point.pressure.abs();
+      if (amount < 0.12) continue;
+      final color = point.pressure >= 0 ? buy : sell;
+      final distance = (point.upper - point.spine).abs() * (0.24 + 0.52 * amount);
+      final y = yOf(point.spine + (point.pressure >= 0 ? distance : -distance));
+      cv.drawCircle(Offset(xOf(i.toDouble()), y), 1.5 + amount * 1.7, Paint()..color = color.withOpacity(0.55));
+    }
+
     for (final signal in result.signals) {
       if (signal.i < i0 || signal.i > i1 || signal.i >= result.points.length) continue;
       final point = result.points[signal.i];
       if (!point.atr.isFinite) continue;
-      final buy = signal.dir > 0;
-      final color = buy ? const Color(0xFF25E3AE) : const Color(0xFFFF6982);
-      final y = yOf(buy ? point.lower - point.atr * 0.18 : point.upper + point.atr * 0.18);
-      cv.drawCircle(Offset(xOf(signal.i.toDouble()), y), 3.3, Paint()..color = color);
+      final isBuy = signal.dir > 0;
+      final color = isBuy ? buy : sell;
+      final y = yOf(isBuy ? point.upper + point.atr * 0.20 : point.lower - point.atr * 0.20);
+      cv.drawCircle(Offset(xOf(signal.i.toDouble()), y), 3.8, Paint()..color = color);
+    }
+
+    final last = result.points[math.min(i1, result.points.length - 1)];
+    if (last.pressure.isFinite && last.spine.isFinite) {
+      final isBuy = last.pressure >= 0;
+      final color = isBuy ? buy : sell;
+      final label = isBuy ? 'BUY FLOW' : 'SELL FLOW';
+      final labelY = yOf(last.spine + (isBuy ? (last.upper - last.spine) * 0.58 : -(last.spine - last.lower) * 0.58));
+      _txt(cv, label, Offset(w - 72, labelY.clamp(10.0, h - 12).toDouble()), color: color, size: 8, bold: true, bg: AppColors.bg.withOpacity(0.72));
     }
     cv.restore();
   }
@@ -4151,21 +4190,35 @@ class _Painter extends CustomPainter {
       final result = orFlow!;
       double y(double value) => r.center.dy - (r.height / 2 - 8) * value.clamp(-1.0, 1.0).toDouble();
       final zero = y(0);
-      cv.drawRect(Rect.fromLTRB(r.left, y(1), r.right, zero), Paint()..color = _up.withOpacity(0.035));
-      cv.drawRect(Rect.fromLTRB(r.left, zero, r.right, y(-1)), Paint()..color = _down.withOpacity(0.035));
+      final buyThreshold = y(0.52);
+      final sellThreshold = y(-0.52);
+      cv.drawRect(Rect.fromLTRB(r.left, y(1), r.right, buyThreshold), Paint()..color = _up.withOpacity(0.075));
+      cv.drawRect(Rect.fromLTRB(r.left, buyThreshold, r.right, sellThreshold), Paint()..color = AppColors.muted.withOpacity(0.025));
+      cv.drawRect(Rect.fromLTRB(r.left, sellThreshold, r.right, y(-1)), Paint()..color = _down.withOpacity(0.075));
       _dashed(cv, r.left, r.right, zero, gp, dash: 3, gap: 4);
+      _dashed(cv, r.left, r.right, buyThreshold, Paint()..color = _up.withOpacity(0.45), dash: 5, gap: 5);
+      _dashed(cv, r.left, r.right, sellThreshold, Paint()..color = _down.withOpacity(0.45), dash: 5, gap: 5);
+      _txt(cv, 'BUY ZONE', Offset(r.left + 5, r.top + 2), color: _up.withOpacity(0.9), size: 7.5, bold: true);
+      _txt(cv, 'SELL ZONE', Offset(r.left + 5, r.bottom - 12), color: _down.withOpacity(0.9), size: 7.5, bold: true);
       final pressure = [for (final point in result.points) point.pressure];
-      final area = Path();
-      var started = false;
+      final buyArea = Path();
+      final sellArea = Path();
+      var buyStarted = false;
+      var sellStarted = false;
       for (var i = i0; i <= i1; i++) {
-        if (i >= pressure.length || !pressure[i].isFinite) { started = false; continue; }
+        if (i >= pressure.length || !pressure[i].isFinite) { buyStarted = false; sellStarted = false; continue; }
         final point = Offset(xOf(i.toDouble()), y(pressure[i]));
-        if (!started) { area.moveTo(point.dx, zero); area.lineTo(point.dx, point.dy); started = true; }
+        final area = pressure[i] >= 0 ? buyArea : sellArea;
+        final started = pressure[i] >= 0 ? buyStarted : sellStarted;
+        if (!started) { area.moveTo(point.dx, zero); area.lineTo(point.dx, point.dy); }
         else { area.lineTo(point.dx, point.dy); }
+        if (pressure[i] >= 0) buyStarted = true; else sellStarted = true;
       }
-      if (started) { area.lineTo(xOf(i1.toDouble()), zero); area.close(); }
+      if (buyStarted) { buyArea.lineTo(xOf(i1.toDouble()), zero); buyArea.close(); }
+      if (sellStarted) { sellArea.lineTo(xOf(i1.toDouble()), zero); sellArea.close(); }
       final lastPressure = i1 < pressure.length ? pressure[i1] : double.nan;
-      cv.drawPath(area, Paint()..color = (lastPressure.isFinite && lastPressure >= 0 ? _up : _down).withOpacity(0.18));
+      cv.drawPath(buyArea, Paint()..color = _up.withOpacity(0.20));
+      cv.drawPath(sellArea, Paint()..color = _down.withOpacity(0.20));
       final linePath = Path();
       var open = false;
       for (var i = i0; i <= i1; i++) {
@@ -4173,7 +4226,7 @@ class _Painter extends CustomPainter {
         final point = Offset(xOf(i.toDouble()), y(pressure[i]));
         if (open) linePath.lineTo(point.dx, point.dy); else { linePath.moveTo(point.dx, point.dy); open = true; }
       }
-      cv.drawPath(linePath, stroke(const Color(0xFF35E6B6), 1.7));
+      cv.drawPath(linePath, stroke(lastPressure.isFinite && lastPressure >= 0 ? _up : _down, 1.9));
       for (final signal in result.signals) {
         if (signal.i < i0 || signal.i > i1 || signal.i >= pressure.length || !pressure[signal.i].isFinite) continue;
         final buy = signal.dir > 0;
