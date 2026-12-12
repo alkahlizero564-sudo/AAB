@@ -3265,8 +3265,6 @@ class _Painter extends CustomPainter {
       final visualSlow = ema(closes, 34);
       final visualAtr = atr(c, 14);
       final upper = Path(), lower = Path();
-      var latestRedPrice = double.nan;
-      var latestGreenPrice = double.nan;
       var started = false;
       for (var i = math.max(0, i0); i <= i1; i++) {
         final a = visualAtr[i];
@@ -3293,8 +3291,6 @@ class _Painter extends CustomPainter {
         final bias = score * a * 0.10;
         final redPrice = visualFast[i] + gap - bias;
         final greenPrice = visualFast[i] - gap - bias;
-        latestRedPrice = redPrice;
-        latestGreenPrice = greenPrice;
         final x = xOf(i.toDouble());
         final redPoint = Offset(x, yOf(redPrice));
         final greenPoint = Offset(x, yOf(greenPrice));
@@ -3317,14 +3313,18 @@ class _Painter extends CustomPainter {
       final buy = maestroSignal.direction == Direction.buy;
       final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
       final side = buy ? 'BUY' : 'SELL';
-      final lastX = xOf((n - 1).toDouble());
-      final badgeX = (lastX - 10).clamp(8.0, w - 92.0).toDouble();
-      final signalLinePrice = buy ? latestGreenPrice : latestRedPrice;
-      final badgeY = (yOf(signalLinePrice) - 18).clamp(4.0, h - 24.0).toDouble();
       // قيمة البطاقة هي Flow لحظة فتح الخطة المثبتة، لا قراءة الشمعة الحالية؛
       // حتى لا تظهر SELL مع FLOW موجب أو BUY مع FLOW سالب.
       final planFlow = maestroSignal.score.round();
-      _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  PLAN ${planFlow >= 0 ? '+' : ''}$planFlow', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
+      // موضع البطاقة هو شمعة إنشاء الخطة نفسها، وليس آخر شمعة.
+      final signalIndex = _idxOf(maestroSignal.time.millisecondsSinceEpoch ~/ 1000);
+      if (signalIndex >= i0 && signalIndex <= i1) {
+        final signalX = xOf(signalIndex.toDouble());
+        final badgeX = (signalX - 56).clamp(8.0, w - 132.0).toDouble();
+        final candleY = buy ? yOf(c[signalIndex].low) + 8 : yOf(c[signalIndex].high) - 24;
+        final badgeY = candleY.clamp(4.0, h - 24.0).toDouble();
+        _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  PLAN ${planFlow >= 0 ? '+' : ''}$planFlow', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
+      }
 
       // مستويات الخطة ثابتة عند آخر إشارة، بينما الخطان والممر يتحركان بصرياً.
       final planX = math.max(0.0, lastX - barW * 18);
