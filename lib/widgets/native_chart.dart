@@ -4115,18 +4115,6 @@ class _Painter extends CustomPainter {
       );
     }
 
-    // جزيئات صغيرة تتحرك داخل النهر، وكثافتها مرتبطة بقوة الضغط.
-    for (var i = math.max(i0, 1); i <= i1 && i < result.points.length; i += 2) {
-      final point = result.points[i];
-      if (!point.spine.isFinite || !point.pressure.isFinite) continue;
-      final amount = point.pressure.abs();
-      if (amount < 0.12) continue;
-      final color = point.pressure >= 0 ? buy : sell;
-      final distance = (point.upper - point.spine).abs() * (0.24 + 0.52 * amount);
-      final y = yOf(point.spine + (point.pressure >= 0 ? distance : -distance));
-      cv.drawCircle(Offset(xOf(i.toDouble()), y), 1.5 + amount * 1.7, Paint()..color = color.withOpacity(0.55));
-    }
-
     for (final signal in result.signals) {
       if (signal.i < i0 || signal.i > i1 || signal.i >= result.points.length) continue;
       final point = result.points[signal.i];
@@ -4231,15 +4219,29 @@ class _Painter extends CustomPainter {
         if (signal.i < i0 || signal.i > i1 || signal.i >= pressure.length || !pressure[signal.i].isFinite) continue;
         final buy = signal.dir > 0;
         final color = buy ? _up : _down;
-        final point = Offset(xOf(signal.i.toDouble()), y(pressure[signal.i]));
+        final curvePoint = Offset(xOf(signal.i.toDouble()), y(pressure[signal.i]));
+        // حسب القراءة البصرية المطلوبة: BUY أسفل المنحنى وSELL أعلاه.
+        final signalY = (curvePoint.dy + (buy ? 13 : -13))
+            .clamp(r.top + 6, r.bottom - 6)
+            .toDouble();
+        final point = Offset(curvePoint.dx, signalY);
         final marker = Path();
         if (buy) {
-          marker..moveTo(point.dx, point.dy - 5)..lineTo(point.dx - 4.5, point.dy + 3.5)..lineTo(point.dx + 4.5, point.dy + 3.5)..close();
+          marker..moveTo(point.dx, point.dy - 4.5)
+            ..lineTo(point.dx - 4.5, point.dy + 4)
+            ..lineTo(point.dx + 4.5, point.dy + 4)
+            ..close();
         } else {
-          marker..moveTo(point.dx, point.dy + 5)..lineTo(point.dx - 4.5, point.dy - 3.5)..lineTo(point.dx + 4.5, point.dy - 3.5)..close();
+          marker..moveTo(point.dx, point.dy + 4.5)
+            ..lineTo(point.dx - 4.5, point.dy - 4)
+            ..lineTo(point.dx + 4.5, point.dy - 4)
+            ..close();
         }
         cv.drawPath(marker, Paint()..color = color);
-        _txt(cv, buy ? 'BUY' : 'SELL', Offset(point.dx + 4, buy ? point.dy - 17 : point.dy + 6), color: color, size: 7.5, bold: true);
+        final textY = (buy ? point.dy + 5 : point.dy - 14)
+            .clamp(r.top + 1, r.bottom - 10)
+            .toDouble();
+        _txt(cv, buy ? 'BUY' : 'SELL', Offset(point.dx + 4, textY), color: color, size: 7.5, bold: true);
       }
       label = 'OR Flow pressure  ${lastPressure.isFinite ? lastPressure.toStringAsFixed(2) : '-'}';
       cv.restore();
