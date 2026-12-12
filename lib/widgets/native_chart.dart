@@ -4182,8 +4182,9 @@ class _Painter extends CustomPainter {
       _dashed(cv, r.left, r.right, zero, gp, dash: 3, gap: 4);
       _dashed(cv, r.left, r.right, buyThreshold, Paint()..color = _up.withOpacity(0.45), dash: 5, gap: 5);
       _dashed(cv, r.left, r.right, sellThreshold, Paint()..color = _down.withOpacity(0.45), dash: 5, gap: 5);
-      _txt(cv, 'BUY ZONE', Offset(r.left + 5, r.top + 2), color: _up.withOpacity(0.9), size: 7.5, bold: true);
-      _txt(cv, 'SELL ZONE', Offset(r.left + 5, r.bottom - 12), color: _down.withOpacity(0.9), size: 7.5, bold: true);
+      _txt(cv, 'BUY PRESSURE', Offset(r.left + 5, r.top + 2), color: _up.withOpacity(0.95), size: 7.5, bold: true);
+      _txt(cv, 'SELL PRESSURE', Offset(r.left + 5, r.bottom - 12), color: _down.withOpacity(0.95), size: 7.5, bold: true);
+      _txt(cv, 'NEUTRAL', Offset(r.left + 5, zero - 5), color: AppColors.muted.withOpacity(0.75), size: 6.5, bold: true);
       final pressure = [for (final point in result.points) point.pressure];
       final lastPressure = i1 < pressure.length ? pressure[i1] : double.nan;
       final columnWidth = (barW * 0.66).clamp(2.0, 12.0).toDouble();
@@ -4199,16 +4200,11 @@ class _Painter extends CustomPainter {
         );
         cv.drawRRect(column, Paint()..color = color.withOpacity(0.28 + value.abs() * 0.34));
       }
-      final pressurePath = Path();
-      var pressureOpen = false;
-      for (var i = i0; i <= i1; i++) {
-        if (i >= pressure.length || !pressure[i].isFinite) { pressureOpen = false; continue; }
-        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
-        if (pressureOpen) pressurePath.lineTo(point.dx, point.dy);
-        else { pressurePath.moveTo(point.dx, point.dy); pressureOpen = true; }
-      }
-      cv.drawPath(pressurePath, stroke(lastPressure.isFinite && lastPressure >= 0 ? _up : _down, 1.25));
-      _txt(cv, 'FLOW LADDER', Offset(r.right - 70, r.top + 2), color: lastPressure.isFinite && lastPressure >= 0 ? _up : _down, size: 7.5, bold: true);
+      final stateColor = lastPressure.isFinite && lastPressure >= 0 ? _up : _down;
+      final stateText = lastPressure.isFinite && lastPressure >= 0
+          ? 'BUY  ${lastPressure.toStringAsFixed(2)}'
+          : 'SELL ${lastPressure.isFinite ? lastPressure.toStringAsFixed(2) : '-'}';
+      _txt(cv, stateText, Offset(r.right - 62, r.top + 2), color: stateColor, size: 7.5, bold: true, bg: AppColors.bg.withOpacity(0.72));
       for (final signal in result.signals) {
         if (signal.i < i0 || signal.i > i1 || signal.i >= pressure.length || !pressure[signal.i].isFinite) continue;
         final buy = signal.dir > 0;
