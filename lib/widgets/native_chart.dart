@@ -3254,8 +3254,16 @@ class _Painter extends CustomPainter {
           bold: true,
           bg: main.withOpacity(0.88),
         );
-        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)), Paint()..color = main.withOpacity(0.10));
-        canvas.drawRect(Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)), Paint()..color = _down.withOpacity(0.10));
+        // خريطة الصفقة: منطقة ربح خضراء من الدخول إلى TP3،
+        // ومنطقة مخاطرة حمراء من الدخول إلى SL، مثل أدوات الرسم الاحترافية.
+        canvas.drawRect(
+          Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
+          Paint()..color = main.withOpacity(0.18),
+        );
+        canvas.drawRect(
+          Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
+          Paint()..color = _down.withOpacity(0.16),
+        );
         void maestroLevel(String name, double price, Color color, {bool dashed = false}) {
           if (!inY(price)) return;
           final y = yOf(price);
@@ -3269,8 +3277,7 @@ class _Painter extends CustomPainter {
         }
         maestroLevel('$side ENTRY', maestroSignal.entry, const Color(0xFFF4F7F8), dashed: true);
         maestroLevel('$side SL', maestroSignal.stopLoss, _down);
-        maestroLevel('$side TP1', maestroSignal.tp1, const Color(0xFF54D8FF));
-        maestroLevel('$side TP2', maestroSignal.tp2, const Color(0xFFB78CFF));
+        // نعرض TP3 كحد نهائي للمنطقة فقط، ونزيل خطوط TP1 وTP2 من الخريطة.
         maestroLevel('$side TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
       }
     }
