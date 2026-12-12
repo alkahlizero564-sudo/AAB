@@ -1146,6 +1146,7 @@ class _ChartScreenState extends State<ChartScreen> {
             Icons.emoji_events_rounded,
             [
               'OR',
+              'OR Flow',
               'FL',
               'EPRO',
               'PO',
