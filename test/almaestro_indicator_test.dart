@@ -24,10 +24,25 @@ List<Candle> _trend({required bool up, int count = 120}) {
   ];
 }
 
+List<Candle> _flat({int count = 120}) => [
+      for (var i = 0; i < count; i++)
+        Candle(
+          DateTime.utc(2025, 1, 1).add(Duration(minutes: i * 15)),
+          100,
+          100.1,
+          99.9,
+          100,
+          1000,
+        ),
+    ];
+
 void _expectPlanGeometry(TradeSignal signal, Direction direction) {
   expect(signal.direction, direction);
   expect(signal.atr, greaterThan(0));
   expect(signal.entry, closeTo(signal.price, 1e-9));
+  final risk = (signal.entry - signal.stopLoss).abs();
+  expect(risk, closeTo(2.8 * signal.atr, 1e-9));
+  expect((signal.tp3 - signal.entry).abs(), closeTo(2.5 * risk, 1e-9));
   if (direction == Direction.buy) {
     expect(signal.stopLoss, lessThan(signal.entry));
     expect(signal.tp1, greaterThan(signal.entry));
@@ -44,6 +59,10 @@ void _expectPlanGeometry(TradeSignal signal, Direction direction) {
 void main() {
   test('Al-Maestro requires enough candles for its EMA/ATR plan', () {
     expect(buildAlmaestro(_trend(up: true, count: 59)), isNull);
+  });
+
+  test('Al-Maestro returns WAIT instead of forcing a fallback direction', () {
+    expect(buildAlmaestro(_flat()), isNull);
   });
 
   test('Al-Maestro creates a bullish plan with ordered risk levels', () {

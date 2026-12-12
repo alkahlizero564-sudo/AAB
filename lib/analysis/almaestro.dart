@@ -2,7 +2,13 @@ import '../models.dart';
 import 'indicators.dart';
 
 /// نتيجة المايسترو: Flow Core v8 مع تثبيت آخر خطة تداول.
-TradeSignal? buildAlmaestro(List<Candle> c) {
+TradeSignal? buildAlmaestro(
+  List<Candle> c, {
+  double stopAtrMultiplier = 2.8,
+  double tp1R = 1.0,
+  double tp2R = 2.0,
+  double tp3R = 2.5,
+}) {
   if (c.length < 60) return null;
   final closes = c.map((x) => x.close).toList();
   final fast = ema(closes, 8), slow = ema(closes, 34), av = atr(c, 14);
@@ -33,16 +39,16 @@ TradeSignal? buildAlmaestro(List<Candle> c) {
     final dir = score >= 0.18 ? Direction.buy : Direction.sell;
     final sign = dir == Direction.buy ? 1.0 : -1.0;
     final entry = c[i].close;
-    final risk = 1.2 * a;
+    final risk = stopAtrMultiplier * a;
     return TradeSignal(
       direction: dir,
       score: score * 100,
       price: entry,
       entry: entry,
       stopLoss: entry - sign * risk,
-      tp1: entry + sign * risk,
-      tp2: entry + sign * 2 * risk,
-      tp3: entry + sign * 3 * risk,
+      tp1: entry + sign * tp1R * risk,
+      tp2: entry + sign * tp2R * risk,
+      tp3: entry + sign * tp3R * risk,
       atr: a,
       votes: const [],
       patterns: const [],
@@ -78,12 +84,6 @@ TradeSignal? buildAlmaestro(List<Candle> c) {
     }
   }
 
-  if (active != null) return active;
-
-  // إذا لم توجد صفقة مكتملة الشروط، نعرض خطة سياقية ثابتة مبنية على آخر شمعة.
-  final i = c.length - 1;
-  final (score, trend, a) = metric(i);
-  if (!a.isFinite || a <= 0) return null;
-  final fallbackScore = score == 0 ? (trend >= 0 ? 0.18 : -0.18) : score;
-  return makePlan(i, fallbackScore, trend, a);
+  // لا نفرض BUY/SELL عند غياب إشارة مكتملة؛ الحالة الصحيحة هنا WAIT.
+  return active;
 }
