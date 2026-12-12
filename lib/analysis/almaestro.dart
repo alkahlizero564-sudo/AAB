@@ -61,7 +61,14 @@ TradeSignal? buildAlmaestro(List<Candle> c) {
       final hitStop = buy ? c[i].low <= active.stopLoss : c[i].high >= active.stopLoss;
       final hitFinalTarget = buy ? c[i].high >= active.tp3 : c[i].low <= active.tp3;
       // لا نعكس الخطة أثناء الصفقة؛ نغلقها فقط عند الوقف أو الهدف النهائي.
-      if (hitStop || hitFinalTarget) active = null;
+      if (!hitStop && !hitFinalTarget) {
+        // وجود خطة مفتوحة يمنع تماماً فحص أو إنشاء إشارة معاكسة.
+        continue;
+      }
+      // أُغلقت الخطة في هذه الشمعة. لا نفتح صفقة جديدة من نفس الشمعة؛
+      // حتى لا تظهر انعكاسة فورية قبل أن تبدأ شمعة جديدة.
+      active = null;
+      continue;
     }
     if (active == null) {
       final (score, trend, a) = metric(i);
