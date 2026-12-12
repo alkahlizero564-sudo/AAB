@@ -3323,10 +3323,11 @@ class _Painter extends CustomPainter {
         final badgeX = (signalX - 56).clamp(8.0, w - 132.0).toDouble();
         final candleY = buy ? yOf(c[signalIndex].low) + 8 : yOf(c[signalIndex].high) - 24;
         final badgeY = candleY.clamp(4.0, h - 24.0).toDouble();
-        _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  PLAN ${planFlow >= 0 ? '+' : ''}$planFlow', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
+      _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  PLAN ${planFlow >= 0 ? '+' : ''}$planFlow', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
       }
 
       // مستويات الخطة ثابتة عند آخر إشارة، بينما الخطان والممر يتحركان بصرياً.
+      final lastX = xOf((n - 1).toDouble());
       final planX = math.max(0.0, lastX - barW * 18);
       void planLevel(String name, double price, Color color, {bool dashed = true}) {
         if (!price.isFinite || !inY(price)) return;
