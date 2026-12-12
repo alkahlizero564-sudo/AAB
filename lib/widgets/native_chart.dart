@@ -3256,53 +3256,94 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // ── المايسترو: Flow Core v8 Trade Map مستقل قابل للتشغيل والإيقاف
+    // ── المايسترو: ممر بصري متحرك مبني من نفس EMA8/EMA34/ATR14 في Flow Core v8.
+    // هذا تغيير عرض فقط؛ لا يغيّر buildAlmaestro أو شروط الإشارة أو تثبيت الصفقة.
     final maestroSignal = L.maestro ? buildAlmaestro(c) : null;
     if (maestroSignal != null && maestroSignal.direction != Direction.neutral) {
-      final x0 = math.max(0.0, xOf((n - 1).toDouble()) - barW / 2);
-      if (x0 < w) {
-        final yE = yOf(maestroSignal.entry), yS = yOf(maestroSignal.stopLoss), yT = yOf(maestroSignal.tp3);
-        final buy = maestroSignal.direction == Direction.buy;
-        final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
-        final side = buy ? 'BUY' : 'SELL';
-        // بطاقة الاتجاه تُرسم داخل منطقة الخطة قرب الدخول، لا في أعلى الشارت؛
-        // حتى تبقى BUY/SELL مرتبطة بصرياً بالصفقة الحالية.
-        final directionY = (yE - 20).clamp(4.0, h - 24.0).toDouble();
-        _txt(
-          canvas,
-          buy ? 'BUY — شراء' : 'SELL — بيع',
-          Offset(x0 + 8, directionY),
-          color: Colors.white,
-          size: 11,
-          bold: true,
-          bg: main.withOpacity(0.88),
-        );
-        // خريطة الصفقة: منطقة ربح خضراء من الدخول إلى TP3،
-        // ومنطقة مخاطرة حمراء من الدخول إلى SL، مثل أدوات الرسم الاحترافية.
-        canvas.drawRect(
-          Rect.fromLTRB(x0, math.min(yE, yT), w, math.max(yE, yT)),
-          Paint()..color = main.withOpacity(0.18),
-        );
-        canvas.drawRect(
-          Rect.fromLTRB(x0, math.min(yE, yS), w, math.max(yE, yS)),
-          Paint()..color = _down.withOpacity(0.16),
-        );
-        void maestroLevel(String name, double price, Color color, {bool dashed = false}) {
-          if (!inY(price)) return;
-          final y = yOf(price);
-          final pen = Paint()..color = color..strokeWidth = 1.35;
-          if (dashed) {
-            _dashed(canvas, x0, w, y, pen);
-          } else {
-            canvas.drawLine(Offset(x0, y), Offset(w, y), pen);
-          }
-          _txt(canvas, '$name ${sym.fmt(price)}', Offset(w - 102, y - 12), color: Colors.white, size: 9, bg: color.withOpacity(0.85));
+      final closes = c.map((x) => x.close).toList();
+      final visualFast = ema(closes, 8);
+      final visualSlow = ema(closes, 34);
+      final visualAtr = atr(c, 14);
+      final upper = Path(), lower = Path();
+      var latestScore = 0.0;
+      var latestRedPrice = double.nan;
+      var latestGreenPrice = double.nan;
+      var started = false;
+      for (var i = math.max(0, i0); i <= i1; i++) {
+        final a = visualAtr[i];
+        if (!a.isFinite || a <= 0 || visualFast[i].isNaN || visualSlow[i].isNaN) continue;
+        // نفس مكونات Flow Core v8 المستخدمة في buildAlmaestro، للعرض فقط.
+        final range = (c[i].high - c[i].low).abs();
+        final candlePressure = range <= 0
+            ? 0.0
+            : ((c[i].close - c[i].open) / range).clamp(-1.0, 1.0);
+        final trend = ((visualFast[i] - visualSlow[i]) / a).clamp(-1.0, 1.0);
+        var pressure = 0.0;
+        final from = math.max(1, i - 9).toInt();
+        for (var k = from; k <= i; k++) {
+          final r = (c[k].high - c[k].low).abs();
+          if (r > 0) pressure += ((c[k].close - c[k].open) / r).clamp(-1.0, 1.0);
         }
-        maestroLevel('$side ENTRY', maestroSignal.entry, const Color(0xFFF4F7F8), dashed: true);
-        maestroLevel('$side SL', maestroSignal.stopLoss, _down);
-        // نعرض TP3 كحد نهائي للمنطقة فقط، ونزيل خطوط TP1 وTP2 من الخريطة.
-        maestroLevel('$side TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
+        pressure = (pressure / (i - from + 1)).clamp(-1.0, 1.0);
+        final score = (0.5 * pressure + 0.35 * trend + 0.15 * candlePressure)
+            .clamp(-1.0, 1.0)
+            .toDouble();
+        latestScore = score;
+        // قوة المعادلة توسع الممر، واتجاهها يميل الخطين دون إضافة خط ثالث.
+        final confidence = score.abs();
+        final gap = a * (0.24 + confidence * 0.22);
+        final bias = score * a * 0.10;
+        final redPrice = visualFast[i] + gap - bias;
+        final greenPrice = visualFast[i] - gap - bias;
+        latestRedPrice = redPrice;
+        latestGreenPrice = greenPrice;
+        final x = xOf(i.toDouble());
+        final redPoint = Offset(x, yOf(redPrice));
+        final greenPoint = Offset(x, yOf(greenPrice));
+        if (!started) {
+          upper.moveTo(redPoint.dx, redPoint.dy);
+          lower.moveTo(greenPoint.dx, greenPoint.dy);
+          started = true;
+        } else {
+          upper.lineTo(redPoint.dx, redPoint.dy);
+          lower.lineTo(greenPoint.dx, greenPoint.dy);
+        }
       }
+      if (started) {
+        canvas.save();
+        canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+        canvas.drawPath(upper, Paint()..color = const Color(0xFFED607F)..strokeWidth = 2.2..style = PaintingStyle.stroke);
+        canvas.drawPath(lower, Paint()..color = const Color(0xFF20D6A0)..strokeWidth = 2.2..style = PaintingStyle.stroke);
+        canvas.restore();
+      }
+      final buy = maestroSignal.direction == Direction.buy;
+      final main = buy ? const Color(0xFF20D6A0) : const Color(0xFFED607F);
+      final side = buy ? 'BUY' : 'SELL';
+      final lastX = xOf((n - 1).toDouble());
+      final badgeX = (lastX - 10).clamp(8.0, w - 92.0).toDouble();
+      final signalLinePrice = buy ? latestGreenPrice : latestRedPrice;
+      final badgeY = (yOf(signalLinePrice) - 18).clamp(4.0, h - 24.0).toDouble();
+      final flowValue = (latestScore * 100).round();
+      _txt(canvas, '${buy ? 'BUY — شراء' : 'SELL — بيع'}  FLOW ${flowValue >= 0 ? '+' : ''}$flowValue', Offset(badgeX, badgeY), color: Colors.white, size: 10, bold: true, bg: main.withOpacity(0.88));
+
+      // مستويات الخطة ثابتة عند آخر إشارة، بينما الخطان والممر يتحركان بصرياً.
+      final planX = math.max(0.0, lastX - barW * 18);
+      void planLevel(String name, double price, Color color, {bool dashed = true}) {
+        if (!price.isFinite || !inY(price)) return;
+        final y = yOf(price);
+        final pen = Paint()..color = color.withOpacity(0.82)..strokeWidth = 1.05;
+        if (dashed) {
+          _dashed(canvas, planX, w, y, pen, dash: 4, gap: 5);
+        } else {
+          canvas.drawLine(Offset(planX, y), Offset(w, y), pen);
+        }
+        _txt(canvas, '$name ${sym.fmt(price)}', Offset(w - 104, y - 11), color: Colors.white, size: 8.5, bg: color.withOpacity(0.78));
+      }
+      planLevel('$side ENTRY', maestroSignal.entry, const Color(0xFFD6DCE4), dashed: false);
+      planLevel('$side SL', maestroSignal.stopLoss, _down);
+      planLevel('$side TP1', maestroSignal.tp1, const Color(0xFF54D8FF));
+      planLevel('$side TP2', maestroSignal.tp2, const Color(0xFFB78CFF));
+      planLevel('$side TP3', maestroSignal.tp3, const Color(0xFFF0CF65));
     }
 
     if (L.aor && aorSignalsOnChart.isNotEmpty) {
