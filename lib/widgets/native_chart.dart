@@ -15,6 +15,7 @@ import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
+import '../analysis/or_flow_indicator.dart';
 import '../analysis/fl_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/st_indicator.dart';
@@ -72,6 +73,7 @@ class ChartLayers {
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
   bool fl = false; // FL: خط ضغط شراء أخضر مقابل خط ضغط بيع أحمر
+  bool orFlow = false; // OR Flow: الحزام البصري + لوحة الضغط السفلية
   bool alka =
       false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
@@ -137,6 +139,7 @@ class ChartLayers {
         'quantum': quantum,
         'or': or,
         'fl': fl,
+        'orFlow': orFlow,
         'alka': alka,
         'all': all,
         'mp': mp,
@@ -196,6 +199,7 @@ class ChartLayers {
     quantum = b('quantum', quantum);
     or = b('or', or);
     fl = b('fl', fl);
+    orFlow = b('orFlow', orFlow);
     alka = b('alka', alka);
     all = b('all', all);
     mp = b('mp', mp);
@@ -247,6 +251,7 @@ class ChartLayers {
           bool? quantum,
           bool? or,
           bool? fl,
+          bool? orFlow,
           bool? alka,
           bool? all,
           bool? zero,
@@ -286,6 +291,7 @@ class ChartLayers {
         ..quantum = quantum ?? this.quantum
         ..or = or ?? this.or
         ..fl = fl ?? this.fl
+        ..orFlow = orFlow ?? this.orFlow
         ..alka = alka ?? this.alka
         ..all = all ?? this.all
         ..zero = zero ?? this.zero
@@ -364,6 +370,7 @@ class NativeChart extends StatefulWidget {
   final LOResult? loResult;
   final QuantumResult? quantumResult;
   final SmcResult? smcResult;
+  final OrFlowResult? orFlowResult;
   final AlkaResult? alka;
   final AllResult? allR;
   final ZeroResult? zero;
@@ -406,6 +413,7 @@ class NativeChart extends StatefulWidget {
     this.loResult,
     this.quantumResult,
     this.smcResult,
+    this.orFlowResult,
     this.alka,
     this.allR,
     this.zero,
@@ -701,7 +709,8 @@ class _NativeChartState extends State<NativeChart>
                   widget.rsiMarks,
                   widget.smcResult,
                   widget.an0Result,
-                  widget.gfResult),
+                  widget.gfResult,
+                  widget.orFlowResult),
             ),
           ),
         ),
@@ -797,6 +806,7 @@ class _Painter extends CustomPainter {
   final LOResult? lor;
   final QuantumResult? quantum;
   final SmcResult? smc;
+  final OrFlowResult? orFlow;
   final AN0Result? an0;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
       this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
@@ -830,7 +840,8 @@ class _Painter extends CustomPainter {
       this.rsim,
       this.smc,
       this.an0,
-      this.gf])
+      this.gf,
+      this.orFlow])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -1113,6 +1124,14 @@ class _Painter extends CustomPainter {
         final green = flResult.green[i], red = flResult.red[i];
         if (green.isFinite) hi = math.max(hi, green);
         if (red.isFinite) lo = math.min(lo, red);
+      }
+    }
+    if (L.orFlow && orFlow != null) {
+      for (var i = i0; i <= i1 && i < orFlow!.points.length; i++) {
+        final point = orFlow!.points[i];
+        if (!point.upper.isFinite || !point.lower.isFinite) continue;
+        hi = math.max(hi, point.upper);
+        lo = math.min(lo, point.lower);
       }
     }
     if (latestVisibleAor != null) {
@@ -1945,6 +1964,10 @@ class _Painter extends CustomPainter {
             ..strokeWidth = 0.8,
         );
       }
+    }
+
+    if (L.orFlow && orFlow != null) {
+      _paintOrFlowBand(canvas, orFlow!, xOf, yOf, i0, i1, w, h);
     }
 
     // ── السعر: شموع / Heikin Ashi / خطي
@@ -4028,6 +4051,64 @@ class _Painter extends CustomPainter {
     return out;
   }
 
+  void _paintOrFlowBand(
+    Canvas cv,
+    OrFlowResult result,
+    double Function(double) xOf,
+    double Function(double) yOf,
+    int i0,
+    int i1,
+    double w,
+    double h,
+  ) {
+    cv.save();
+    cv.clipRect(Rect.fromLTWH(0, 0, w, h));
+    final bands = <(double, double)>[
+      (1.0, 0.10),
+      (0.76, 0.14),
+      (0.52, 0.20),
+      (0.30, 0.28),
+    ];
+    for (final (fraction, opacity) in bands) {
+      for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
+        final a = result.points[i], b = result.points[i + 1];
+        if (!a.upper.isFinite || !a.lower.isFinite || !b.upper.isFinite || !b.lower.isFinite) continue;
+        final color = a.pressure >= 0 ? const Color(0xFF18D6A3) : const Color(0xFFFF5E78);
+        final upA = a.spine + (a.upper - a.spine) * fraction;
+        final dnA = a.spine - (a.spine - a.lower) * fraction;
+        final upB = b.spine + (b.upper - b.spine) * fraction;
+        final dnB = b.spine - (b.spine - b.lower) * fraction;
+        final path = Path()
+          ..moveTo(xOf(i.toDouble()), yOf(dnA))
+          ..lineTo(xOf((i + 1).toDouble()), yOf(dnB))
+          ..lineTo(xOf((i + 1).toDouble()), yOf(upB))
+          ..lineTo(xOf(i.toDouble()), yOf(upA))
+          ..close();
+        cv.drawPath(path, Paint()..color = color.withOpacity(opacity));
+      }
+    }
+    for (var i = i0; i < i1 && i + 1 < result.points.length; i++) {
+      final a = result.points[i], b = result.points[i + 1];
+      if (!a.spine.isFinite || !b.spine.isFinite) continue;
+      final color = a.pressure >= 0 ? const Color(0xFF25E3AE) : const Color(0xFFFF6982);
+      cv.drawLine(
+        Offset(xOf(i.toDouble()), yOf(a.spine)),
+        Offset(xOf((i + 1).toDouble()), yOf(b.spine)),
+        Paint()..color = color.withOpacity(0.95)..strokeWidth = 1.8,
+      );
+    }
+    for (final signal in result.signals) {
+      if (signal.i < i0 || signal.i > i1 || signal.i >= result.points.length) continue;
+      final point = result.points[signal.i];
+      if (!point.atr.isFinite) continue;
+      final buy = signal.dir > 0;
+      final color = buy ? const Color(0xFF25E3AE) : const Color(0xFFFF6982);
+      final y = yOf(buy ? point.lower - point.atr * 0.18 : point.upper + point.atr * 0.18);
+      cv.drawCircle(Offset(xOf(signal.i.toDouble()), y), 3.3, Paint()..color = color);
+    }
+    cv.restore();
+  }
+
   void _paintSub(
     Canvas cv,
     Rect r,
@@ -4066,7 +4147,50 @@ class _Painter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = w;
     String label;
-    if (L.sub == 'rsi') {
+    if (L.sub == 'or_flow' && orFlow != null) {
+      final result = orFlow!;
+      double y(double value) => r.center.dy - (r.height / 2 - 8) * value.clamp(-1.0, 1.0).toDouble();
+      final zero = y(0);
+      cv.drawRect(Rect.fromLTRB(r.left, y(1), r.right, zero), Paint()..color = _up.withOpacity(0.035));
+      cv.drawRect(Rect.fromLTRB(r.left, zero, r.right, y(-1)), Paint()..color = _down.withOpacity(0.035));
+      _dashed(cv, r.left, r.right, zero, gp, dash: 3, gap: 4);
+      final pressure = [for (final point in result.points) point.pressure];
+      final area = Path();
+      var started = false;
+      for (var i = i0; i <= i1; i++) {
+        if (i >= pressure.length || !pressure[i].isFinite) { started = false; continue; }
+        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
+        if (!started) { area.moveTo(point.dx, zero); area.lineTo(point.dx, point.dy); started = true; }
+        else { area.lineTo(point.dx, point.dy); }
+      }
+      if (started) { area.lineTo(xOf(i1.toDouble()), zero); area.close(); }
+      final lastPressure = i1 < pressure.length ? pressure[i1] : double.nan;
+      cv.drawPath(area, Paint()..color = (lastPressure.isFinite && lastPressure >= 0 ? _up : _down).withOpacity(0.18));
+      final linePath = Path();
+      var open = false;
+      for (var i = i0; i <= i1; i++) {
+        if (i >= pressure.length || !pressure[i].isFinite) { open = false; continue; }
+        final point = Offset(xOf(i.toDouble()), y(pressure[i]));
+        if (open) linePath.lineTo(point.dx, point.dy); else { linePath.moveTo(point.dx, point.dy); open = true; }
+      }
+      cv.drawPath(linePath, stroke(const Color(0xFF35E6B6), 1.7));
+      for (final signal in result.signals) {
+        if (signal.i < i0 || signal.i > i1 || signal.i >= pressure.length || !pressure[signal.i].isFinite) continue;
+        final buy = signal.dir > 0;
+        final color = buy ? _up : _down;
+        final point = Offset(xOf(signal.i.toDouble()), y(pressure[signal.i]));
+        final marker = Path();
+        if (buy) {
+          marker..moveTo(point.dx, point.dy - 5)..lineTo(point.dx - 4.5, point.dy + 3.5)..lineTo(point.dx + 4.5, point.dy + 3.5)..close();
+        } else {
+          marker..moveTo(point.dx, point.dy + 5)..lineTo(point.dx - 4.5, point.dy - 3.5)..lineTo(point.dx + 4.5, point.dy - 3.5)..close();
+        }
+        cv.drawPath(marker, Paint()..color = color);
+        _txt(cv, buy ? 'BUY' : 'SELL', Offset(point.dx + 4, buy ? point.dy - 17 : point.dy + 6), color: color, size: 7.5, bold: true);
+      }
+      label = 'OR Flow pressure  ${lastPressure.isFinite ? lastPressure.toStringAsFixed(2) : '-'}';
+      cv.restore();
+    } else if (L.sub == 'rsi') {
       final fast = rsiValues(c, period: 7);
       double y(double x) => r.top + 4 + (r.height - 8) * (100 - x) / 100;
       cv.drawRect(

@@ -737,6 +737,21 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.or = !layers.or
         ),
         (
+          name: 'OR Flow',
+          emoji: '〰️',
+          desc: 'حزام بصري متعدد الطبقات حول السعر مع لوحة ضغط سفلية وإشارات BUY وSELL',
+          health: null,
+          on: layers.orFlow,
+          toggle: () {
+            layers.orFlow = !layers.orFlow;
+            if (layers.orFlow) {
+              layers.sub = 'or_flow';
+            } else if (layers.sub == 'or_flow') {
+              layers.sub = 'rsi';
+            }
+          }
+        ),
+        (
           name: 'FL',
           emoji: '🔀',
           desc:
@@ -2238,6 +2253,7 @@ class _ChartScreenState extends State<ChartScreen> {
                         ('rsi', 'RSI سريع (7)'),
                         ('macd', 'MACD'),
                         ('macd_fast', 'سريع مفلتر'),
+                        ('or_flow', 'OR Flow'),
                         ('none', 'بدون'),
                       ],
                       layers.sub,
@@ -2558,6 +2574,7 @@ class _ChartScreenState extends State<ChartScreen> {
               loResult: st.loResult,
               quantumResult: st.quantumResult,
               smcResult: layers.or ? st.smcResult : null,
+              orFlowResult: layers.orFlow ? st.orFlowResult : null,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,
