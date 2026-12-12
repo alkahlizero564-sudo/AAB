@@ -66,13 +66,13 @@ void main() {
   });
 
   test('Al-Maestro creates a bullish plan with ordered risk levels', () {
-    final signal = buildAlmaestro(_trend(up: true));
+    final signal = buildAlmaestro(_trend(up: true, count: 70));
     expect(signal, isNotNull);
     _expectPlanGeometry(signal!, Direction.buy);
   });
 
   test('Al-Maestro creates a bearish plan with ordered risk levels', () {
-    final signal = buildAlmaestro(_trend(up: false));
+    final signal = buildAlmaestro(_trend(up: false, count: 70));
     expect(signal, isNotNull);
     _expectPlanGeometry(signal!, Direction.sell);
   });
