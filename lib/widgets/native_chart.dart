@@ -1212,15 +1212,29 @@ class _Painter extends CustomPainter {
         trade.target1,
         trade.target2,
         trade.target3,
-    if (latestVisibleNova != null) {
-      final levels = [latestVisibleNova!.entry, latestVisibleNova!.stopLoss, latestVisibleNova!.tp1, latestVisibleNova!.tp2, latestVisibleNova!.tp3];
-      for (final price in levels) { hi = math.max(hi, price); lo = math.min(lo, price); }
-    }
-    if (latestVisibleEdge != null) {
-      for (final price in [latestVisibleEdge!.entry, latestVisibleEdge!.stopLoss, latestVisibleEdge!.tp3]) {
-        hi = math.max(hi, price); lo = math.min(lo, price);
+      ]) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
       }
     }
+    if (latestVisibleNova != null) {
+      final List<double> levels = [
+        latestVisibleNova!.entry,
+        latestVisibleNova!.stopLoss,
+        latestVisibleNova!.tp1,
+        latestVisibleNova!.tp2,
+        latestVisibleNova!.tp3,
+      ];
+      for (final double price in levels) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
+      }
+    }
+    if (latestVisibleEdge != null) {
+      for (final double price in <double>[
+        latestVisibleEdge!.entry,
+        latestVisibleEdge!.stopLoss,
+        latestVisibleEdge!.tp3,
       ]) {
         hi = math.max(hi, price);
         lo = math.min(lo, price);
