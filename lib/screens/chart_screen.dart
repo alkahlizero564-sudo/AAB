@@ -752,6 +752,15 @@ class _ChartScreenState extends State<ChartScreen> {
           }
         ),
         (
+          name: 'ET',
+          emoji: '〰️',
+          desc:
+              'خط سماوي واحد ثابت اللون فوق الشارت؛ مجال دفع ورفض وتماسك وطاقة مع إشارات BUY وSELL مؤكدة على الشموع المغلقة فقط',
+          health: null,
+          on: layers.et,
+          toggle: () => layers.et = !layers.et
+        ),
+        (
           name: 'FL',
           emoji: '🔀',
           desc:
@@ -1147,6 +1156,7 @@ class _ChartScreenState extends State<ChartScreen> {
             [
               'OR',
               'OR Flow',
+              'ET',
               'FL',
               'EPRO',
               'PO',
@@ -2576,6 +2586,7 @@ class _ChartScreenState extends State<ChartScreen> {
               quantumResult: st.quantumResult,
               smcResult: layers.or ? st.smcResult : null,
               orFlowResult: layers.orFlow ? st.orFlowResult : null,
+              etResult: layers.et ? st.etResult : null,
               alka: st.alkaV,
               zero: st.zeroV ?? st.zero,
               mpR: st.mpV ?? st.mpR,

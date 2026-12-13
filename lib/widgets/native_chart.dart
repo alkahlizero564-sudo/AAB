@@ -16,6 +16,7 @@ import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
 import '../analysis/or_flow_indicator.dart';
+import '../analysis/et_indicator.dart';
 import '../analysis/fl_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/st_indicator.dart';
@@ -74,6 +75,7 @@ class ChartLayers {
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
   bool fl = false; // FL: خط ضغط شراء أخضر مقابل خط ضغط بيع أحمر
   bool orFlow = false; // OR Flow: الحزام البصري + لوحة الضغط السفلية
+  bool et = false; // ET: خط واحد ثابت اللون فوق الشارت الرئيسي
   bool alka =
       false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
   bool all = false; // مؤشر ALL: دمج AAB و Alka + فلتر الشمعة الصغيرة
@@ -140,6 +142,7 @@ class ChartLayers {
         'or': or,
         'fl': fl,
         'orFlow': orFlow,
+        'et': et,
         'alka': alka,
         'all': all,
         'mp': mp,
@@ -200,6 +203,7 @@ class ChartLayers {
     or = b('or', or);
     fl = b('fl', fl);
     orFlow = b('orFlow', orFlow);
+    et = b('et', et);
     alka = b('alka', alka);
     all = b('all', all);
     mp = b('mp', mp);
@@ -252,6 +256,7 @@ class ChartLayers {
           bool? or,
           bool? fl,
           bool? orFlow,
+          bool? et,
           bool? alka,
           bool? all,
           bool? zero,
@@ -292,6 +297,7 @@ class ChartLayers {
         ..or = or ?? this.or
         ..fl = fl ?? this.fl
         ..orFlow = orFlow ?? this.orFlow
+        ..et = et ?? this.et
         ..alka = alka ?? this.alka
         ..all = all ?? this.all
         ..zero = zero ?? this.zero
@@ -371,6 +377,7 @@ class NativeChart extends StatefulWidget {
   final QuantumResult? quantumResult;
   final SmcResult? smcResult;
   final OrFlowResult? orFlowResult;
+  final EtResult? etResult;
   final AlkaResult? alka;
   final AllResult? allR;
   final ZeroResult? zero;
@@ -414,6 +421,7 @@ class NativeChart extends StatefulWidget {
     this.quantumResult,
     this.smcResult,
     this.orFlowResult,
+    this.etResult,
     this.alka,
     this.allR,
     this.zero,
@@ -710,7 +718,8 @@ class _NativeChartState extends State<NativeChart>
                   widget.smcResult,
                   widget.an0Result,
                   widget.gfResult,
-                  widget.orFlowResult),
+                  widget.orFlowResult,
+                  widget.etResult),
             ),
           ),
         ),
@@ -807,6 +816,7 @@ class _Painter extends CustomPainter {
   final QuantumResult? quantum;
   final SmcResult? smc;
   final OrFlowResult? orFlow;
+  final EtResult? et;
   final AN0Result? an0;
   _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
       this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
@@ -841,7 +851,8 @@ class _Painter extends CustomPainter {
       this.smc,
       this.an0,
       this.gf,
-      this.orFlow])
+      this.orFlow,
+      this.et])
       : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
@@ -3716,6 +3727,66 @@ class _Painter extends CustomPainter {
       );
 
       canvas.restore();
+    }
+
+    // ET — خط واحد سماوي ثابت اللون؛ لا يتغير حسب اتجاه الإشارة.
+    if (L.et && et != null) {
+      final path = Path();
+      var open = false;
+      for (var i = math.max(0, i0).toInt();
+          i <= i1 && i < et!.line.length;
+          i++) {
+        final value = et!.line[i];
+        if (!value.isFinite) {
+          open = false;
+          continue;
+        }
+        final point = Offset(xOf(i.toDouble()), yOf(value));
+        if (open) {
+          path.lineTo(point.dx, point.dy);
+        } else {
+          path.moveTo(point.dx, point.dy);
+          open = true;
+        }
+      }
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = const Color(0xFF58D5FF)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+      canvas.restore();
+
+      for (final mark in et!.signals) {
+        if (mark.i < i0 || mark.i > i1 || mark.i >= c.length) continue;
+        final buy = mark.dir > 0;
+        final color = buy ? const Color(0xFF20D6A0) : const Color(0xFFFF5D73);
+        final x = xOf(mark.i.toDouble());
+        final y = buy ? yOf(c[mark.i].low) + 9 : yOf(c[mark.i].high) - 9;
+        final arrow = Path();
+        if (buy) {
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 6, y + 10)
+            ..lineTo(x + 6, y + 10)
+            ..close();
+        } else {
+          arrow
+            ..moveTo(x, y)
+            ..lineTo(x - 6, y - 10)
+            ..lineTo(x + 6, y - 10)
+            ..close();
+        }
+        canvas.drawPath(arrow, Paint()..color = color);
+        _txt(canvas, buy ? 'ET BUY' : 'ET SELL',
+            Offset(x - 19, buy ? y + 11 : y - 23),
+            color: Colors.white, size: 7.5, bold: true, bg: color);
+      }
     }
 
     // FR — خط واحد أخضر فوق EPRO وأحمر تحته، بلا أسهم أو علامات تداول.

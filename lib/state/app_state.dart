@@ -26,6 +26,7 @@ import '../analysis/vote_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
 import '../analysis/or_flow_indicator.dart';
+import '../analysis/et_indicator.dart';
 import '../analysis/signal_memory.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/signal_engine.dart';
@@ -70,6 +71,7 @@ class AppState extends ChangeNotifier {
   TRResult? trResult; // TR: BOS + FVG + إعادة اختبار + Protected High/Low
   SmcResult? smcResult; // OR: أحدث نتيجة لمؤشر SMC المستخدم في الرسم
   OrFlowResult? orFlowResult; // OR Flow: الحزام البصري والضغط أسفل الشارت
+  EtResult? etResult; // ET: الخط البصري الواحد وإشاراته المستقلة
   AN0Result? an0Result; // AN0: اتجاه + سحب سيولة + BOS + FVG وإعادة اختبار مؤكدة
   AlkaResult? alka; // مؤشر Alka (شموع الانعكاس عند الدعم/المقاومة و Volume Profile)
   AllResult? allR; // مؤشر ALL (دمج AAB و Alka + فلتر الشمعة الصغيرة)
@@ -550,6 +552,7 @@ class AppState extends ChangeNotifier {
     trResult = null;
     an0Result = null;
     orFlowResult = null;
+    etResult = null;
     alka = null;
     allR = null;
     zero = null;
@@ -664,6 +667,7 @@ class AppState extends ChangeNotifier {
     smcResult = smc;
     an0Result = an0;
     orFlowResult = orFlow;
+    etResult = buildEt(candles);
     if (prev != null && prev.direction == signal!.direction) {
       signal!.aiVerdict = prev.aiVerdict;
       signal!.aiComment = prev.aiComment;
