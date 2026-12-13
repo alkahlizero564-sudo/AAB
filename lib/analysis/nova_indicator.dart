@@ -183,7 +183,9 @@ List<NovaSignal> novaSignals(
       tp1: tp1,
       tp2: tp2,
       tp3: tp3,
-      confidence: trendScore + sweepScore + impulseScore + confirmationScore,
+      confidence:
+          (trendScore + sweepScore + impulseScore + confirmationScore)
+              .toDouble(),
       sweepLevel: level,
       rangeTop: priorHigh,
       rangeBottom: priorLow,

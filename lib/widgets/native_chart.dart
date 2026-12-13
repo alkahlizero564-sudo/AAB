@@ -1106,6 +1106,14 @@ class _Painter extends CustomPainter {
     final edgeSignalsOnChart = L.edgeCore
         ? edgeCoreSignals(c, higher: higher)
         : const <EdgeCoreSignal>[];
+    NovaSignal? latestVisibleNova;
+    for (final signal in novaSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
+    }
+    EdgeCoreSignal? latestVisibleEdge;
+    for (final signal in edgeSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleEdge = signal;
+    }
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -1120,14 +1128,6 @@ class _Painter extends CustomPainter {
       final tradeVisible =
           trade.entryI <= i1 && (trade.exitI < 0 || trade.exitI >= i0);
       if (signalVisible || tradeVisible) latestVisibleTp = trade;
-    NovaSignal? latestVisibleNova;
-    for (final signal in novaSignalsOnChart) {
-      if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
-    }
-    EdgeCoreSignal? latestVisibleEdge;
-    for (final signal in edgeSignalsOnChart) {
-      if (signal.index >= i0 && signal.index <= i1) latestVisibleEdge = signal;
-    }
     }
     final zaProfile = zaProfileForTimeframe(tf);
     final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
