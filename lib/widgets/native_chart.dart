@@ -5306,68 +5306,69 @@ class _Painter extends CustomPainter {
       }
     }
 
-    // LO — one confirmed moving liquidity line plus the existing trade markers.
+    // LO — مجرى سيولة متوهج: تغيير بصري فقط، دون تغيير منطق الإشارات.
     if (L.lo && lor != null) {
       const buyColor = Color(0xFF16C784);
       const sellColor = Color(0xFFEA3943);
+      const riverColor = Color(0xFF35D8D0);
       const targetColor = Color(0xFFFFC857);
       final liquidityLine = lor!.movingLiquidity;
       if (liquidityLine.length == n) {
-        final path = Path();
-        var open = false;
         double? latestLevel;
         var latestIndex = -1;
-        for (var i = math.max(0, i0).toInt();
-            i <= i1 && i < liquidityLine.length;
-            i++) {
+        for (var i = math.min(i1, liquidityLine.length - 1).toInt();
+            i >= i0;
+            i--) {
           final price = liquidityLine[i];
-          if (price == null || !price.isFinite) {
-            open = false;
-            continue;
+          if (price != null && price.isFinite) {
+            latestLevel = price;
+            latestIndex = i;
+            break;
           }
-          final point = Offset(xOf(i.toDouble()), yOf(price));
-          if (open) {
-            path.lineTo(point.dx, point.dy);
-          } else {
-            path.moveTo(point.dx, point.dy);
-            open = true;
-          }
-          latestLevel = price;
-          latestIndex = i;
         }
-        cv.save();
-        cv.clipRect(Rect.fromLTWH(0, 0, w, h));
-        cv.drawPath(
-          path,
-          Paint()
-            ..color = const Color(0xFF35D8D0).withValues(alpha: 0.28)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5
-            ..strokeCap = StrokeCap.round,
-        );
-        cv.drawPath(
-          path,
-          Paint()
-            ..color = const Color(0xFF35D8D0)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..strokeCap = StrokeCap.round,
-        );
-        cv.restore();
-        if (latestLevel != null && inY(latestLevel)) {
+        if (latestLevel != null && latestIndex >= 0 && inY(latestLevel)) {
+          final y = yOf(latestLevel);
+          final startI = math.max(i0, latestIndex - 18);
+          final x0 = math.max(0.0, xOf(startI.toDouble()) - barW / 2);
+          final x1 = math.min(w, xOf(latestIndex.toDouble()) + barW * 2.5).toDouble();
+          cv.save();
+          cv.clipRect(Rect.fromLTWH(0, 0, w, h));
+          // خط واحد رفيع للمستوى الحالي فقط؛ لا يتم رسم التاريخ السابق.
+          cv.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTRB(x0, y - 2, x1, y + 2),
+              const Radius.circular(2),
+            ),
+            Paint()..color = riverColor.withValues(alpha: 0.22),
+          );
+          cv.drawLine(
+            Offset(x0, y),
+            Offset(x1, y),
+            Paint()
+              ..color = riverColor
+              ..strokeWidth = 1.6
+              ..strokeCap = StrokeCap.round,
+          );
+          final marker = Path()
+            ..moveTo(x1, y)
+            ..lineTo(x1 - 7, y - 5)
+            ..lineTo(x1 - 7, y + 5)
+            ..close();
+          cv.drawPath(marker, Paint()..color = riverColor);
+          cv.restore();
           _txt(
             cv,
-            'سيولة ${sym.fmt(latestLevel)}',
-            Offset(math.max(2.0, xOf(latestIndex.toDouble()) - 4),
-                yOf(latestLevel) - 13),
-            color: const Color(0xFF35D8D0),
-            size: 9,
+            'سيولة  ${sym.fmt(latestLevel)}',
+            Offset(math.max(4.0, x1 - 8), y - 16),
+            color: riverColor,
+            size: 8.5,
             bold: true,
             bg: const Color(0xDD111827),
             endAt: true,
           );
         }
       }
+
       LiquidityTrade? latestTrade;
       for (final trade in lor!.trades) {
         final tradeEnd = trade.exitI < 0 ? i1 : math.min(trade.exitI, i1);
@@ -5391,37 +5392,21 @@ class _Painter extends CustomPainter {
         final startI = math.max(i0, trade.i);
         if (endI >= startI) {
           final x0 = xOf(startI.toDouble());
-          final x1 = math
-              .min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2))
-              .toDouble();
+          final x1 = math.min(w, math.max(x0 + 8, xOf(endI.toDouble()) + barW / 2)).toDouble();
           void target(double price, String label) {
             if (!inY(price)) return;
             final y = yOf(price);
-            _dashed(
-                cv,
-                x0,
-                x1,
-                y,
-                Paint()
-                  ..color = targetColor.withOpacity(0.42)
-                  ..strokeWidth = 0.9,
-                dash: 4,
-                gap: 3);
-            _loBalloon(
-                cv, '$label ${sym.fmt(price)}', Offset(x1 - 9, y), targetColor,
-                above: true, maxW: w, maxH: h);
+            _txt(cv, '$label  ${sym.fmt(price)}', Offset(x1 - 9, y),
+                color: targetColor, size: 8, bold: true,
+                bg: const Color(0xDD3A2D13), rtl: true, endAt: true);
           }
-
           target(trade.tp1, 'TP1');
           target(trade.tp2, 'TP2');
           target(trade.tp3, 'TP3');
           if (trade.exitI >= 0) {
             _txt(cv, trade.exitReason, Offset(x1 - 3, yOf(trade.entry) + 13),
-                color: AppColors.text,
-                size: 8,
-                bg: AppColors.surface,
-                rtl: true,
-                endAt: true);
+                color: AppColors.text, size: 8, bg: AppColors.surface,
+                rtl: true, endAt: true);
           }
         }
       }
