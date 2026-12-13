@@ -11,6 +11,8 @@ import '../analysis/aor_indicator.dart';
 import '../analysis/fl_indicator.dart';
 import '../analysis/am_indicator.dart';
 import '../analysis/epro_indicator.dart';
+import '../analysis/nova_indicator.dart';
+import '../analysis/edge_core_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -710,8 +712,7 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.po = !layers.po
         ),
         (
-          name: 'خط السيولة',
-          emoji: '💧',
+          name: 'خط السيولة',          emoji: '💧',
           desc:
               'خط سيولة واحد ينتقل إلى أحدث منطقة مؤكدة عند الإغلاق، ويصل بين المستويات بخط مائل؛ إشارات وصفقات LO كما هي',
           health: null,
@@ -1155,6 +1156,8 @@ class _ChartScreenState extends State<ChartScreen> {
               'GF',
               'AOR',
               'AM',
+              'NOVA',
+              'GH',
               'VO',
               'خط السيولة',
               'D',
@@ -1208,8 +1211,7 @@ class _ChartScreenState extends State<ChartScreen> {
             'المؤشرات التي بُني منها الذكاء',
             Icons.layers_rounded,
             ['Mp', 'ALL', 'Alka', '0.1']
-          ),
-        ];
+          ),        ];
         // كم إشارة يعطي كل مؤشر
         const freq = <String, int>{
           'Fast': 3,
@@ -1298,8 +1300,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 ? 'الخط أخضر فوق POC وأحمر تحته؛ الأسهم الأصلية كما هي، وعلامة 3/3 عند اتفاق EPRO وHH وFR فوقه أو تحته بعد إغلاق الشمعة. الإشارات إرشادية وليست ضماناً'
                 : 'جاهز للتفعيل؛ الأسهم وإشارة 3/3 إرشادية وليست ضماناً للاتجاه';
           }
-          if (x.name == 'خط السيولة') {
-            final result = st.loResult;
+          if (x.name == 'خط السيولة') {            final result = st.loResult;
             if (result == null) return 'جاري حساب مناطق السيولة…';
             final active = result.trades.where((t) => t.exitI < 0).toList();
             if (active.isNotEmpty) {
@@ -2603,6 +2604,7 @@ class _ChartScreenState extends State<ChartScreen> {
               repaint: st.liveTick,
               sym: st.symbol,
               tf: st.tf,
+              higher: st.htf,
               layers: eff,
               onSelect: (i) => setState(() => sel = i),
             ),

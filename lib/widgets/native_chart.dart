@@ -30,6 +30,8 @@ import '../analysis/vote_indicator.dart';
 import '../analysis/trend_zone.dart';
 import '../analysis/aor_indicator.dart';
 import '../analysis/am_indicator.dart';
+import '../analysis/nova_indicator.dart';
+import '../analysis/edge_core_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/tr_indicator.dart';
@@ -66,9 +68,11 @@ class ChartLayers {
   bool aor =
       false; // AOR: إشارة مستقلة بعد كسر الهيكل وإعادة اختبار الأوردر بلوك
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
-  bool epro = false; // EPRO: المتوسط المتكيف
+ bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
+  bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
+  bool edgeCore = false; // GH v13: زخم مطبّع بالتذبذب
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
@@ -111,7 +115,7 @@ class ChartLayers {
 
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
-        'fib': fib,
+       'fib': fib,
         'vp': vp,
         'poc': poc,
         'zones': zones,
@@ -133,6 +137,8 @@ class ChartLayers {
         'an0': an0,
         'aor': aor,
         'am': am,
+        'nova': nova,
+        'edgeCore': edgeCore,
         'epro': epro,
         'fr': fr,
         'lo': lo,
@@ -193,6 +199,8 @@ class ChartLayers {
     an0 = b('an0', an0);
     aor = b('aor', aor);
     am = b('am', am);
+    nova = b('nova', nova);
+    edgeCore = b('edgeCore', edgeCore);
     epro = b('epro', epro);
     fr = b('fr', b('xpro', fr));
     lo = b('lo', lo);
@@ -223,8 +231,7 @@ class ChartLayers {
     mtf = b('mtf', mtf);
     zz = b('zz', zz);
     za = b('za', za);
-    maestro = b('maestro', maestro);
-    structureDots = b('structureDots', structureDots);
+    maestro = b('maestro', maestro);    structureDots = b('structureDots', structureDots);
     // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
     rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
     if (j['type'] is String) type = j['type'] as String;
@@ -232,7 +239,7 @@ class ChartLayers {
   }
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
-  ChartLayers copyWith(
+ ChartLayers copyWith(
           {bool? sigs,
           bool? elgo,
           bool? d,
@@ -241,6 +248,8 @@ class ChartLayers {
           bool? an0,
           bool? aor,
           bool? am,
+          bool? nova,
+          bool? edgeCore,
           bool? epro,
           bool? fr,
           bool? hh,
@@ -285,6 +294,8 @@ class ChartLayers {
         ..an0 = an0 ?? this.an0
         ..aor = aor ?? this.aor
         ..am = am ?? this.am
+        ..nova = nova ?? this.nova
+        ..edgeCore = edgeCore ?? this.edgeCore
         ..epro = epro ?? this.epro
         ..fr = fr ?? this.fr
         ..lo = lo ?? this.lo
@@ -319,8 +330,7 @@ class ChartLayers {
         ..rsiGrade7 = rsiGrade7
         ..tz = tz
         ..type = type
-        ..sub = sub;
-}
+        ..sub = sub;}
 
 /// ألوان مؤشر 0.1: أزرق للصعود وأصفر للهبوط.
 const zeroUp = Color(0xFF2E8BFF), zeroDown = Color(0xFFFFD60A);
@@ -395,6 +405,7 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E على لوحة RSI فقط
   final MarketSymbol sym;
   final String tf;
+  final List<Candle>? higher;
   final ChartLayers layers;
   final ValueChanged<int?>?
       onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
@@ -440,6 +451,7 @@ class NativeChart extends StatefulWidget {
     this.repaint,
     required this.sym,
     required this.tf,
+    this.higher,
     required this.layers,
   });
 
@@ -663,12 +675,13 @@ class _NativeChartState extends State<NativeChart>
             },
             child: CustomPaint(
               size: Size.infinite,
-              painter: _Painter(
+             painter: _Painter(
                   widget.candles,
                   widget.signal,
                   widget.forecast,
                   widget.sym,
                   widget.tf,
+                  widget.higher,
                   visible,
                   shift,
                   cross,
@@ -710,8 +723,7 @@ class _NativeChartState extends State<NativeChart>
                   widget.smcResult,
                   widget.an0Result,
                   widget.gfResult,
-                  widget.orFlowResult),
-            ),
+                  widget.orFlowResult),            ),
           ),
         ),
         // زر الرجوع لآخر سعر عند التمرير للخلف
@@ -770,6 +782,7 @@ class _Painter extends CustomPainter {
   final Forecast? f;
   final MarketSymbol sym;
   final String tf;
+  final List<Candle>? higher;
   final double visible, shift;
   final Offset? cross;
   final ChartLayers L;
@@ -805,10 +818,10 @@ class _Painter extends CustomPainter {
   final TRResult? tr;
   final LOResult? lor;
   final QuantumResult? quantum;
-  final SmcResult? smc;
+ final SmcResult? smc;
   final OrFlowResult? orFlow;
   final AN0Result? an0;
-  _Painter(this.c, this.s, this.f, this.sym, this.tf, this.visible, this.shift,
+  _Painter(this.c, this.s, this.f, this.sym, this.tf, this.higher, this.visible, this.shift,
       this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
       [this.ak,
       this.ar,
@@ -841,8 +854,7 @@ class _Painter extends CustomPainter {
       this.smc,
       this.an0,
       this.gf,
-      this.orFlow])
-      : super(repaint: repaint);
+      this.orFlow])      : super(repaint: repaint);
 
   // يبقى التلوين ثابتاً لحظة فتح شمعة جديدة قبل وصول التحليل التالي
   bool get _algoOn =>
@@ -1069,7 +1081,7 @@ class _Painter extends CustomPainter {
     if (i0 > i1) return;
     final aorSignalsOnChart = L.aor ? aorSignals(c) : const <AorSignal>[];
     final amSignalsOnChart = L.am ? amSignals(c) : const <AmSignal>[];
-    final tpDuration = tpDurationForTimeframe(tf);
+   final tpDuration = tpDurationForTimeframe(tf);
     final tpResult = L.tp && tpDuration != null
         ? buildTp(c, candleDuration: tpDuration)
         : null;
@@ -1089,6 +1101,11 @@ class _Painter extends CustomPainter {
       }
     }
     final poResult = L.po ? buildMovingPoc(c) : null;
+    final novaChannelOnChart = L.nova ? novaChannel(c) : const <NovaChannelPoint>[];
+    final novaSignalsOnChart = L.nova ? novaSignals(c) : const <NovaSignal>[];
+    final edgeSignalsOnChart = L.edgeCore
+        ? edgeCoreSignals(c, higher: higher)
+        : const <EdgeCoreSignal>[];
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAm = signal;
@@ -1097,12 +1114,20 @@ class _Painter extends CustomPainter {
     for (final signal in aorSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleAor = signal;
     }
-    TpTrade? latestVisibleTp;
+   TpTrade? latestVisibleTp;
     for (final trade in tpResult?.trades ?? const <TpTrade>[]) {
       final signalVisible = trade.signalI >= i0 && trade.signalI <= i1;
       final tradeVisible =
           trade.entryI <= i1 && (trade.exitI < 0 || trade.exitI >= i0);
       if (signalVisible || tradeVisible) latestVisibleTp = trade;
+    NovaSignal? latestVisibleNova;
+    for (final signal in novaSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
+    }
+    EdgeCoreSignal? latestVisibleEdge;
+    for (final signal in edgeSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleEdge = signal;
+    }
     }
     final zaProfile = zaProfileForTimeframe(tf);
     final zaClose = L.za ? [for (final candle in c) candle.close] : <double>[];
@@ -1156,7 +1181,7 @@ class _Painter extends CustomPainter {
         ),
       );
     }
-    if (latestVisibleTp != null) {
+   if (latestVisibleTp != null) {
       final trade = latestVisibleTp!;
       for (final price in [
         trade.zoneTop,
@@ -1187,6 +1212,15 @@ class _Painter extends CustomPainter {
         trade.target1,
         trade.target2,
         trade.target3,
+    if (latestVisibleNova != null) {
+      final levels = [latestVisibleNova!.entry, latestVisibleNova!.stopLoss, latestVisibleNova!.tp1, latestVisibleNova!.tp2, latestVisibleNova!.tp3];
+      for (final price in levels) { hi = math.max(hi, price); lo = math.min(lo, price); }
+    }
+    if (latestVisibleEdge != null) {
+      for (final price in [latestVisibleEdge!.entry, latestVisibleEdge!.stopLoss, latestVisibleEdge!.tp3]) {
+        hi = math.max(hi, price); lo = math.min(lo, price);
+      }
+    }
       ]) {
         hi = math.max(hi, price);
         lo = math.min(lo, price);
@@ -1381,6 +1415,205 @@ class _Painter extends CustomPainter {
       );
       tpn.paint(canvas, Offset(r.left + 8, r.top + 3));
     }
+    // ── NOVA FLOW: حقل نبضي متدفق مستقل بصرياً عن AOR وAM.
+    // الحسابات تأتي من novaChannel كما هي؛ هذا القسم يغيّر طريقة العرض فقط.
+    if (L.nova && novaChannelOnChart.isNotEmpty) {
+      final upper = Path();
+      final lower = Path();
+      final center = Path();
+      var started = false;
+      var lastPoint = -1;
+      for (var i = i0; i <= i1 && i < novaChannelOnChart.length; i++) {
+        final p = novaChannelOnChart[i];
+        if (!p.upper.isFinite || !p.lower.isFinite || !p.center.isFinite) continue;
+        final x = xOf(i.toDouble());
+        if (!started) {
+          upper.moveTo(x, yOf(p.upper));
+          lower.moveTo(x, yOf(p.lower));
+          center.moveTo(x, yOf(p.center));
+          started = true;
+        } else {
+          upper.lineTo(x, yOf(p.upper));
+          lower.lineTo(x, yOf(p.lower));
+          center.lineTo(x, yOf(p.center));
+        }
+        lastPoint = i;
+      }
+      if (started && lastPoint >= i0) {
+        final last = novaChannelOnChart[lastPoint];
+        final flowColor = last.direction > 0
+            ? const Color(0xFF22D3EE)
+            : last.direction < 0
+                ? const Color(0xFFF472B6)
+                : const Color(0xFFA78BFA);
+        final fill = Path()..addPath(upper, Offset.zero);
+        final lowerPoints = <Offset>[];
+        for (var i = lastPoint; i >= i0; i--) {
+          final p = novaChannelOnChart[i];
+          if (p.lower.isFinite) lowerPoints.add(Offset(xOf(i.toDouble()), yOf(p.lower)));
+        }
+        for (final point in lowerPoints) {
+          fill.lineTo(point.dx, point.dy);
+        }
+        fill.close();
+        // حقل نبضي: لا توجد حافتان متوازيتان؛ الاتساع يظهر كهالات حول النبض.
+        canvas.drawPath(fill, Paint()..color = flowColor.withValues(alpha: 0.055));
+        var previous = -1;
+        for (var i = i0; i <= lastPoint; i++) {
+          final p = novaChannelOnChart[i];
+          if (!p.center.isFinite || !p.upper.isFinite || !p.lower.isFinite) continue;
+          if (previous >= 0) {
+            final q = novaChannelOnChart[previous];
+            final a = Offset(xOf(previous.toDouble()), yOf(q.center));
+            final b = Offset(xOf(i.toDouble()), yOf(p.center));
+            final core = p.pressure >= 0 ? const Color(0xFF67E8F9) : const Color(0xFFF9A8D4);
+            final strength = p.pressure.abs();
+            canvas.drawLine(a, b, Paint()..color = core.withValues(alpha: 0.12)..strokeWidth = 10 + strength * 10);
+            canvas.drawLine(a, b, Paint()..color = core.withValues(alpha: 0.72)..strokeWidth = 1.6 + strength * 2.2);
+          }
+          // نبضات عمودية: طولها يعكس اتساع الحقل، ولا تغيّر الإشارات.
+          if ((i - i0) % 4 == 0) {
+            final x = xOf(i.toDouble());
+            final y = yOf(p.center);
+            final radius = 2.0 + p.pressure.abs() * 3.0;
+            canvas.drawLine(Offset(x, yOf(p.upper)), Offset(x, yOf(p.lower)), Paint()..color = flowColor.withValues(alpha: 0.12 + p.pressure.abs() * 0.18)..strokeWidth = 1.0);
+            canvas.drawCircle(Offset(x, y), radius, Paint()..color = flowColor.withValues(alpha: 0.9));
+          }
+          previous = i;
+        }
+        canvas.drawPath(center, Paint()..color = Colors.white.withValues(alpha: 0.92)..strokeWidth = 1.1..style = PaintingStyle.stroke);
+        final status = last.direction > 0 ? 'NOVA FLOW  ✦  نبض صاعد' : last.direction < 0 ? 'NOVA FLOW  ✦  نبض هابط' : 'NOVA FLOW  •  نبض متوازن';
+        _txt(canvas, status, Offset(8, 8), color: flowColor, size: 9.5, bold: true, bg: AppColors.bg.withValues(alpha: 0.88), rtl: true);
+      }
+    }
+
+    // إشارات NOVA الواضحة: العلامة هنا عرض فقط، والمنطق مصدره novaSignals دون تعديل.
+    if (L.nova) {
+      for (final signal in novaSignalsOnChart) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final buy = signal.direction > 0;
+        final x = xOf(signal.index.toDouble());
+        final y = yOf(buy ? c[signal.index].low : c[signal.index].high);
+        final color = buy ? const Color(0xFF22D3EE) : const Color(0xFFF472B6);
+        final marker = Path();
+        if (buy) {
+          marker
+            ..moveTo(x, y + 15)
+            ..lineTo(x - 7, y + 25)
+            ..lineTo(x + 7, y + 25)
+            ..close();
+        } else {
+          marker
+            ..moveTo(x, y - 15)
+            ..lineTo(x - 7, y - 25)
+            ..lineTo(x + 7, y - 25)
+            ..close();
+        }
+        canvas.drawPath(marker, Paint()..color = color.withValues(alpha: 0.95));
+        _txt(
+          canvas,
+          buy ? 'NOVA BUY' : 'NOVA SELL',
+          Offset(math.max(2.0, x - 31), buy ? y + 27 : y - 39),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.94),
+        );
+      }
+    }
+
+    if (L.nova && latestVisibleNova != null) {
+      final signal = latestVisibleNova!;
+      final startX = math.max(0.0, xOf(signal.index.toDouble()));
+      void novaTarget(double price, String label, Color color, {double width = 1.1}) {
+        if (!inY(price)) return;
+        final y = yOf(price);
+        final pen = Paint()
+          ..color = color.withValues(alpha: 0.92)
+          ..strokeWidth = width;
+        _dashed(canvas, startX, w, y, pen, dash: 5, gap: 3);
+        _txt(
+          canvas,
+          'NOVA $label',
+          Offset(math.max(2.0, w - 92), y - 13),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.92),
+          rtl: false,
+        );
+        _axis.add((y, sym.fmt(price), 'NOVA $label', color));
+      }
+      novaTarget(signal.entry, 'ENTRY', const Color(0xFFE8F1FF), width: 1.5);
+      novaTarget(signal.stopLoss, 'SL', _down);
+      novaTarget(signal.tp1, 'TP1 1R', const Color(0xFF7DD3FC));
+      novaTarget(signal.tp2, 'TP2 1.5R', const Color(0xFF38BDF8));
+      novaTarget(signal.tp3, 'TP3 2R', const Color(0xFF35E0C0), width: 1.4);
+    }
+
+    // ── GH v13: ممر الصفقة — حافتان متدرجتان بلا خطوط أفقية.
+    if (L.edgeCore && latestVisibleEdge != null) {
+      final e = latestVisibleEdge!;
+      final startX = math.max(0.0, xOf(e.index.toDouble()) - barW / 2);
+      final endX = w;
+      final leadX = math.min(endX, startX + math.max(18.0, barW * 2.2));
+      final green = const Color(0xFF16C784);
+      final red = const Color(0xFFEA3943);
+      final entryY = yOf(e.entry);
+      final targetY = yOf(e.tp3);
+      final stopY = yOf(e.stopLoss);
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final targetTop = math.min(entryY, targetY);
+      final targetBottom = math.max(entryY, targetY);
+      final stopTop = math.min(entryY, stopY);
+      final stopBottom = math.max(entryY, stopY);
+      final targetPath = Path()
+        ..moveTo(startX, entryY)
+        ..lineTo(leadX, targetTop)
+        ..lineTo(endX, targetTop)
+        ..lineTo(endX, targetBottom)
+        ..lineTo(leadX, targetBottom)
+        ..close();
+      final stopPath = Path()
+        ..moveTo(startX, entryY)
+        ..lineTo(leadX, stopTop)
+        ..lineTo(endX, stopTop)
+        ..lineTo(endX, stopBottom)
+        ..lineTo(leadX, stopBottom)
+        ..close();
+      canvas.drawPath(targetPath, Paint()
+        ..shader = LinearGradient(
+          colors: [green.withValues(alpha: 0.26), green.withValues(alpha: 0.07)],
+        ).createShader(Rect.fromLTRB(startX, targetTop, endX, targetBottom)));
+      canvas.drawPath(stopPath, Paint()
+        ..shader = LinearGradient(
+          colors: [red.withValues(alpha: 0.24), red.withValues(alpha: 0.06)],
+        ).createShader(Rect.fromLTRB(startX, stopTop, endX, stopBottom)));
+      // نقطة دخول دائرية مع هالة خفيفة؛ لا يوجد خط ENTRY أفقي.
+      canvas.drawCircle(Offset(startX, entryY), 8, Paint()..color = (e.isBuy ? green : red).withValues(alpha: 0.16));
+      canvas.drawCircle(Offset(startX, entryY), 4, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(startX, entryY), 2.5, Paint()..color = e.isBuy ? green : red);
+      _txt(
+        canvas,
+        e.isBuy ? 'BUY  •  GH' : 'SELL  •  GH',
+        Offset(math.max(4.0, startX + 11), math.max(4.0, entryY - 29)),
+        color: e.isBuy ? green : red,
+        size: 9.5,
+        bold: true,
+        bg: AppColors.bg.withValues(alpha: 0.88),
+      );
+      if (inY(e.tp3)) {
+        _txt(canvas, 'TP3  2R', Offset(math.max(4.0, endX - 48), math.min(h - 16, targetTop + 4)),
+            color: green, size: 8.5, bold: true, bg: AppColors.bg.withValues(alpha: 0.78));
+      }
+      if (inY(e.stopLoss)) {
+        _txt(canvas, 'SL', Offset(math.max(4.0, endX - 22), math.max(2.0, stopBottom - 14)),
+            color: red, size: 8.5, bold: true, bg: AppColors.bg.withValues(alpha: 0.78));
+      }
+      canvas.restore();
+    }
+
     // ── علامة مائية
     _txt(
       canvas,
