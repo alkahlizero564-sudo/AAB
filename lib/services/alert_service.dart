@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../analysis/aab_algo.dart';
+import '../analysis/almaestro.dart';
 import '../analysis/scan.dart';
 import '../analysis/za_indicator.dart';
 import '../data/symbols.dart';
@@ -104,7 +105,7 @@ class AlertService {
   /// تنبيه تجريبي من الإعدادات.
   static Future<void> test() async {
     await _initPlugin();
-    await _show(1, 'تنبيهات AAB تعمل', 'يفحص التطبيق إشارات Elgo وAK وKing والنجوم وZA على الرموز المفضلة بعد تأكيد الشمعة.');
+    await _show(1, 'تنبيهات AAB تعمل', 'يفحص التطبيق إشارات Al-Maestro وElgo وAK وKing والنجوم وZA على الرموز المفضلة بعد تأكيد الشمعة.');
   }
 
   static Future<void> _show(int id, String title, String body) => _n.show(
@@ -210,6 +211,31 @@ class AlertService {
                 'إشارة بعد إغلاق الشمعة وفق منطق ZA الثابت: تقاطع EMA${zaProfile.triggerEmaPeriod} مع بوابة اتجاه EMA${zaProfile.directionEmaPeriod} وتوافق ZA الداخلي. وزن PVT معطل ولا تُستخدم مرشحات اختيارية. لا تمثل الإشارة ضماناً للنتيجة؛ تحقق منها قبل اتخاذ قرار.',
               );
               count++;
+            }
+          }
+          // Al-Maestro: لا ننبه إلا عند ظهور الخطة على شمعة مغلقة حديثة.
+          // buildAlmaestro يعيد الخطة النشطة الحالية، لذلك نتحقق من عمر شمعة الإشارة
+          // ونستخدم مفتاحاً ثابتاً لمنع تكرار التنبيه مع كل فحص دوري.
+          final maestro = buildAlmaestro(c);
+          if (maestro != null) {
+            final maestroIndex = c.lastIndexWhere((x) => x.time == maestro.time);
+            final maxAge = tf == '5m' ? 3 : 1;
+            final isRecentClosed = maestroIndex >= 0 &&
+                maestroIndex < c.length - 1 &&
+                maestroIndex >= c.length - 1 - maxAge;
+            if (isRecentClosed) {
+              final key = '${sym.code}|$tf|Al-Maestro|${maestro.time.toIso8601String()}|${maestro.direction.name}';
+              if (!sent.contains(key)) {
+                sent.add(key);
+                final buy = maestro.direction == Direction.buy;
+                final side = buy ? 'شراء 🟢' : 'بيع 🔴';
+                await _show(
+                  key.hashCode & 0x7fffffff,
+                  'Al-Maestro: $side ${sym.code} • ${tf.toUpperCase()}',
+                  'إشارة مؤكدة بعد إغلاق الشمعة • دخول ${sym.fmt(maestro.entry)} • وقف ${sym.fmt(maestro.stopLoss)} • TP1 ${sym.fmt(maestro.tp1)} • TP2 ${sym.fmt(maestro.tp2)} • TP3 ${sym.fmt(maestro.tp3)}. تحقق من الإشارة قبل اتخاذ القرار.',
+                );
+                count++;
+              }
             }
           }
         } catch (_) {}

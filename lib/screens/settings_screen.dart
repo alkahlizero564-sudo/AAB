@@ -461,7 +461,7 @@ class _AlertsSectionState extends State<_AlertsSection> {
           activeTrackColor: AppColors.gold,
           secondary: const Icon(Icons.notifications_active_rounded, color: AppColors.gold),
           title: const Text('تنبيهات والتطبيق مقفول', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
-          subtitle: const Text('يحاول فحص المفضلة كل 5 دقائق تقريباً، وينبّهك بإشارات Elgo وAK وKing والنجوم وZA بعد تأكيد الشمعة. قد يؤخر أندرويد الفحص حسب الشبكة والبطارية.',
+          subtitle: const Text('يحاول فحص المفضلة كل 5 دقائق تقريباً، وينبّهك بإشارات Al-Maestro وElgo وAK وKing والنجوم وZA بعد تأكيد الشمعة. قد يؤخر أندرويد الفحص حسب الشبكة والبطارية.',
               style: TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4)),
           value: on,
           onChanged: busy
