@@ -771,6 +771,15 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.edgeCore = !layers.edgeCore
         ),
         (
+          name: 'CD',
+          emoji: '🕯️',
+          desc:
+              'اتجاه شمعة اليوم من افتتاحها، ثم دخول 1m/5m/15m بعد تثبيت الاتجاه والتصحيح وتأكيد الاستمرار؛ يعرض Entry وSL وTP1/TP2/TP3.',
+          health: null,
+          on: layers.cd,
+          toggle: () => layers.cd = !layers.cd
+        ),
+        (
           name: 'D',
           emoji: 'D',
           desc:
@@ -1167,6 +1176,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'AM',
               'NOVA',
               'GH',
+              'CD',
               'VO',
               'خط السيولة',
               'D',

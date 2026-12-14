@@ -32,6 +32,7 @@ import '../analysis/aor_indicator.dart';
 import '../analysis/am_indicator.dart';
 import '../analysis/nova_indicator.dart';
 import '../analysis/edge_core_indicator.dart';
+import '../analysis/cd_indicator.dart';
 import '../analysis/q_indicator.dart';
 import '../analysis/q_model.dart' show qH;
 import '../analysis/tr_indicator.dart';
@@ -73,6 +74,7 @@ class ChartLayers {
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
+  bool cd = false; // CD: اتجاه شمعة اليوم ثم دخول من الفريم الأصغر
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
@@ -139,6 +141,7 @@ class ChartLayers {
         'am': am,
         'nova': nova,
         'edgeCore': edgeCore,
+        'cd': cd,
         'epro': epro,
         'fr': fr,
         'lo': lo,
@@ -201,6 +204,7 @@ class ChartLayers {
     am = b('am', am);
     nova = b('nova', nova);
     edgeCore = b('edgeCore', edgeCore);
+    cd = b('cd', cd);
     epro = b('epro', epro);
     fr = b('fr', b('xpro', fr));
     lo = b('lo', lo);
@@ -250,6 +254,7 @@ class ChartLayers {
           bool? am,
           bool? nova,
           bool? edgeCore,
+          bool? cd,
           bool? epro,
           bool? fr,
           bool? hh,
@@ -296,6 +301,7 @@ class ChartLayers {
         ..am = am ?? this.am
         ..nova = nova ?? this.nova
         ..edgeCore = edgeCore ?? this.edgeCore
+        ..cd = cd ?? this.cd
         ..epro = epro ?? this.epro
         ..fr = fr ?? this.fr
         ..lo = lo ?? this.lo
@@ -1106,6 +1112,7 @@ class _Painter extends CustomPainter {
     final edgeSignalsOnChart = L.edgeCore
         ? edgeCoreSignals(c, higher: higher)
         : const <EdgeCoreSignal>[];
+    final cdSnapshot = L.cd ? buildCd(c, timeframe: tf) : null;
     NovaSignal? latestVisibleNova;
     for (final signal in novaSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
@@ -1113,6 +1120,10 @@ class _Painter extends CustomPainter {
     EdgeCoreSignal? latestVisibleEdge;
     for (final signal in edgeSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleEdge = signal;
+    }
+    CdSignal? latestVisibleCd;
+    for (final signal in cdSnapshot?.signals ?? const <CdSignal>[]) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleCd = signal;
     }
     AmSignal? latestVisibleAm;
     for (final signal in amSignalsOnChart) {
@@ -1235,6 +1246,16 @@ class _Painter extends CustomPainter {
         latestVisibleEdge!.entry,
         latestVisibleEdge!.stopLoss,
         latestVisibleEdge!.tp3,
+      ]) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
+      }
+    }
+    if (latestVisibleCd != null) {
+      for (final double price in <double>[
+        latestVisibleCd!.entry,
+        latestVisibleCd!.stopLoss,
+        latestVisibleCd!.tp3,
       ]) {
         hi = math.max(hi, price);
         lo = math.min(lo, price);
@@ -1653,6 +1674,48 @@ class _Painter extends CustomPainter {
         bg: directionColor.withValues(alpha: 0.92),
       );
       canvas.restore();
+    }
+
+    // ── CD: اتجاه شمعة اليوم من افتتاحها ثم دخول الفريم الأصغر.
+    if (L.cd && cdSnapshot != null && cdSnapshot.dayOpen.isFinite) {
+      final bullish = cdSnapshot.dayDirection > 0;
+      final cdAccent = bullish ? const Color(0xFFF59E0B) : const Color(0xFFA78BFA);
+      final openY = yOf(cdSnapshot.dayOpen);
+      if (inY(cdSnapshot.dayOpen)) {
+        _dashed(canvas, 0, w, openY, Paint()..color = cdAccent.withValues(alpha: .86)..strokeWidth = 1.1, dash: 6, gap: 4);
+        _txt(canvas, bullish ? 'CD DAILY BULLISH • OPEN' : 'CD DAILY BEARISH • OPEN', Offset(math.max(4.0, w - 150), openY - 13), color: Colors.white, size: 8.5, bold: true, bg: cdAccent.withValues(alpha: .9));
+      }
+      final s = latestVisibleCd;
+      if (s != null) {
+        final startX = math.max(0.0, xOf(s.index.toDouble()) - barW / 2);
+        final entryY = yOf(s.entry), stopY = yOf(s.stopLoss), tp3Y = yOf(s.tp3);
+        canvas.drawRect(Rect.fromLTRB(startX, math.min(entryY, tp3Y), w, math.max(entryY, tp3Y)), Paint()..color = const Color(0xFF22D3EE).withValues(alpha: .065));
+        canvas.drawRect(Rect.fromLTRB(startX, math.min(entryY, stopY), w, math.max(entryY, stopY)), Paint()..color = const Color(0xFFFB7185).withValues(alpha: .055));
+        void cdLevel(double price, String label, Color color, {double width = 1.1}) {
+          if (!inY(price)) return;
+          final y = yOf(price);
+          _dashed(canvas, startX, w, y, Paint()..color = color.withValues(alpha: .9)..strokeWidth = width, dash: 7, gap: 4);
+          _txt(canvas, 'CD $label  ${sym.fmt(price)}', Offset(math.max(4.0, w - 122), y - 12), color: Colors.white, size: 8.5, bold: true, bg: color.withValues(alpha: .92));
+          _axis.add((y, sym.fmt(price), 'CD $label', color));
+        }
+        cdLevel(s.stopLoss, 'SL', const Color(0xFFFB7185), width: 1.35);
+        cdLevel(s.entry, 'ENTRY', cdAccent, width: 1.55);
+        cdLevel(s.tp1, 'TP1 1R', const Color(0xFF22D3EE));
+        cdLevel(s.tp2, 'TP2 1.5R', const Color(0xFF22D3EE));
+        cdLevel(s.tp3, 'TP3 2R', const Color(0xFF22D3EE), width: 1.35);
+        final markerY = s.isBuy ? yOf(c[s.index].low) + 18 : yOf(c[s.index].high) - 18;
+        final marker = Path();
+        if (s.isBuy) {
+          marker..moveTo(startX, markerY - 12)..lineTo(startX - 8, markerY + 2)..lineTo(startX + 8, markerY + 2)..close();
+        } else {
+          marker..moveTo(startX, markerY + 12)..lineTo(startX - 8, markerY - 2)..lineTo(startX + 8, markerY - 2)..close();
+        }
+        canvas.drawPath(marker, Paint()..color = cdAccent.withValues(alpha: .95));
+        final diamond = Path()..moveTo(startX, entryY - 8)..lineTo(startX + 8, entryY)..lineTo(startX, entryY + 8)..lineTo(startX - 8, entryY)..close();
+        canvas.drawPath(diamond, Paint()..color = AppColors.bg..style = PaintingStyle.fill);
+        canvas.drawPath(diamond, Paint()..color = cdAccent..style = PaintingStyle.stroke..strokeWidth = 2);
+        _txt(canvas, s.isBuy ? 'CD BUY • DAILY BULLISH' : 'CD SELL • DAILY BEARISH', Offset(math.max(4.0, startX + 12), (entryY - 34).clamp(4.0, h - 22).toDouble()), color: Colors.white, size: 9, bold: true, bg: cdAccent.withValues(alpha: .92));
+      }
     }
 
     // ── علامة مائية
