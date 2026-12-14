@@ -762,6 +762,15 @@ class _ChartScreenState extends State<ChartScreen> {
           toggle: () => layers.fl = !layers.fl
         ),
         (
+          name: 'GH',
+          emoji: '📊',
+          desc:
+              'GH v13: زخم مطبّع بالتذبذب مع EMA21/89 وتوافق الفريم الأعلى؛ يعرض الدخول والوقف وTP1/TP2/TP3. تجريبي وغير مضمون.',
+          health: null,
+          on: layers.edgeCore,
+          toggle: () => layers.edgeCore = !layers.edgeCore
+        ),
+        (
           name: 'D',
           emoji: 'D',
           desc:
