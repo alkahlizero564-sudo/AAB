@@ -72,7 +72,7 @@ class ChartLayers {
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
-  bool edgeCore = false; // GH v13: زخم مطبّع بالتذبذب
+  bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
@@ -1565,66 +1565,93 @@ class _Painter extends CustomPainter {
       novaTarget(signal.tp3, 'TP3 2R', const Color(0xFF35E0C0), width: 1.4);
     }
 
-    // ── GH v13: ممر الصفقة — حافتان متدرجتان بلا خطوط أفقية.
+    // ── GH v14: خطة صفقة احترافية — مناطق واضحة ومستويات قابلة للقراءة.
     if (L.edgeCore && latestVisibleEdge != null) {
       final e = latestVisibleEdge!;
       final startX = math.max(0.0, xOf(e.index.toDouble()) - barW / 2);
       final endX = w;
-      final leadX = math.min(endX, startX + math.max(18.0, barW * 2.2));
       final green = const Color(0xFF16C784);
       final red = const Color(0xFFEA3943);
+      final entryColor = const Color(0xFF60A5FA);
+      final directionColor = e.isBuy ? green : red;
       final entryY = yOf(e.entry);
-      final targetY = yOf(e.tp3);
+      final tp3Y = yOf(e.tp3);
       final stopY = yOf(e.stopLoss);
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
-      final targetTop = math.min(entryY, targetY);
-      final targetBottom = math.max(entryY, targetY);
+      final targetTop = math.min(entryY, tp3Y);
+      final targetBottom = math.max(entryY, tp3Y);
       final stopTop = math.min(entryY, stopY);
       final stopBottom = math.max(entryY, stopY);
-      final targetPath = Path()
-        ..moveTo(startX, entryY)
-        ..lineTo(leadX, targetTop)
-        ..lineTo(endX, targetTop)
-        ..lineTo(endX, targetBottom)
-        ..lineTo(leadX, targetBottom)
-        ..close();
-      final stopPath = Path()
-        ..moveTo(startX, entryY)
-        ..lineTo(leadX, stopTop)
-        ..lineTo(endX, stopTop)
-        ..lineTo(endX, stopBottom)
-        ..lineTo(leadX, stopBottom)
-        ..close();
-      canvas.drawPath(targetPath, Paint()
-        ..shader = LinearGradient(
-          colors: [green.withValues(alpha: 0.26), green.withValues(alpha: 0.07)],
-        ).createShader(Rect.fromLTRB(startX, targetTop, endX, targetBottom)));
-      canvas.drawPath(stopPath, Paint()
-        ..shader = LinearGradient(
-          colors: [red.withValues(alpha: 0.24), red.withValues(alpha: 0.06)],
-        ).createShader(Rect.fromLTRB(startX, stopTop, endX, stopBottom)));
-      // نقطة دخول دائرية مع هالة خفيفة؛ لا يوجد خط ENTRY أفقي.
-      canvas.drawCircle(Offset(startX, entryY), 8, Paint()..color = (e.isBuy ? green : red).withValues(alpha: 0.16));
-      canvas.drawCircle(Offset(startX, entryY), 4, Paint()..color = Colors.white);
-      canvas.drawCircle(Offset(startX, entryY), 2.5, Paint()..color = e.isBuy ? green : red);
+      final targetRect = Rect.fromLTRB(startX, targetTop, endX, targetBottom);
+      final stopRect = Rect.fromLTRB(startX, stopTop, endX, stopBottom);
+      canvas.drawRect(targetRect, Paint()..color = green.withValues(alpha: 0.075));
+      canvas.drawRect(stopRect, Paint()..color = red.withValues(alpha: 0.065));
+
+      void ghLevel(double price, String label, Color color, {double width = 1.1}) {
+        if (!inY(price)) return;
+        final y = yOf(price);
+        _dashed(
+          canvas,
+          startX,
+          endX,
+          y,
+          Paint()
+            ..color = color.withValues(alpha: 0.88)
+            ..strokeWidth = width,
+          dash: 7,
+          gap: 4,
+        );
+        _txt(
+          canvas,
+          'GH $label  ${sym.fmt(price)}',
+          Offset(math.max(4.0, endX - 112), y - 12),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.92),
+        );
+        _axis.add((y, sym.fmt(price), 'GH $label', color));
+      }
+
+      ghLevel(e.stopLoss, 'SL', red, width: 1.4);
+      ghLevel(e.entry, 'ENTRY', entryColor, width: 1.6);
+      ghLevel(e.tp1, 'TP1 1R', green);
+      ghLevel(e.tp2, 'TP2 1.5R', green);
+      ghLevel(e.tp3, 'TP3 2R', green, width: 1.4);
+
+      // سهم اتجاه واضح عند شمعة الإشارة، مع نقطة دخول مركزية.
+      final markerY = e.isBuy ? yOf(c[e.index].low) + 18 : yOf(c[e.index].high) - 18;
+      final marker = Path();
+      if (e.isBuy) {
+        marker
+          ..moveTo(startX, markerY - 12)
+          ..lineTo(startX - 8, markerY + 2)
+          ..lineTo(startX + 8, markerY + 2)
+          ..close();
+      } else {
+        marker
+          ..moveTo(startX, markerY + 12)
+          ..lineTo(startX - 8, markerY - 2)
+          ..lineTo(startX + 8, markerY - 2)
+          ..close();
+      }
+      canvas.drawPath(marker, Paint()..color = directionColor.withValues(alpha: 0.95));
+      canvas.drawCircle(Offset(startX, entryY), 6, Paint()..color = directionColor.withValues(alpha: 0.18));
+      canvas.drawCircle(Offset(startX, entryY), 3, Paint()..color = Colors.white);
+      canvas.drawCircle(Offset(startX, entryY), 2, Paint()..color = directionColor);
+
+      // بطاقة تعريف صغيرة بدل النص العائم القديم.
+      final badgeY = (entryY - 34).clamp(4.0, h - 22).toDouble();
       _txt(
         canvas,
-        e.isBuy ? 'BUY  •  GH' : 'SELL  •  GH',
-        Offset(math.max(4.0, startX + 11), math.max(4.0, entryY - 29)),
-        color: e.isBuy ? green : red,
-        size: 9.5,
+        e.isBuy ? 'GH  BUY  •  خطة 2R' : 'GH  SELL  •  خطة 2R',
+        Offset(math.max(4.0, startX + 12), badgeY),
+        color: Colors.white,
+        size: 9,
         bold: true,
-        bg: AppColors.bg.withValues(alpha: 0.88),
+        bg: directionColor.withValues(alpha: 0.92),
       );
-      if (inY(e.tp3)) {
-        _txt(canvas, 'TP3  2R', Offset(math.max(4.0, endX - 48), math.min(h - 16, targetTop + 4)),
-            color: green, size: 8.5, bold: true, bg: AppColors.bg.withValues(alpha: 0.78));
-      }
-      if (inY(e.stopLoss)) {
-        _txt(canvas, 'SL', Offset(math.max(4.0, endX - 22), math.max(2.0, stopBottom - 14)),
-            color: red, size: 8.5, bold: true, bg: AppColors.bg.withValues(alpha: 0.78));
-      }
       canvas.restore();
     }
 

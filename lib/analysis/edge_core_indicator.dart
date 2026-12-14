@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import '../models.dart';
 import 'indicators.dart';
 
-/// إشارة EDGE CORE v13. الحساب مستقل عن NOVA وAOR وAM.
+/// إشارة EDGE CORE v14. الحساب مستقل عن NOVA وAOR وAM.
 class EdgeCoreSignal {
   final int index;
   final int direction;
@@ -26,7 +26,7 @@ class EdgeCoreSignal {
   bool get isBuy => direction > 0;
 }
 
-/// EDGE CORE v13: زخم مطبّع بالتذبذب + EMA21/89 + كفاءة الحركة + توافق HTF.
+/// EDGE CORE v14: زخم مطبّع بالتذبذب + EMA21/89 + كفاءة الحركة + توافق HTF.
 /// لا توجد إعدادات اختيارية للمستخدم؛ هذه هي المعادلة التي اجتازت OOS.
 List<EdgeCoreSignal> edgeCoreSignals(
   List<Candle> candles, {
@@ -67,7 +67,7 @@ List<EdgeCoreSignal> edgeCoreSignals(
     final dm = upMove + downMove > 0
         ? (upMove - downMove) / (upMove + downMove)
         : 0.0;
-    final look = vr >= 1 ? 10 : 16;
+    final look = vr >= 1 ? 12 : 18;
     var hi = -double.infinity, lo = double.infinity;
     for (var k = i - look; k < i; k++) {
       hi = math.max(hi, candles[k].high);
@@ -77,24 +77,24 @@ List<EdgeCoreSignal> edgeCoreSignals(
     final range = math.max(bar.high - bar.low, 1e-12);
     final body = (bar.close - bar.open).abs();
     final volumeOk = !volume[i].isFinite || volume[i] <= 0 || bar.volume >= volume[i];
-    final common = efficiency >= .30 && body >= .35 * a && volumeOk;
+    final common = efficiency >= .35 && body >= .40 * a && volumeOk;
     final bull = common &&
         bar.close > hi &&
-        roc >= .85 &&
-        dm >= .18 &&
+        roc >= 1.00 &&
+        dm >= .22 &&
         fast[i] > slow[i] &&
         fast[i] > fast[i - 5] &&
         higherDir[i] == 1 &&
-        (bar.high - bar.close) / range <= .25;
+        (bar.high - bar.close) / range <= .20;
     final bear = common &&
         bar.close < lo &&
-        roc <= -.85 &&
-        dm <= -.18 &&
+        roc <= -1.00 &&
+        dm <= -.22 &&
         fast[i] < slow[i] &&
         fast[i] < fast[i - 5] &&
         higherDir[i] == -1 &&
-        (bar.close - bar.low) / range <= .25;
-    if (!(bull || bear) || i - last < 10) continue;
+        (bar.close - bar.low) / range <= .20;
+    if (!(bull || bear) || i - last < 12) continue;
 
     final direction = bull ? 1 : -1;
     final mult = (1.25 + (1 - vr) * .25).clamp(1.05, 1.55).toDouble();
