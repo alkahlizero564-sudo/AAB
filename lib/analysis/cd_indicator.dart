@@ -36,7 +36,11 @@ class CdSnapshot {
   });
 }
 
-CdSnapshot buildCd(List<Candle> candles, {String timeframe = '5m'}) {
+CdSnapshot buildCd(
+  List<Candle> candles, {
+  String timeframe = '5m',
+  List<Candle>? daily,
+}) {
   if (candles.isEmpty) {
     return const CdSnapshot(signals: [], dayOpen: double.nan, dayDirection: 0);
   }
@@ -56,6 +60,11 @@ CdSnapshot buildCd(List<Candle> candles, {String timeframe = '5m'}) {
   final dayKey = <DateTime>[];
   final dayOpen = List<double>.filled(n, double.nan);
   final dayIndex = <DateTime, int>{};
+  final dailyByDay = <DateTime, Candle>{};
+  for (final candle in daily ?? const <Candle>[]) {
+    final t = DateTime.utc(candle.time.year, candle.time.month, candle.time.day);
+    dailyByDay[t] = candle;
+  }
   for (var i = 0; i < n; i++) {
     final t = DateTime.utc(candles[i].time.year, candles[i].time.month, candles[i].time.day);
     var di = dayIndex[t];
@@ -64,10 +73,10 @@ CdSnapshot buildCd(List<Candle> candles, {String timeframe = '5m'}) {
       dayIndex[t] = di;
       dayKey.add(t);
     }
-    dayOpen[i] = dayOpen[i].isFinite ? dayOpen[i] : candles[i].open;
+    dayOpen[i] = dailyByDay[t]?.open ?? candles[i].open;
     // تعيين افتتاح اليوم لأول شمعة فقط ثم نسخه لبقية اليوم.
     if (i == 0 || dayIndex[DateTime.utc(candles[i - 1].time.year, candles[i - 1].time.month, candles[i - 1].time.day)] != di) {
-      dayOpen[i] = candles[i].open;
+      dayOpen[i] = dailyByDay[t]?.open ?? candles[i].open;
     } else {
       dayOpen[i] = dayOpen[i - 1];
     }
@@ -81,6 +90,13 @@ CdSnapshot buildCd(List<Candle> candles, {String timeframe = '5m'}) {
     } else {
       dHigh[dHigh.length - 1] = dHigh.last > c.high ? dHigh.last : c.high;
       dLow[dLow.length - 1] = dLow.last < c.low ? dLow.last : c.low;
+    }
+  }
+  for (var d = 0; d < dayKey.length; d++) {
+    final reference = dailyByDay[dayKey[d]];
+    if (reference != null) {
+      dHigh[d] = reference.high;
+      dLow[d] = reference.low;
     }
   }
   final dailyAtr = <double?>[];

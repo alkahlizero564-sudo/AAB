@@ -2624,6 +2624,7 @@ class _ChartScreenState extends State<ChartScreen> {
               sym: st.symbol,
               tf: st.tf,
               higher: st.htf,
+              daily: st.daily,
               layers: eff,
               onSelect: (i) => setState(() => sel = i),
             ),

@@ -412,6 +412,7 @@ class NativeChart extends StatefulWidget {
   final MarketSymbol sym;
   final String tf;
   final List<Candle>? higher;
+  final List<Candle>? daily;
   final ChartLayers layers;
   final ValueChanged<int?>?
       onSelect; // رقم الشمعة تحت المؤشر المتقاطع (null عند الإخفاء)
@@ -458,6 +459,7 @@ class NativeChart extends StatefulWidget {
     required this.sym,
     required this.tf,
     this.higher,
+    this.daily,
     required this.layers,
   });
 
@@ -1112,7 +1114,7 @@ class _Painter extends CustomPainter {
     final edgeSignalsOnChart = L.edgeCore
         ? edgeCoreSignals(c, higher: higher)
         : const <EdgeCoreSignal>[];
-    final cdSnapshot = L.cd ? buildCd(c, timeframe: tf) : null;
+    final cdSnapshot = L.cd ? buildCd(c, timeframe: tf, daily: daily) : null;
     NovaSignal? latestVisibleNova;
     for (final signal in novaSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
