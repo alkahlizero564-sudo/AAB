@@ -1263,6 +1263,15 @@ class _Painter extends CustomPainter {
         lo = math.min(lo, price);
       }
     }
+    if (cdSnapshot != null) {
+      for (var i = i0; i <= i1 && i < cdSnapshot.flowLine.length; i++) {
+        final price = cdSnapshot.flowLine[i];
+        if (price.isFinite) {
+          hi = math.max(hi, price);
+          lo = math.min(lo, price);
+        }
+      }
+    }
     if (L.lo && lor != null) {
       LiquidityTrade? visibleTrade;
       for (final trade in lor!.trades) {
@@ -1683,6 +1692,34 @@ class _Painter extends CustomPainter {
       final bullish = cdSnapshot.dayDirection > 0;
       final cdAccent = bullish ? const Color(0xFFF59E0B) : const Color(0xFFA78BFA);
       final openY = yOf(cdSnapshot.dayOpen);
+      // الخط المتحرك الرئيسي: لونه يتبع اتجاه شمعة اليوم، ويتغير سطوعه
+      // قليلًا عند تباطؤ الحركة بدل تبديل الاتجاه مع كل شمعة صغيرة.
+      for (var i = math.max(i0, 1).toInt();
+          i < i1 && i + 1 < cdSnapshot.flowLine.length;
+          i++) {
+        final p0 = cdSnapshot.flowLine[i], p1 = cdSnapshot.flowLine[i + 1];
+        if (!p0.isFinite || !p1.isFinite) continue;
+        final rising = p1 >= p0;
+        final lineColor = bullish
+            ? (rising ? const Color(0xFFF59E0B) : const Color(0xFFFBBF24))
+            : (rising ? const Color(0xFFC4B5FD) : const Color(0xFFA78BFA));
+        canvas.drawLine(
+          Offset(xOf(i.toDouble()), yOf(p0)),
+          Offset(xOf((i + 1).toDouble()), yOf(p1)),
+          Paint()
+            ..color = lineColor.withValues(alpha: .24)
+            ..strokeWidth = 6
+            ..strokeCap = StrokeCap.round,
+        );
+        canvas.drawLine(
+          Offset(xOf(i.toDouble()), yOf(p0)),
+          Offset(xOf((i + 1).toDouble()), yOf(p1)),
+          Paint()
+            ..color = lineColor
+            ..strokeWidth = 2.4
+            ..strokeCap = StrokeCap.round,
+        );
+      }
       if (inY(cdSnapshot.dayOpen)) {
         _dashed(canvas, 0, w, openY, Paint()..color = cdAccent.withValues(alpha: .86)..strokeWidth = 1.1, dash: 6, gap: 4);
         _txt(canvas, bullish ? 'CD DAILY BULLISH • OPEN' : 'CD DAILY BEARISH • OPEN', Offset(math.max(4.0, w - 150), openY - 13), color: Colors.white, size: 8.5, bold: true, bg: cdAccent.withValues(alpha: .9));

@@ -26,11 +26,13 @@ class CdSignal {
 
 class CdSnapshot {
   final List<CdSignal> signals;
+  final List<double> flowLine;
   final double dayOpen;
   final int dayDirection;
 
   const CdSnapshot({
     required this.signals,
+    required this.flowLine,
     required this.dayOpen,
     required this.dayDirection,
   });
@@ -42,12 +44,23 @@ CdSnapshot buildCd(
   List<Candle>? daily,
 }) {
   if (candles.isEmpty) {
-    return const CdSnapshot(signals: [], dayOpen: double.nan, dayDirection: 0);
+    return const CdSnapshot(
+      signals: [],
+      flowLine: [],
+      dayOpen: double.nan,
+      dayDirection: 0,
+    );
   }
   final n = candles.length;
   final closes = candles.map((e) => e.close).toList();
   final atrV = atr(candles, 14);
   final e9 = ema(closes, 9), e21 = ema(closes, 21);
+  final flowLine = List<double>.generate(
+    n,
+    (i) => e9[i].isFinite && e21[i].isFinite
+        ? .62 * e9[i] + .38 * e21[i]
+        : double.nan,
+  );
   final volume = candles.map((e) => e.volume).toList();
   final volAvg = List<double>.filled(n, double.nan);
   for (var i = 19; i < n; i++) {
@@ -150,5 +163,10 @@ CdSnapshot buildCd(
     lastSignal = i;
   }
   final currentBias = closes.last > dayOpen.last ? 1 : (closes.last < dayOpen.last ? -1 : 0);
-  return CdSnapshot(signals: out, dayOpen: dayOpen.last, dayDirection: currentBias);
+  return CdSnapshot(
+    signals: out,
+    flowLine: flowLine,
+    dayOpen: dayOpen.last,
+    dayDirection: currentBias,
+  );
 }
