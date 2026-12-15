@@ -690,6 +690,7 @@ class _NativeChartState extends State<NativeChart>
                   widget.sym,
                   widget.tf,
                   widget.higher,
+                  widget.daily,
                   visible,
                   shift,
                   cross,
@@ -791,6 +792,7 @@ class _Painter extends CustomPainter {
   final MarketSymbol sym;
   final String tf;
   final List<Candle>? higher;
+  final List<Candle>? daily;
   final double visible, shift;
   final Offset? cross;
   final ChartLayers L;
@@ -829,7 +831,7 @@ class _Painter extends CustomPainter {
  final SmcResult? smc;
   final OrFlowResult? orFlow;
   final AN0Result? an0;
-  _Painter(this.c, this.s, this.f, this.sym, this.tf, this.higher, this.visible, this.shift,
+  _Painter(this.c, this.s, this.f, this.sym, this.tf, this.higher, this.daily, this.visible, this.shift,
       this.cross, this.L, this.yZoom, this.now, this.al, Listenable? repaint,
       [this.ak,
       this.ar,
