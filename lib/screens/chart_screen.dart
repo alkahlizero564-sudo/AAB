@@ -297,6 +297,64 @@ class _ChartScreenState extends State<ChartScreen> {
     return (data, rows, long);
   }
 
+  Future<void> _showVisionTest(AppState st) async {
+    var data = List<Candle>.of(st.candles);
+    var extended = false;
+    try {
+      final history = await st.fetchLong();
+      if (history.length > data.length) {
+        data = history;
+        extended = true;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    final result = buildVision(data);
+    final x = result.stats;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surface,
+      isScrollControlled: true,
+      builder: (_) => Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('اختبار AAB Vision — ${st.symbol.code} ${st.tf}',
+                style: const TextStyle(color: AppColors.text, fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('الاختبار على ${data.length} شمعة تاريخية${extended ? ' (تاريخ موسّع)' : ' (البيانات المحمّلة حالياً)'}. الدخول عند افتتاح الشمعة التالية، واحتساب الوقف أولاً عند تعارض الوقف والهدف.',
+                style: const TextStyle(color: AppColors.muted, fontSize: 11, height: 1.4)),
+            const SizedBox(height: 14),
+            Wrap(spacing: 18, runSpacing: 12, children: [
+              _visionMetric('الصفقات', '${x.trades}'),
+              _visionMetric('نسبة النجاح', '${(x.winRate * 100).toStringAsFixed(1)}%'),
+              _visionMetric('صافي النتيجة', '${x.netR >= 0 ? '+' : ''}${x.netR.toStringAsFixed(1)}R'),
+              _visionMetric('متوسط الصفقة', '${x.avgR >= 0 ? '+' : ''}${x.avgR.toStringAsFixed(2)}R'),
+              _visionMetric('معامل الربح', x.profitFactor.isInfinite ? '∞' : x.profitFactor.toStringAsFixed(2)),
+              _visionMetric('أقصى تراجع', '${x.maxDrawdownR.toStringAsFixed(1)}R'),
+            ]),
+            const SizedBox(height: 12),
+            Text(x.trades < 30
+                ? 'تنبيه: العينة أقل من 30 صفقة؛ لا تكفي للحكم على موثوقية المؤشر.'
+                : 'النتائج تاريخية ولا تضمن الأداء المستقبلي. الاختبار الحالي لا يخصم السبريد أو العمولة أو الانزلاق السعري.',
+                style: const TextStyle(color: AppColors.gold, fontSize: 10, height: 1.4)),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _visionMetric(String label, String value) => SizedBox(
+    width: 104,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(color: AppColors.muted, fontSize: 10)),
+      const SizedBox(height: 3),
+      Text(value, style: const TextStyle(color: AppColors.text, fontSize: 16, fontWeight: FontWeight.w800)),
+    ]),
+  );
+
   void _showBench(AppState st) {
     final future = _benchData(st);
     final title =
@@ -2529,6 +2587,12 @@ class _ChartScreenState extends State<ChartScreen> {
                       primary: true,
                     ),
                     const ZButton(),
+                    _iconTool(
+                      Icons.science_outlined,
+                      'اختبار AAB Vision تاريخياً',
+                      () => _showVisionTest(st),
+                      on: layers.vision,
+                    ),
                     _iconTool(
                       Icons.leaderboard_outlined,
                       'مقارنة المؤشرات',
