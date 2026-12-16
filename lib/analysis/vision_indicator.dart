@@ -91,7 +91,8 @@ VisionResult buildVision(List<Candle> candles) {
   for (var i = 0; i < n; i++) {
     final fast = _emaAt(closes, i, fastPeriod);
     final slow = _emaAt(closes, i, slowPeriod);
-    path[i] = fast.isFinite ? fast : closes[i];
+    // The visual trace follows the actual close-to-close price path; EMA is used only for signal interpretation.
+    path[i] = closes[i];
     if (i > 0) dirs[i] = closes[i] >= closes[i - 1] ? 1 : -1;
     if (i < slowPeriod + 1) continue;
 
