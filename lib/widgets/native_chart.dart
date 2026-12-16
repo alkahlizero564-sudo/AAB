@@ -1782,9 +1782,12 @@ class _Painter extends CustomPainter {
         canvas.drawLine(Offset(xOf((i - 1).toDouble()), yOf(p0)), Offset(xOf(i.toDouble()), yOf(p1)),
             Paint()..color = color..strokeWidth = 2.3..strokeCap = StrokeCap.round);
       }
-      VisionTrade? latest;
-      for (final t in v.trades) {
-        if (t.signalIndex >= i0 && t.signalIndex <= i1) latest = t;
+      VisionTrade? latest = v.latestSignal;
+      if (latest == null || latest.signalIndex < i0 || latest.signalIndex > i1) {
+        latest = null;
+        for (final t in v.trades) {
+          if (t.signalIndex >= i0 && t.signalIndex <= i1) latest = t;
+        }
       }
       if (latest != null) {
         final t = latest!;
