@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
 import '../analysis/vision_indicator.dart';
+import '../analysis/phase_field_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
@@ -50,6 +51,7 @@ import '../theme.dart';
 
 class ChartLayers {
   bool vision = false; // AAB Vision Intelligence
+  bool phaseField = false; // Phase Field: auction geometry + recursive pressure memory
   bool fib = false,
       vp = false,
       poc = false,
@@ -120,6 +122,7 @@ class ChartLayers {
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
        'vision': vision,
+       'phaseField': phaseField,
        'fib': fib,
         'vp': vp,
         'poc': poc,
@@ -184,6 +187,7 @@ class ChartLayers {
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
     vision = b('vision', vision);
+    phaseField = b('phaseField', phaseField);
     fib = b('fib', fib);
     vp = b('vp', vp);
     poc = b('poc', poc);
@@ -248,7 +252,8 @@ class ChartLayers {
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
  ChartLayers copyWith(
-          {bool? vision,
+          {bool? phaseField,
+          bool? vision,
           bool? sigs,
           bool? elgo,
           bool? d,
@@ -282,6 +287,7 @@ class ChartLayers {
           bool? star,
           bool? maestro}) =>
       ChartLayers()
+        ..phaseField = phaseField ?? this.phaseField
         ..vision = vision ?? this.vision
         ..fib = fib
         ..vp = vp
@@ -416,6 +422,7 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? zaMarks; // إشارات ZA المؤكدة عند إغلاق الشمعة
   final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E على لوحة RSI فقط
   final VisionResult? vision;
+  final PhaseResult? phaseField;
   final MarketSymbol sym;
   final String tf;
   final List<Candle>? higher;
@@ -462,6 +469,7 @@ class NativeChart extends StatefulWidget {
     this.zaMarks,
     this.rsiMarks,
     this.vision,
+    this.phaseField,
     this.onSelect,
     this.repaint,
     required this.sym,
@@ -738,6 +746,7 @@ class _NativeChartState extends State<NativeChart>
                   widget.quantumResult,
                   widget.rsiMarks,
                   widget.vision,
+                  widget.phaseField,
                   widget.smcResult,
                   widget.an0Result,
                   widget.gfResult,
@@ -833,6 +842,7 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zam;
   final List<ChartMark>? rsim;
   final VisionResult? vision;
+  final PhaseResult? phaseField;
   final DResult? dr;
   final GfResult? gf;
   final TRResult? tr;
@@ -872,6 +882,7 @@ class _Painter extends CustomPainter {
       this.quantum,
       this.rsim,
       this.vision,
+      this.phaseField,
       this.smc,
       this.an0,
       this.gf,
@@ -1817,6 +1828,41 @@ class _Painter extends CustomPainter {
         _txt(canvas, t.isBuy ? 'VISION BUY' : 'VISION SELL',
             Offset(math.min(w - 90, startX + 9), (markerY - 30).clamp(3.0, h - 20).toDouble()),
             color: Colors.white, size: 9, bold: true, bg: col);
+      }
+    }
+
+    // ── Phase Field: continuous state ribbon and latest signal levels.
+    if (L.phaseField && phaseField != null) {
+      final r = phaseField!;
+      for (var i = math.max(i0, 1); i <= i1 && i < r.field.length; i++) {
+        final p0 = c[i - 1].close, p1 = c[i].close;
+        final d = r.field[i];
+        final color = d >= 0 ? const Color(0xFF43D9B0) : const Color(0xFFFF8A65);
+        final opacity = (0.30 + d.abs() * 0.65).clamp(0.0, 1.0).toDouble();
+        canvas.drawLine(Offset(xOf((i - 1).toDouble()), yOf(p0)), Offset(xOf(i.toDouble()), yOf(p1)),
+          Paint()..color = color.withValues(alpha: opacity)..strokeWidth = 2.8 + d.abs() * 1.8..strokeCap = StrokeCap.round);
+      }
+      final t = r.latest;
+      if (t != null && t.signalIndex >= i0 && t.signalIndex <= i1) {
+        final color = t.isBuy ? const Color(0xFF00C98D) : const Color(0xFFFF5B67);
+        final x = xOf(t.signalIndex.toDouble());
+        final y = yOf(t.isBuy ? c[t.signalIndex].low : c[t.signalIndex].high);
+        _txt(canvas, t.isBuy ? 'PHASE BUY' : 'PHASE SELL',
+          Offset(x.clamp(4.0, w - 88).toDouble(), (y + (t.isBuy ? 12 : -22)).clamp(3.0, h - 20).toDouble()),
+          color: Colors.white, size: 9, bold: true, bg: color);
+        void phaseLevel(double price, String tag, Color col) {
+          if (!inY(price)) return;
+          final yy = yOf(price);
+          _dashed(canvas, math.max(0.0, x), w, yy, Paint()..color = col.withValues(alpha: .85)..strokeWidth = 1.1);
+          _txt(canvas, 'PF $tag ${sym.fmt(price)}', Offset(math.max(4.0, w - 110), yy - 11),
+            color: Colors.white, size: 8, bold: true, bg: col.withValues(alpha: .9));
+          _axis.add((yy, sym.fmt(price), 'PF $tag', col));
+        }
+        phaseLevel(t.stop, 'SL', const Color(0xFFEF5350));
+        phaseLevel(t.entry, 'IN', const Color(0xFF64B5F6));
+        phaseLevel(t.tp1, 'T1', const Color(0xFF26A69A));
+        phaseLevel(t.tp2, 'T2', const Color(0xFF26A69A));
+        phaseLevel(t.tp3, 'T3', const Color(0xFF26A69A));
       }
     }
 

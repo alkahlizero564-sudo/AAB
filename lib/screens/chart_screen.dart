@@ -14,6 +14,7 @@ import '../analysis/epro_indicator.dart';
 import '../analysis/nova_indicator.dart';
 import '../analysis/edge_core_indicator.dart';
 import '../analysis/vision_indicator.dart';
+import '../analysis/phase_field_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -2588,6 +2589,12 @@ class _ChartScreenState extends State<ChartScreen> {
                     ),
                     const ZButton(),
                     _iconTool(
+                      Icons.bubble_chart_outlined,
+                      'Phase Field — المؤشر الحركي',
+                      () => setState(() => layers.phaseField = !layers.phaseField),
+                      on: layers.phaseField,
+                    ),
+                    _iconTool(
                       Icons.science_outlined,
                       'اختبار AAB Vision تاريخياً',
                       () => _showVisionTest(st),
@@ -2701,6 +2708,7 @@ class _ChartScreenState extends State<ChartScreen> {
               daily: st.daily,
               layers: eff,
               vision: eff.vision ? buildVision(st.candles) : null,
+              phaseField: eff.phaseField ? buildPhaseField(st.candles) : null,
               onSelect: (i) => setState(() => sel = i),
             ),
           ),
