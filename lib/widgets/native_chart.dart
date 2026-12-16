@@ -423,7 +423,6 @@ class NativeChart extends StatefulWidget {
   final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E على لوحة RSI فقط
   final VisionResult? vision;
   final PhaseResult? phaseField;
-  final PhaseResult? phaseField;
   final MarketSymbol sym;
   final String tf;
   final List<Candle>? higher;
@@ -843,6 +842,7 @@ class _Painter extends CustomPainter {
   final List<ChartMark>? zam;
   final List<ChartMark>? rsim;
   final VisionResult? vision;
+  final PhaseResult? phaseField;
   final DResult? dr;
   final GfResult? gf;
   final TRResult? tr;
