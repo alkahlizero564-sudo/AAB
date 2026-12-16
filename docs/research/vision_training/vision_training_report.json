@@ -1,0 +1,94 @@
+{
+  "method": "EMA crossover calibration on the visual close-path; not a neural network",
+  "period": "2021-01-01 through 2026-12-05",
+  "datasets": [
+    {
+      "file": "BTCUSDT_4h.csv",
+      "bars": 12989,
+      "start": "2021-01-01T00:00:00+00:00",
+      "end": "2026-12-05T16:00:00+00:00"
+    },
+    {
+      "file": "ETHUSDT_4h.csv",
+      "bars": 12989,
+      "start": "2021-01-01T00:00:00+00:00",
+      "end": "2026-12-05T16:00:00+00:00"
+    },
+    {
+      "file": "BNBUSDT_4h.csv",
+      "bars": 12989,
+      "start": "2021-01-01T00:00:00+00:00",
+      "end": "2026-12-05T16:00:00+00:00"
+    },
+    {
+      "file": "SOLUSDT_4h.csv",
+      "bars": 12989,
+      "start": "2021-01-01T00:00:00+00:00",
+      "end": "2026-12-05T16:00:00+00:00"
+    }
+  ],
+  "split": "chronological 70% calibration / 30% untouched holdout per asset",
+  "execution": {
+    "signal": "confirmed close",
+    "entry": "next candle open",
+    "stop": "1.25 ATR",
+    "target": "1R",
+    "same_bar": "stop first",
+    "round_trip_cost": "0.10%"
+  },
+  "selected_on_train_only": {
+    "fast": 14,
+    "slow": 42,
+    "train_trades": 630,
+    "train_net_r": 23.205974517315024,
+    "train_avg_r": 0.03683488018621432,
+    "train_win_rate": 0.5396825396825397
+  },
+  "holdout": [
+    {
+      "asset": "BTCUSDT",
+      "trades": 76,
+      "wins": 34,
+      "win_rate": 0.4473684210526316,
+      "net_r": -13.250391533998336,
+      "avg_r": -0.1743472570262939
+    },
+    {
+      "asset": "ETHUSDT",
+      "trades": 70,
+      "wins": 33,
+      "win_rate": 0.4714285714285715,
+      "net_r": -7.350204399421342,
+      "avg_r": -0.10500291999173346
+    },
+    {
+      "asset": "BNBUSDT",
+      "trades": 62,
+      "wins": 31,
+      "win_rate": 0.5,
+      "net_r": -3.9452164271288916,
+      "avg_r": -0.06363252301820793
+    },
+    {
+      "asset": "SOLUSDT",
+      "trades": 82,
+      "wins": 39,
+      "win_rate": 0.47560975609756095,
+      "net_r": -7.227592471454013,
+      "avg_r": -0.08814137160309772
+    }
+  ],
+  "holdout_total": {
+    "trades": 290,
+    "wins": 137,
+    "win_rate": 0.4724137931034483,
+    "net_r": -31.77340483200258,
+    "avg_r": -0.10956346493793993
+  },
+  "decision": "REJECT candidate for live deployment: holdout net R is negative. Keep default parameters unchanged; do not present this as a profitable trained model.",
+  "limitations": [
+    "Only crypto 4h datasets are committed here; no XAU/USD historical CSV is included in this dataset folder.",
+    "No slippage, funding, spread variation, or exchange-specific execution simulation.",
+    "This is parameter calibration, not deep learning or proof of predictive skill."
+  ]
+}
