@@ -51,8 +51,9 @@ class VisionResult {
   final List<double> path;
   final List<int> pathDirection;
   final List<VisionTrade> trades;
+  final VisionTrade? latestSignal;
   final VisionStats stats;
-  const VisionResult(this.path, this.pathDirection, this.trades, this.stats);
+  const VisionResult(this.path, this.pathDirection, this.trades, this.latestSignal, this.stats);
 }
 
 double _emaAt(List<double> values, int i, int period) {
@@ -194,5 +195,5 @@ VisionResult buildVision(List<Candle> candles) {
     profitFactor: grossLoss == 0 ? (grossWin > 0 ? double.infinity : 0) : grossWin / grossLoss,
     maxDrawdownR: maxDd,
   );
-  return VisionResult(path, dirs, closed, stats);
+  return VisionResult(path, dirs, closed, signals.isEmpty ? null : signals.last, stats);
 }
