@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../analysis/sr_levels.dart';
 import '../analysis/king_indicator.dart';
+import '../analysis/vision_indicator.dart';
 import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
@@ -48,6 +49,7 @@ import '../models.dart';
 import '../theme.dart';
 
 class ChartLayers {
+  bool vision = false; // AAB Vision Intelligence
   bool fib = false,
       vp = false,
       poc = false,
@@ -117,6 +119,7 @@ class ChartLayers {
 
   /// حفظ/استرجاع اختيار المستخدم (آخر مؤشرات وطبقات مستخدمة).
   Map<String, Object> toJson() => {
+       'vision': vision,
        'fib': fib,
         'vp': vp,
         'poc': poc,
@@ -180,6 +183,7 @@ class ChartLayers {
       };
   void fromJson(Map<String, dynamic> j) {
     bool b(String k, bool d) => j[k] is bool ? j[k] as bool : d;
+    vision = b('vision', vision);
     fib = b('fib', fib);
     vp = b('vp', vp);
     poc = b('poc', poc);
@@ -244,7 +248,8 @@ class ChartLayers {
 
   /// نسخة بنفس الإعدادات (لإخفاء مؤقت بدون تغيير اختيار المستخدم).
  ChartLayers copyWith(
-          {bool? sigs,
+          {bool? vision,
+          bool? sigs,
           bool? elgo,
           bool? d,
           bool? tr,
@@ -277,6 +282,7 @@ class ChartLayers {
           bool? star,
           bool? maestro}) =>
       ChartLayers()
+        ..vision = vision ?? this.vision
         ..fib = fib
         ..vp = vp
         ..poc = poc ?? this.poc
@@ -409,6 +415,7 @@ class NativeChart extends StatefulWidget {
   final ZResult? zRes; // مستويات Z الحالية (دخول/وقف/أهداف)
   final List<ChartMark>? zaMarks; // إشارات ZA المؤكدة عند إغلاق الشمعة
   final List<ChartMark>? rsiMarks; // إشارات RSI بدرجات A–E على لوحة RSI فقط
+  final VisionResult? vision;
   final MarketSymbol sym;
   final String tf;
   final List<Candle>? higher;
@@ -454,6 +461,7 @@ class NativeChart extends StatefulWidget {
     this.zRes,
     this.zaMarks,
     this.rsiMarks,
+    this.vision,
     this.onSelect,
     this.repaint,
     required this.sym,
@@ -729,6 +737,7 @@ class _NativeChartState extends State<NativeChart>
                   widget.loResult,
                   widget.quantumResult,
                   widget.rsiMarks,
+                  widget.vision,
                   widget.smcResult,
                   widget.an0Result,
                   widget.gfResult,
@@ -823,6 +832,7 @@ class _Painter extends CustomPainter {
   final ZResult? zres;
   final List<ChartMark>? zam;
   final List<ChartMark>? rsim;
+  final VisionResult? vision;
   final DResult? dr;
   final GfResult? gf;
   final TRResult? tr;
@@ -861,6 +871,7 @@ class _Painter extends CustomPainter {
       this.lor,
       this.quantum,
       this.rsim,
+      this.vision,
       this.smc,
       this.an0,
       this.gf,
@@ -1756,6 +1767,53 @@ class _Painter extends CustomPainter {
         canvas.drawPath(diamond, Paint()..color = AppColors.bg..style = PaintingStyle.fill);
         canvas.drawPath(diamond, Paint()..color = cdAccent..style = PaintingStyle.stroke..strokeWidth = 2);
         _txt(canvas, s.isBuy ? 'CD BUY • DAILY BULLISH' : 'CD SELL • DAILY BEARISH', Offset(math.max(4.0, startX + 12), (entryY - 34).clamp(4.0, h - 22).toDouble()), color: Colors.white, size: 9, bold: true, bg: cdAccent.withValues(alpha: .92));
+      }
+    }
+
+    // ── AAB Vision: continuous path + on-chart entry/SL/targets.
+    if (L.vision && vision != null) {
+      final v = vision!;
+      for (var i = math.max(i0, 1); i <= i1 && i < v.path.length; i++) {
+        final p0 = v.path[i - 1], p1 = v.path[i];
+        if (!p0.isFinite || !p1.isFinite) continue;
+        final color = p1 >= p0 ? const Color(0xFF16C784) : const Color(0xFFEA5964);
+        canvas.drawLine(Offset(xOf((i - 1).toDouble()), yOf(p0)), Offset(xOf(i.toDouble()), yOf(p1)),
+            Paint()..color = color.withValues(alpha: .20)..strokeWidth = 6..strokeCap = StrokeCap.round);
+        canvas.drawLine(Offset(xOf((i - 1).toDouble()), yOf(p0)), Offset(xOf(i.toDouble()), yOf(p1)),
+            Paint()..color = color..strokeWidth = 2.3..strokeCap = StrokeCap.round);
+      }
+      VisionTrade? latest;
+      for (final t in v.trades) {
+        if (t.signalIndex >= i0 && t.signalIndex <= i1) latest = t;
+      }
+      if (latest != null) {
+        final t = latest!;
+        final col = t.isBuy ? _up : _down;
+        final startX = math.max(0.0, xOf(t.signalIndex.toDouble()));
+        void level(double price, String label, Color color, {double width = 1}) {
+          if (!inY(price)) return;
+          final y = yOf(price);
+          _dashed(canvas, startX, w, y, Paint()..color = color.withValues(alpha: .9)..strokeWidth = width);
+          _txt(canvas, 'VISION $label  ${sym.fmt(price)}', Offset(math.max(4.0, w - 130), y - 12),
+              color: Colors.white, size: 8.5, bold: true, bg: color.withValues(alpha: .92));
+          _axis.add((y, sym.fmt(price), 'VISION $label', color));
+        }
+        level(t.stopLoss, 'SL', _down, width: 1.4);
+        level(t.entry, 'ENTRY', const Color(0xFF60A5FA), width: 1.6);
+        level(t.tp1, 'TP1', _up);
+        level(t.tp2, 'TP2', _up);
+        level(t.tp3, 'TP3', _up, width: 1.3);
+        final markerY = t.isBuy ? yOf(c[t.signalIndex].low) + 18 : yOf(c[t.signalIndex].high) - 18;
+        final marker = Path();
+        if (t.isBuy) {
+          marker..moveTo(startX, markerY - 11)..lineTo(startX - 7, markerY + 2)..lineTo(startX + 7, markerY + 2)..close();
+        } else {
+          marker..moveTo(startX, markerY + 11)..lineTo(startX - 7, markerY - 2)..lineTo(startX + 7, markerY - 2)..close();
+        }
+        canvas.drawPath(marker, Paint()..color = col);
+        _txt(canvas, t.isBuy ? 'VISION BUY' : 'VISION SELL',
+            Offset(math.min(w - 90, startX + 9), (markerY - 30).clamp(3.0, h - 20).toDouble()),
+            color: Colors.white, size: 9, bold: true, bg: col);
       }
     }
 
