@@ -51,15 +51,15 @@ PhaseResult buildPhaseField(List<Candle> c) {
     final lower=(math.min(b.open,b.close)-b.low)/range;
     final rejection=lower-upper;
     final signedFlow=b.hasFlow?(2*b.buyVol-b.volume)/b.volume:
-        (b.close>=b.open?1.0:-1.0)*math.sqrt((b.volume+1)/(volBase+1)).clamp(0.25,2.0);
+        (b.close>=b.open?1.0:-1.0)*math.sqrt((b.volume+1)/(volBase+1)).clamp(0.25,2.0).toDouble();
     volBase=i==0?b.volume:volBase*0.94+b.volume*0.06;
     final shape=0.38*body+0.34*closeLocation+0.18*rejection+0.10*signedFlow;
     final shortVol=i>=atrFast?atr.sublist(i-atrFast+1,i+1).reduce((a,b)=>a+b)/atrFast:atr[i];
     final longVol=atr[i];
-    final compression=(shortVol/(longVol+1e-12)).clamp(0.35,2.5);
-    final participation=(b.volume/(volBase+1e-12)).clamp(0.35,2.5);
+    final compression=(shortVol/(longVol+1e-12)).clamp(0.35,2.5).toDouble();
+    final participation=(b.volume/(volBase+1e-12)).clamp(0.35,2.5).toDouble();
     final impulse=_tanh(shape*participation/(0.55+0.45*compression));
-    final shock=(tr/(atr[i]+1e-12)).clamp(0.0,3.0);
+    final shock=(tr/(atr[i]+1e-12)).clamp(0.0,3.0).toDouble();
     // Memory stores directional auction pressure; shocks reduce stale conviction.
     mem=memory*mem+(1-memory)*impulse;
     mem*=1-(0.10*_clamp01((shock-1.0)/2.0));
@@ -93,7 +93,7 @@ PhaseResult buildPhaseField(List<Candle> c) {
     final done=PhaseTrade(signalIndex:t.signalIndex,entryIndex:t.entryIndex,direction:t.direction,
       entry:t.entry,stop:t.stop,tp1:t.tp1,tp2:t.tp2,tp3:t.tp3,exitIndex:exit,resultR:result);
     closed.add(done);busy=exit;net+=result;if(result>0)wins++;
-    peak=math.max(peak,net);dd=math.max(dd,peak-net);
+    peak=math.max(peak,net).toDouble();dd=math.max(dd,peak-net);
   }
   final count=closed.length;
   return PhaseResult(field,state,closed,trades.isEmpty?null:trades.last,
