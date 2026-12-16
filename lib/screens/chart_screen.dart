@@ -2265,7 +2265,6 @@ class _ChartScreenState extends State<ChartScreen> {
                         ('candle', 'شموع'),
                         ('ha', 'Heikin Ashi'),
                         ('line', 'خطي'),
-                        ('flow', 'AAB Flow'),
                       ],
                       layers.type,
                       (v) => upd(() => layers.type = v),
