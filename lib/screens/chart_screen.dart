@@ -13,6 +13,7 @@ import '../analysis/am_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/nova_indicator.dart';
 import '../analysis/edge_core_indicator.dart';
+import '../analysis/vision_indicator.dart';
 
 import 'package:provider/provider.dart';
 
@@ -648,6 +649,14 @@ class _ChartScreenState extends State<ChartScreen> {
         bool on,
         VoidCallback toggle
       })> _indicators(AppState st) => [
+        (
+          name: 'AAB Vision',
+          emoji: '〰️',
+          desc: 'يفهم المسار السعري الأخضر/الأحمر؛ دخول بعد إغلاق الإشارة مع وقف ATR وثلاثة أهداف. اختباره التاريخي محافظ.',
+          health: null,
+          on: layers.vision,
+          toggle: () => layers.vision = !layers.vision
+        ),
         (
           name: 'AOR',
           emoji: '🧱',
@@ -2627,6 +2636,7 @@ class _ChartScreenState extends State<ChartScreen> {
               higher: st.htf,
               daily: st.daily,
               layers: eff,
+              vision: eff.vision ? buildVision(st.candles) : null,
               onSelect: (i) => setState(() => sel = i),
             ),
           ),
