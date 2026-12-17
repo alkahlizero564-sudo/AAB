@@ -1191,7 +1191,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'دقة عالية',
               'إشارات أقل لكن أدق',
               Icons.verified_rounded,
-              ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM'],
+              ['AK', 'KM', 'AAB', 'SM', 'نجوم', 'PQ', 'ST', 'DM', 'Prime'],
             ),
             (
               'المناطق والخرائط',
@@ -1209,7 +1209,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'الأساسية',
               'المؤشرات التي بُني منها الذكاء',
               Icons.layers_rounded,
-              ['Mp', 'ALL', 'Alka', '0.1'],
+              ['Mp', 'Mp2', 'ALL', 'Alka', '0.1'],
             ),
             (
               'بعيد المدى',
@@ -1221,7 +1221,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'الأساسية',
               'المؤشرات التي بُني منها الذكاء',
               Icons.layers_rounded,
-              ['Mp', 'ALL', 'Alka', '0.1'],
+              ['Mp', 'Mp2', 'ALL', 'Alka', '0.1'],
             ),
           ];
           // كم إشارة يعطي كل مؤشر
