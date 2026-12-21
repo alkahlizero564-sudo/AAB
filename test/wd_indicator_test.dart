@@ -34,7 +34,7 @@ void main() {
     final changedLive = [...candles]..[99] = _candle(99999);
     final first = buildWd(candles).average;
     final second = buildWd(changedLive).average;
-    expect(first[98], isFinite);
+    expect(first[98].isFinite, isTrue);
     expect(second[98], closeTo(first[98], 1e-12));
     expect(second[99].isNaN, isTrue);
   });
