@@ -677,6 +677,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.hh = !layers.hh,
     ),
     (
+      name: 'WD',
+      emoji: '〰️',
+      desc: 'خط واحد يدمج EPRO وFR وHH بمتوسط متساوٍ؛ أخضر عند الصعود وأحمر عند الهبوط، على الشموع المغلقة.',
+      health: null,
+      on: layers.wd,
+      toggle: () => layers.wd = !layers.wd,
+    ),
+    (
       name: 'FR',
       emoji: '⚡',
       desc: 'خط واحد أسرع ومتكيّف؛ يحافظ على ألوانه السابقة نسبةً إلى EPRO، بلا أسهم أو رموز إشارات. شغّل EPRO للمقارنة.',
