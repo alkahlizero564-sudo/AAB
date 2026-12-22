@@ -10,7 +10,6 @@ import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
-import '../analysis/wd_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -58,7 +57,6 @@ class ChartLayers {
       ce = false;
   bool sigs = false, fc = false, pats = false, ema = false;
   bool hh = false; // HH: خط مركب يجمع Zero-Lag وVolatility وPredictive
-  bool wd = false; // WD: متوسط متساوٍ لخطوط EPRO وFR وHH
   bool gf = false; // GF: EPRO + HH + FR مع كسر هيكل مؤكد ومستويات الصفقة
   bool algo =
       false; // مؤشر AAB Algo: تلوين الشموع + خط الاتجاه + مناطق الانعكاس
@@ -129,7 +127,6 @@ class ChartLayers {
     'pats': pats,
     'ema': ema,
     'hh': hh,
-    'wd': wd,
     'gf': gf,
     'po': po,
     'algo': algo,
@@ -195,7 +192,6 @@ class ChartLayers {
     pats = b('pats', pats);
     ema = b('ema', ema);
     hh = b('hh', hh);
-    wd = b('wd', wd);
     gf = b('gf', gf);
     po = b('po', po);
     algo = b('algo', algo);
@@ -265,7 +261,6 @@ class ChartLayers {
     bool? epro,
     bool? fr,
     bool? hh,
-    bool? wd,
     bool? gf,
     bool? po,
     bool? poc,
@@ -299,7 +294,6 @@ class ChartLayers {
     ..pats = pats
     ..ema = ema
     ..hh = hh ?? this.hh
-    ..wd = wd ?? this.wd
     ..gf = gf ?? this.gf
     ..po = po ?? this.po
     ..algo = algo
@@ -1173,7 +1167,6 @@ class _Painter extends CustomPainter {
     final tpResult = L.tp && tpDuration != null
         ? buildTp(c, candleDuration: tpDuration)
         : null;
-    final wdResult = L.wd ? buildWd(c) : null;
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
     final flResult = L.fl ? buildFl(c) : null;
@@ -4609,58 +4602,6 @@ class _Painter extends CustomPainter {
       paint.color = _down;
       canvas.drawPath(belowPath, paint);
       canvas.restore();
-    }
-
-    // WD — المتوسط المتساوي لخطوط EPRO وFR وHH؛ أخضر عند الصعود وأحمر عند الهبوط.
-    if (L.wd && wdResult != null) {
-      final values = wdResult.average;
-      final upPath = Path();
-      final downPath = Path();
-      for (var j = math.max(i0, 1).toInt(); j <= i1 && j < values.length; j++) {
-        final previous = values[j - 1];
-        final current = values[j];
-        if (!previous.isFinite || !current.isFinite) continue;
-        final path = current >= previous ? upPath : downPath;
-        path
-          ..moveTo(xOf((j - 1).toDouble()), yOf(previous))
-          ..lineTo(xOf(j.toDouble()), yOf(current));
-      }
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
-      canvas.drawPath(
-        upPath,
-        Paint()
-          ..color = _up
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.drawPath(
-        downPath,
-        Paint()
-          ..color = _down
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8
-          ..strokeCap = StrokeCap.round,
-      );
-      canvas.restore();
-      final lastClosedIndex = values.length - 2;
-      final lastWd = lastClosedIndex >= 0 ? values[lastClosedIndex] : double.nan;
-      final priorWd = lastClosedIndex > 0 ? values[lastClosedIndex - 1] : double.nan;
-      final wdColor = lastWd.isFinite && priorWd.isFinite && lastWd >= priorWd
-          ? _up
-          : _down;
-      if (lastWd.isFinite && inY(lastWd)) {
-        _txt(
-          canvas,
-          'WD',
-          Offset(math.max(2.0, w - 34), yOf(lastWd) - 14),
-          color: wdColor,
-          size: 9.5,
-          bold: true,
-          bg: const Color(0xFF111827).withOpacity(0.9),
-        );
-      }
     }
 
     // HH — خط مركب واحد: الوسيط بين Zero-Lag v4 وVolatility v2 وPredictive v2.
