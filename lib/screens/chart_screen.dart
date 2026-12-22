@@ -1161,6 +1161,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'PO',
                 'HH',
                 'FR',
+                'WE',
                 'GF',
                 'AOR',
                 'AM',
