@@ -8,7 +8,6 @@ import 'package:flutter/services.dart';
 import '../analysis/trend_zone.dart';
 import '../analysis/all_indicator.dart';
 import '../analysis/aor_indicator.dart';
-import '../analysis/fl_indicator.dart';
 import '../analysis/am_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/nova_indicator.dart';
@@ -740,14 +739,6 @@ class _ChartScreenState extends State<ChartScreen> {
       },
     ),
     (
-      name: 'FL',
-      emoji: '🔀',
-      desc: 'خط ضغط شراء أخضر مقابل خط ضغط بيع أحمر؛ الأخضر فوق الأحمر = BUY، والأحمر فوق الأخضر = SELL عند التقاطع المؤكد',
-      health: null,
-      on: layers.fl,
-      toggle: () => layers.fl = !layers.fl,
-    ),
-    (
       name: 'GH',
       emoji: '📊',
       desc: 'GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى للحركة والاختراق وتوافق الفريم الأعلى؛ يعرض الدخول والوقف وTP1/TP2/TP3. تجريبي وغير مضمون.',
@@ -1158,7 +1149,6 @@ class _ChartScreenState extends State<ChartScreen> {
               [
                 'OR',
                 'OR Flow',
-                'FL',
                 'EPRO',
                 'PO',
                 'HH',
@@ -1404,15 +1394,6 @@ class _ChartScreenState extends State<ChartScreen> {
                 return 'لا توجد إشارة OR مكتملة الآن — بانتظار SMC صالح';
               final signal = result.signals.last;
               return '${signal.dir > 0 ? 'BUY' : 'SELL'} • دخول ${st.symbol.fmt(signal.entry)} • وقف ${st.symbol.fmt(signal.stop)}';
-            }
-            if (x.name == 'FL') {
-              final result = buildFl(st.candles);
-              final latest = result.latest;
-              if (latest == null) return 'بانتظار تقاطع خطي الضغط';
-              final age = st.candles.length - 1 - latest.index;
-              return age <= 2
-                  ? 'إشارة FL ${latest.isBuy ? 'BUY' : 'SELL'} حديثة'
-                  : 'آخر FL ${latest.isBuy ? 'BUY' : 'SELL'} منذ $age شمعة';
             }
             if (x.name == 'Edge Algo') {
               final result = st.elgo;

@@ -16,7 +16,6 @@ import '../analysis/lo_indicator.dart';
 import '../analysis/quantum_indicator.dart';
 import '../analysis/smc_indicator.dart';
 import '../analysis/or_flow_indicator.dart';
-import '../analysis/fl_indicator.dart';
 import '../analysis/alka.dart';
 import '../analysis/st_indicator.dart';
 import '../analysis/star_indicator.dart';
@@ -78,7 +77,6 @@ class ChartLayers {
   bool lo = false; // LO: مناطق السيولة وسحب القمم/القيعان المتقاربة
   bool quantum = false; // Quantum Structure: اتجاه + سيولة + هيكل + توافق
   bool or = false; // OR: SMC — سحب السيولة + BOS + OB/FVG
-  bool fl = false; // FL: خط ضغط شراء أخضر مقابل خط ضغط بيع أحمر
   bool orFlow = false; // OR Flow: الحزام البصري + لوحة الضغط السفلية
   bool alka =
       false; // مؤشر Alka: شموع الانعكاس عند الدعم/المقاومة و Volume Profile
@@ -145,7 +143,6 @@ class ChartLayers {
     'lo': lo,
     'quantum': quantum,
     'or': or,
-    'fl': fl,
     'orFlow': orFlow,
     'alka': alka,
     'all': all,
@@ -210,7 +207,6 @@ class ChartLayers {
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
-    fl = b('fl', fl);
     orFlow = b('orFlow', orFlow);
     alka = b('alka', alka);
     all = b('all', all);
@@ -267,7 +263,6 @@ class ChartLayers {
     bool? lo,
     bool? quantum,
     bool? or,
-    bool? fl,
     bool? orFlow,
     bool? alka,
     bool? all,
@@ -312,7 +307,6 @@ class ChartLayers {
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
-    ..fl = fl ?? this.fl
     ..orFlow = orFlow ?? this.orFlow
     ..alka = alka ?? this.alka
     ..all = all ?? this.all
@@ -1169,7 +1163,6 @@ class _Painter extends CustomPainter {
         : null;
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
-    final flResult = L.fl ? buildFl(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -1234,13 +1227,6 @@ class _Painter extends CustomPainter {
     for (var i = i0; i <= i1; i++) {
       hi = math.max(hi, k[i].high);
       lo = math.min(lo, k[i].low);
-    }
-    if (flResult != null) {
-      for (var i = i0; i <= i1; i++) {
-        final green = flResult.green[i], red = flResult.red[i];
-        if (green.isFinite) hi = math.max(hi, green);
-        if (red.isFinite) lo = math.min(lo, red);
-      }
     }
     if (L.orFlow && orFlow != null) {
       for (var i = i0; i <= i1 && i < orFlow!.points.length; i++) {
@@ -2794,60 +2780,6 @@ class _Painter extends CustomPainter {
         } else {
           canvas.drawRect(r, bull ? upP : dnP);
         }
-      }
-    }
-
-    // FL: خط ضغط الشراء الأخضر مقابل خط ضغط البيع الأحمر.
-    // الإشارة لا تظهر إلا عند تقاطع مؤكد بعد إغلاق الشمعة.
-    if (flResult != null) {
-      void line(List<double> values, Color color) {
-        for (var i = math.max(i0, 1); i <= i1; i++) {
-          final p0 = values[i - 1], p1 = values[i];
-          if (!p0.isFinite || !p1.isFinite) continue;
-          canvas.drawLine(
-            Offset(xOf((i - 1).toDouble()), yOf(p0)),
-            Offset(xOf(i.toDouble()), yOf(p1)),
-            Paint()
-              ..color = color
-              ..strokeWidth = 2.4
-              ..strokeCap = StrokeCap.round,
-          );
-        }
-      }
-
-      line(flResult.green, const Color(0xFF24DFB2));
-      line(flResult.red, const Color(0xFFFF5B80));
-      for (final signal in flResult.signals) {
-        if (signal.index < i0 || signal.index > i1) continue;
-        final buy = signal.isBuy;
-        final color = buy ? const Color(0xFF24DFB2) : const Color(0xFFFF5B80);
-        final x = xOf(signal.index.toDouble());
-        final y = buy
-            ? yOf(c[signal.index].low) + 8
-            : yOf(c[signal.index].high) - 8;
-        final arrow = Path();
-        if (buy) {
-          arrow
-            ..moveTo(x, y)
-            ..lineTo(x - 6, y + 10)
-            ..lineTo(x + 6, y + 10);
-        } else {
-          arrow
-            ..moveTo(x, y)
-            ..lineTo(x - 6, y - 10)
-            ..lineTo(x + 6, y - 10);
-        }
-        arrow.close();
-        canvas.drawPath(arrow, Paint()..color = color);
-        _txt(
-          canvas,
-          buy ? 'FL BUY' : 'FL SELL',
-          Offset(x - 18, buy ? y + 11 : y - 23),
-          color: Colors.white,
-          size: 8,
-          bold: true,
-          bg: color,
-        );
       }
     }
 
