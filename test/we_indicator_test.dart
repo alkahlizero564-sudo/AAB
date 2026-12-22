@@ -1,0 +1,85 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:aab/analysis/fr_indicator.dart';
+import 'package:aab/analysis/indicators.dart';
+import 'package:aab/analysis/we_indicator.dart';
+import 'package:aab/models.dart';
+import 'package:aab/widgets/native_chart.dart';
+
+void main() {
+  group('WE timeframe support', () {
+    test('computes through the latest bar independent of candle duration', () {
+      final minuteBars = _candles(const Duration(minutes: 5));
+      final dailyBars = _candles(const Duration(days: 1));
+      final intraday = buildWe(minuteBars);
+      final daily = buildWe(dailyBars);
+
+      expect(intraday.score.where((value) => value.isFinite), isNotEmpty);
+      expect(intraday.line.where((value) => value.isFinite), isNotEmpty);
+      expect(intraday.score.last.isFinite, isTrue);
+      expect(intraday.line.last.isFinite, isTrue);
+      for (var i = 0; i < minuteBars.length; i++) {
+        if (intraday.score[i].isFinite) {
+          expect(daily.score[i], closeTo(intraday.score[i], 1e-10));
+          expect(daily.line[i], closeTo(intraday.line[i], 1e-10));
+        } else {
+          expect(daily.score[i].isNaN, isTrue);
+        }
+      }
+    });
+
+    test('updates the WE endpoint when the live candle price changes', () {
+      final original = _candles(const Duration(minutes: 5));
+      final changed = [...original];
+      final last = changed.last;
+      changed[changed.length - 1] = _candle(last.time, last.close + 0.005);
+
+      final before = buildWe(original);
+      final after = buildWe(changed);
+      final fr = buildFr(original, includeLastCandle: true).average;
+      final volatility = atr(original, 14);
+      expect(before.line.last.isFinite, isTrue);
+      expect(after.line.last.isFinite, isTrue);
+      expect(
+        before.line.last,
+        closeTo(fr.last + 0.8 * volatility.last * before.score.last / 100, 1e-12),
+      );
+      expect(after.line.last, isNot(closeTo(before.line.last, 1e-12)));
+    });
+
+    test('keeps WE disabled by default and persists its switch', () {
+      expect(ChartLayers().we, isFalse);
+      final selected = ChartLayers()..we = true;
+      final restored = ChartLayers()..fromJson(selected.toJson());
+      final copied = selected.copyWith();
+
+      expect(restored.we, isTrue);
+      expect(copied.we, isTrue);
+      expect(selected.copyWith(we: false).we, isFalse);
+      expect(selected.toJson().containsKey('we'), isTrue);
+    });
+  });
+}
+
+List<Candle> _candles(Duration step) {
+  final start = DateTime.utc(2025, 1, 1);
+  return [
+    for (var i = 0; i < 180; i++)
+      _candle(
+        start.add(step * i),
+        1.10 + 0.00008 * i +
+            0.0007 * math.sin(i * 0.17) +
+            0.00025 * math.sin(i * 0.63),
+      ),
+  ];
+}
+
+Candle _candle(DateTime time, double close) => Candle(
+  time,
+  close - 0.00003,
+  close + 0.00030,
+  close - 0.00028,
+  close,
+  0,
+);

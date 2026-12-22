@@ -1,0 +1,112 @@
+import 'dart:math' as math;
+
+import '../models.dart';
+import 'epro_indicator.dart';
+import 'fr_indicator.dart';
+import 'indicators.dart';
+
+class WeResult {
+  /// درجة توافق WE الموقعة ضمن المجال [-100, 100] تقريباً على كل شمعة.
+  /// قد تتغير قيمة الذيل الحي حتى إغلاق الشمعة.
+  final List<double> score;
+
+  /// خط يتتبع FR: FR + 0.8 × ATR14 × score/100.
+  /// الإسقاط للعرض فقط؛ الدرجة ليست احتمال ربح.
+  final List<double> line;
+
+  const WeResult({required this.score, required this.line});
+}
+
+/// يحسب WE من EPRO وFR وHH الموجودة على قائمة الشموع الممرّرة.
+/// لا يقرأ tf أو مدة الشمعة؛ لذا يعمل على أي إطار زمني له بيانات كافية.
+/// يشمل الذيل الجاري مثل HH كي يصل إلى آخر شمعة ويتحدث معها.
+/// لذلك قد تتذبذب قيمة الشمعة الأخيرة حتى إغلاقها؛ لا ينظر إلى المستقبل.
+WeResult buildWe(List<Candle> candles) {
+  final n = candles.length;
+  final score = List<double>.filled(n, double.nan);
+  final line = List<double>.filled(n, double.nan);
+  if (n < 40) return WeResult(score: score, line: line);
+
+  final eproResult = buildEpro(candles, includeLastCandle: true);
+  final frResult = buildFr(candles, includeLastCandle: true);
+  final hh = hhSeries(candles);
+  final atrV = atr(candles, 14);
+  final sourceLines = [eproResult.average, frResult.average, hh];
+  final memory = List.generate(3, (_) => List<double>.filled(n, double.nan));
+  const lookback = 5;
+  final scale = math.sqrt(lookback);
+
+  // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO.
+  for (var i = lookback; i < n; i++) {
+    final a = atrV[i];
+    final er = eproResult.efficiencyRatio[i];
+    if (!a.isFinite || a <= 0 || !er.isFinite) continue;
+    final efficiency = er.clamp(0.0, 1.0).toDouble();
+    final lambda = 0.40 + (0.85 - 0.40) * efficiency;
+    for (var j = 0; j < sourceLines.length; j++) {
+      final values = sourceLines[j];
+      if (!values[i].isFinite || !values[i - lookback].isFinite) continue;
+      final x = _weTanh((values[i] - values[i - lookback]) / (a * scale));
+      final previous = memory[j][i - 1];
+      memory[j][i] = previous.isFinite
+          ? lambda * previous + (1 - lambda) * x
+          : x;
+    }
+  }
+
+  // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس.
+  for (var i = lookback + 2; i < n; i++) {
+    if (!_weAllFinite(memory, i) ||
+        !_weAllFinite(memory, i - 1) ||
+        !_weAllFinite(memory, i - 2)) {
+      continue;
+    }
+    final current = [for (var j = 0; j < 3; j++) memory[j][i]];
+    final previous = [for (var j = 0; j < 3; j++) memory[j][i - 1]];
+    final mean = (current[0] + current[1] + current[2]) / 3;
+    if (mean == 0) continue;
+    final direction = mean > 0 ? 1.0 : -1.0;
+    var persistence = 0.0;
+    for (var k = i - 2; k <= i; k++) {
+      final rollingMean =
+          (memory[0][k] + memory[1][k] + memory[2][k]) / 3;
+      if ((rollingMean > 0 ? 1.0 : (rollingMean < 0 ? -1.0 : 0.0)) ==
+          direction) {
+        persistence += 1 / 3;
+      }
+    }
+    var dispersionSquared = 0.0;
+    var reversal = 0.0;
+    var denominator = 1e-8;
+    for (var j = 0; j < 3; j++) {
+      final delta = current[j] - mean;
+      dispersionSquared += delta * delta / 3;
+      final product = current[j] * previous[j];
+      if (product < 0) reversal += -product;
+      denominator += current[j] * current[j];
+    }
+    final dispersion = math.sqrt(dispersionSquared);
+    final agreement =
+        math.max(0.0, 1 - dispersion / (mean.abs() + 1e-6)).toDouble();
+    final er = eproResult.efficiencyRatio[i].clamp(0.0, 1.0).toDouble();
+    final erGate = 0.20 + 0.80 * er;
+    score[i] = 100 * mean * agreement * persistence *
+        math.exp(-reversal / denominator) * erGate;
+
+    final frValue = frResult.average[i];
+    if (frValue.isFinite && atrV[i].isFinite) {
+      line[i] = frValue + 0.8 * atrV[i] * (score[i] / 100);
+    }
+  }
+  return WeResult(score: score, line: line);
+}
+
+bool _weAllFinite(List<List<double>> values, int i) =>
+    values.every((series) => series[i].isFinite);
+
+double _weTanh(double value) {
+  if (value >= 20) return 1;
+  if (value <= -20) return -1;
+  final exp = math.exp(2 * value);
+  return (exp - 1) / (exp + 1);
+}

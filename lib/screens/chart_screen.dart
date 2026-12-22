@@ -684,6 +684,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.fr = !layers.fr,
     ),
     (
+      name: 'WE',
+      emoji: '〰️',
+      desc: 'خط تجريبي يتتبع FR مع درجة توافق EPRO وFR وHH؛ أخضر عند صعود الخط وأحمر عند هبوطه. يُحسب على فاصل الرسم الحالي حتى اليومي.',
+      health: null,
+      on: layers.we,
+      toggle: () => layers.we = !layers.we,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',

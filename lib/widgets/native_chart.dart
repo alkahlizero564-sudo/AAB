@@ -10,6 +10,7 @@ import '../analysis/aab_algo.dart';
 import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
+import '../analysis/we_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -70,6 +71,7 @@ class ChartLayers {
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
+  bool we = false; // WE: يتتبع FR؛ لون صاعد/هابط مع درجة توافق EPRO + FR + HH
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -140,6 +142,7 @@ class ChartLayers {
     'cd': cd,
     'epro': epro,
     'fr': fr,
+    'we': we,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -204,6 +207,7 @@ class ChartLayers {
     cd = b('cd', cd);
     epro = b('epro', epro);
     fr = b('fr', b('xpro', fr));
+    we = b('we', we);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -256,6 +260,7 @@ class ChartLayers {
     bool? cd,
     bool? epro,
     bool? fr,
+    bool? we,
     bool? hh,
     bool? gf,
     bool? po,
@@ -304,6 +309,7 @@ class ChartLayers {
     ..cd = cd ?? this.cd
     ..epro = epro ?? this.epro
     ..fr = fr ?? this.fr
+    ..we = we ?? this.we
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1163,6 +1169,7 @@ class _Painter extends CustomPainter {
         : null;
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
+    final weResult = L.we ? buildWe(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -4533,6 +4540,34 @@ class _Painter extends CustomPainter {
       canvas.drawPath(abovePath, paint);
       paint.color = _down;
       canvas.drawPath(belowPath, paint);
+      canvas.restore();
+    }
+
+    // WE follows FR; color tracks the WE line slope, not the score sign.
+    if (L.we && weResult != null) {
+      final values = weResult.line;
+      final scores = weResult.score;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      for (
+        var i = math.max(i0 + 1, 1).toInt();
+        i <= i1 && i < values.length && i < scores.length;
+        i++
+      ) {
+        if (!values[i - 1].isFinite ||
+            !values[i].isFinite ||
+            !scores[i].isFinite) {
+          continue;
+        }
+        canvas.drawLine(
+          Offset(xOf((i - 1).toDouble()), yOf(values[i - 1])),
+          Offset(xOf(i.toDouble()), yOf(values[i])),
+          Paint()
+            ..color = values[i] >= values[i - 1] ? _up : _down
+            ..strokeWidth = 2.8
+            ..strokeCap = StrokeCap.round,
+        );
+      }
       canvas.restore();
     }
 
