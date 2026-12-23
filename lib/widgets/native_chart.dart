@@ -44,6 +44,7 @@ import '../analysis/indicators.dart';
 import '../analysis/rsi_grade.dart';
 import '../analysis/za_indicator.dart' show zaProfileForTimeframe;
 import '../analysis/almaestro.dart';
+import '../analysis/kae_indicator.dart';
 import '../models.dart';
 import '../theme.dart';
 
@@ -108,6 +109,7 @@ class ChartLayers {
   bool zz = false; // مؤشر Z: تحليل الشارت واتجاه الشراء/البيع مع الدخول والوقف والأهداف
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool maestro = false; // المايسترو: Flow Core v8 مع خريطة Entry/SL/TP
+  bool wa = false; // WA (KAE): مؤشر الامتصاص والتمدد الحركي
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
@@ -173,6 +175,7 @@ class ChartLayers {
     'zz': zz,
     'za': za,
     'maestro': maestro,
+    'wa': wa,
     'structureDots': structureDots,
     'rsiGrade7': rsiGrade7,
     'type': type,
@@ -238,6 +241,7 @@ class ChartLayers {
     zz = b('zz', zz);
     za = b('za', za);
     maestro = b('maestro', maestro);
+    wa = b('wa', wa);
     structureDots = b('structureDots', structureDots);
     // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
     rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
@@ -281,6 +285,7 @@ class ChartLayers {
     bool? st,
     bool? star,
     bool? maestro,
+    bool? wa,
   }) => ChartLayers()
     ..fib = fib
     ..vp = vp
@@ -339,6 +344,7 @@ class ChartLayers {
     ..zz = zz
     ..za = za
     ..maestro = maestro ?? this.maestro
+    ..wa = wa ?? this.wa
     ..structureDots = structureDots
     ..rsiGrade7 = rsiGrade7
     ..tz = tz
@@ -1187,6 +1193,7 @@ class _Painter extends CustomPainter {
         ? novaChannel(c)
         : const <NovaChannelPoint>[];
     final novaSignalsOnChart = L.nova ? novaSignals(c) : const <NovaSignal>[];
+    final waSignalsOnChart = L.wa ? computeKae(c).signals : const <KaeSignal>[];
     final edgeSignalsOnChart = L.edgeCore
         ? edgeCoreSignals(c, higher: higher)
         : const <EdgeCoreSignal>[];
@@ -1194,6 +1201,10 @@ class _Painter extends CustomPainter {
     NovaSignal? latestVisibleNova;
     for (final signal in novaSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleNova = signal;
+    }
+    KaeSignal? latestVisibleWa;
+    for (final signal in waSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleWa = signal;
     }
     EdgeCoreSignal? latestVisibleEdge;
     for (final signal in edgeSignalsOnChart) {
@@ -1727,6 +1738,75 @@ class _Painter extends CustomPainter {
       novaTarget(signal.tp1, 'TP1 1R', const Color(0xFF7DD3FC));
       novaTarget(signal.tp2, 'TP2 1.5R', const Color(0xFF38BDF8));
       novaTarget(signal.tp3, 'TP3 2R', const Color(0xFF35E0C0), width: 1.4);
+    }
+
+    // إشارات WA (KAE): الامتصاص والتمدد الحركي مع مستويات الدخول والوقف والأهداف.
+    if (L.wa) {
+      for (final signal in waSignalsOnChart) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final buy = signal.isBuy;
+        final x = xOf(signal.index.toDouble());
+        final y = yOf(buy ? c[signal.index].low : c[signal.index].high);
+        final color = buy ? const Color(0xFF10B981) : const Color(0xFFF43F5E);
+        final marker = Path();
+        if (buy) {
+          marker
+            ..moveTo(x, y + 15)
+            ..lineTo(x - 7, y + 25)
+            ..lineTo(x + 7, y + 25)
+            ..close();
+        } else {
+          marker
+            ..moveTo(x, y - 15)
+            ..lineTo(x - 7, y - 25)
+            ..lineTo(x + 7, y - 25)
+            ..close();
+        }
+        canvas.drawPath(marker, Paint()..color = color.withValues(alpha: 0.95));
+        _txt(
+          canvas,
+          buy ? 'WA BUY' : 'WA SELL',
+          Offset(math.max(2.0, x - 28), buy ? y + 27 : y - 39),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.94),
+        );
+      }
+    }
+
+    if (L.wa && latestVisibleWa != null) {
+      final signal = latestVisibleWa!;
+      final startX = math.max(0.0, xOf(signal.index.toDouble()));
+      void waTarget(
+        double price,
+        String label,
+        Color color, {
+        double width = 1.1,
+      }) {
+        if (!inY(price)) return;
+        final y = yOf(price);
+        final pen = Paint()
+          ..color = color.withValues(alpha: 0.92)
+          ..strokeWidth = width;
+        _dashed(canvas, startX, w, y, pen, dash: 5, gap: 3);
+        _txt(
+          canvas,
+          'WA $label',
+          Offset(math.max(2.0, w - 88), y - 13),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.92),
+          rtl: false,
+        );
+        _axis.add((y, sym.fmt(price), 'WA $label', color));
+      }
+
+      waTarget(signal.entry, 'ENTRY', const Color(0xFFE8F1FF), width: 1.5);
+      waTarget(signal.stopLoss, 'SL', _down);
+      waTarget(signal.tp1, 'TP1 1.5R', const Color(0xFF38BDF8));
+      waTarget(signal.tp2, 'TP2 2.5R', const Color(0xFF22C55E), width: 1.4);
     }
 
     // ── GH v14: خطة صفقة احترافية — مناطق واضحة ومستويات قابلة للقراءة.

@@ -644,6 +644,14 @@ class _ChartScreenState extends State<ChartScreen> {
   >
   _indicators(AppState st) => [
     (
+      name: 'WA',
+      emoji: '🌊',
+      desc: 'WA (KAE): مؤشر الامتصاص والتمدد الحركي — ضغط الشمعة والسرعة الحركية المطبّعة بـ ATR مع فلتر ميل الاتجاه ومستويات SL / TP1 / TP2',
+      health: null,
+      on: layers.wa,
+      toggle: () => layers.wa = !layers.wa,
+    ),
+    (
       name: 'AOR',
       emoji: '🧱',
       desc: 'AOR ثابت: هيكل داخلي ورئيسي + CHoCH + Equal Liquidity + فريم أعلى + Premium/Discount + OB/FVG مُفلتران',
