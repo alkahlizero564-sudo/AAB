@@ -1163,6 +1163,7 @@ class _ChartScreenState extends State<ChartScreen> {
               'مؤشرات مستقلة قابلة للتشغيل',
               Icons.emoji_events_rounded,
               [
+                'WA',
                 'OR',
                 'OR Flow',
                 'EPRO',
