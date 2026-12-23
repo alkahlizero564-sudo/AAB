@@ -12,6 +12,7 @@ import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
 import '../analysis/we_indicator.dart';
 import '../analysis/wp_indicator.dart';
+import '../analysis/ss_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -75,6 +76,7 @@ class ChartLayers {
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool we = false; // WE: يتتبع FR؛ لون صاعد/هابط مع درجة توافق EPRO + FR + HH
   bool wp = false; // WP: خط جاذبية انسيابي متوهج؛ السعر فوقه شراء وتحته بيع
+  bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -148,6 +150,7 @@ class ChartLayers {
     'fr': fr,
     'we': we,
     'wp': wp,
+    'ss': ss,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -215,6 +218,7 @@ class ChartLayers {
     fr = b('fr', b('xpro', fr));
     we = b('we', we);
     wp = b('wp', wp);
+    ss = b('ss', ss);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -270,6 +274,7 @@ class ChartLayers {
     bool? fr,
     bool? we,
     bool? wp,
+    bool? ss,
     bool? hh,
     bool? gf,
     bool? po,
@@ -321,6 +326,7 @@ class ChartLayers {
     ..fr = fr ?? this.fr
     ..we = we ?? this.we
     ..wp = wp ?? this.wp
+    ..ss = ss ?? this.ss
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1183,6 +1189,7 @@ class _Painter extends CustomPainter {
     final frResult = L.fr ? buildFr(c) : null;
     final weResult = L.we ? buildWe(c) : null;
     final wpResult = L.wp ? buildWp(c) : null;
+    final ssResult = L.ss ? buildSs(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -4718,6 +4725,48 @@ class _Painter extends CustomPainter {
           bold: true,
         );
       }
+    }
+
+    // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون خطوط أو زحمة (Clean 2).
+    if (L.ss && ssResult != null && ssResult.signals.isNotEmpty) {
+      final signals = ssResult.signals;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final glowPaint = Paint()..style = PaintingStyle.fill;
+      final arrowPaint = Paint()..style = PaintingStyle.fill;
+
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < signals.length && i < c.length;
+        i++
+      ) {
+        final s = signals[i];
+        if (s == 0) continue;
+        final isBuy = s > 0;
+        final x = xOf(i.toDouble());
+        final anchorPrice = isBuy ? c[i].low : c[i].high;
+        if (!anchorPrice.isFinite) continue;
+        final y = yOf(anchorPrice) + (isBuy ? 14.0 : -14.0);
+        final col = isBuy ? _up : _down;
+
+        glowPaint.color = col.withValues(alpha: 0.24);
+        canvas.drawCircle(Offset(x, y), 11.5, glowPaint);
+
+        arrowPaint.color = col;
+        final arrow = Path();
+        if (isBuy) {
+          arrow.moveTo(x, y - 6.5);
+          arrow.lineTo(x - 6.5, y + 5.0);
+          arrow.lineTo(x + 6.5, y + 5.0);
+        } else {
+          arrow.moveTo(x, y + 6.5);
+          arrow.lineTo(x - 6.5, y - 5.0);
+          arrow.lineTo(x + 6.5, y - 5.0);
+        }
+        arrow.close();
+        canvas.drawPath(arrow, arrowPaint);
+      }
+      canvas.restore();
     }
 
     // HH — خط مركب واحد: الوسيط بين Zero-Lag v4 وVolatility v2 وPredictive v2.

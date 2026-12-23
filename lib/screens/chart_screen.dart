@@ -708,6 +708,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.wp = !layers.wp,
     ),
     (
+      name: 'SS',
+      emoji: '🔺',
+      desc: 'مؤشر إشارات بيع وشراء نظيفة بدون خطوط أو زحمة؛ يدمج إنتروبيا شانون مع قناة Hull وتأكيد تدفق فيشر لإظهار أسهم متوهجة متناوبة.',
+      health: null,
+      on: layers.ss,
+      toggle: () => layers.ss = !layers.ss,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
@@ -1180,6 +1188,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'FR',
                 'WE',
                 'WP',
+                'SS',
                 'GF',
                 'AOR',
                 'AM',
