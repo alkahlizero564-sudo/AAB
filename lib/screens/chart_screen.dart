@@ -700,6 +700,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.we = !layers.we,
     ),
     (
+      name: 'WP',
+      emoji: '✨',
+      desc: 'خط جاذبية انسيابي متوهج؛ السعر فوق الخط أخضر (شراء) وتحته أحمر (بيع) مع نقطة تقاطع على الخط.',
+      health: null,
+      on: layers.wp,
+      toggle: () => layers.wp = !layers.wp,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
@@ -1171,6 +1179,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'HH',
                 'FR',
                 'WE',
+                'WP',
                 'GF',
                 'AOR',
                 'AM',

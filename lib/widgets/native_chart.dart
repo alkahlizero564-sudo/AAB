@@ -11,6 +11,7 @@ import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
 import '../analysis/we_indicator.dart';
+import '../analysis/wp_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -73,6 +74,7 @@ class ChartLayers {
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool we = false; // WE: يتتبع FR؛ لون صاعد/هابط مع درجة توافق EPRO + FR + HH
+  bool wp = false; // WP: خط جاذبية انسيابي متوهج؛ السعر فوقه شراء وتحته بيع
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -145,6 +147,7 @@ class ChartLayers {
     'epro': epro,
     'fr': fr,
     'we': we,
+    'wp': wp,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -211,6 +214,7 @@ class ChartLayers {
     epro = b('epro', epro);
     fr = b('fr', b('xpro', fr));
     we = b('we', we);
+    wp = b('wp', wp);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -265,6 +269,7 @@ class ChartLayers {
     bool? epro,
     bool? fr,
     bool? we,
+    bool? wp,
     bool? hh,
     bool? gf,
     bool? po,
@@ -315,6 +320,7 @@ class ChartLayers {
     ..epro = epro ?? this.epro
     ..fr = fr ?? this.fr
     ..we = we ?? this.we
+    ..wp = wp ?? this.wp
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1176,6 +1182,7 @@ class _Painter extends CustomPainter {
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
     final weResult = L.we ? buildWe(c) : null;
+    final wpResult = L.wp ? buildWp(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -4649,6 +4656,65 @@ class _Painter extends CustomPainter {
         );
       }
       canvas.restore();
+    }
+
+    // WP: خط جاذبية انسيابي متوهج؛ أخضر عندما يكون السعر فوقه (شراء) وأحمر تحته (بيع).
+    if (L.wp && wpResult != null) {
+      final values = wpResult.line;
+      final above = wpResult.above;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      final auraPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 9.0;
+      final haloPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5.0;
+      final corePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.6;
+      final ringFill = Paint()..color = Colors.white;
+      final ringStroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8;
+
+      for (
+        var i = math.max(i0 + 1, 1).toInt();
+        i <= i1 && i < values.length && i < above.length;
+        i++
+      ) {
+        if (!values[i - 1].isFinite || !values[i].isFinite) continue;
+        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
+        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
+        final col = above[i] ? _up : _down;
+        auraPaint.color = col.withValues(alpha: 0.16);
+        haloPaint.color = col.withValues(alpha: 0.36);
+        corePaint.color = col;
+        canvas.drawLine(p0, p1, auraPaint);
+        canvas.drawLine(p0, p1, haloPaint);
+        canvas.drawLine(p0, p1, corePaint);
+        if (above[i] != above[i - 1]) {
+          canvas.drawCircle(p1, 4.2, ringFill);
+          ringStroke.color = col;
+          canvas.drawCircle(p1, 4.2, ringStroke);
+        }
+      }
+      canvas.restore();
+
+      final lastWp = values.last;
+      if (lastWp.isFinite && inY(lastWp)) {
+        _txt(
+          canvas,
+          'WP',
+          Offset(math.max(2.0, w - 34), yOf(lastWp) - 14),
+          color: above.last ? _up : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
     }
 
     // HH — خط مركب واحد: الوسيط بين Zero-Lag v4 وVolatility v2 وPredictive v2.
