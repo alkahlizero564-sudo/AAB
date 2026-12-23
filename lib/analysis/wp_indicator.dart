@@ -7,10 +7,18 @@ class WpResult {
   /// خط WP الانسيابي المتوهج: السعر فوقه = شراء، السعر تحته = بيع.
   final List<double> line;
 
-  /// حالة كل شمعة: true عندما يكون الإغلاق فوق أو عند الخط (شراء)، وfalse تحته (بيع).
+  /// حالة كل شمعة: true عندما يكون الإغلاق فوق الخط (شراء)، وfalse تحته (بيع)
+  /// مع هامش ارتداد لمنع التذبذب عند ملامسة الخط.
   final List<bool> above;
 
-  const WpResult({required this.line, required this.above});
+  /// قوة الانحياز (0..1) لشدة توهج الخط بصرياً.
+  final List<double> strength;
+
+  const WpResult({
+    required this.line,
+    required this.above,
+    required this.strength,
+  });
 }
 
 /// يحسب مؤشر WP (Smooth Gravity Line) من قائمة الشموع الممررة.
@@ -19,7 +27,8 @@ WpResult buildWp(List<Candle> candles) {
   final n = candles.length;
   final line = List<double>.filled(n, double.nan);
   final above = List<bool>.filled(n, false);
-  if (n < 40) return WpResult(line: line, above: above);
+  final strength = List<double>.filled(n, 0.0);
+  if (n < 40) return WpResult(line: line, above: above, strength: strength);
 
   final atrV = atr(candles, 14);
   const erPeriod = 14;
@@ -27,11 +36,19 @@ WpResult buildWp(List<Candle> candles) {
   const offsetMult = 2.6;
   const biasAlpha = 0.08;
   const lineSmooth = 0.25;
+  const hystAtr = 0.20;
 
-  var fast = candles[20].close;
-  var core = candles[20].close;
+  var seedSum = 0.0;
+  for (var k = 0; k <= 20; k++) {
+    seedSum += candles[k].close;
+  }
+  final seed = seedSum / 21.0;
+
+  var fast = seed;
+  var core = seed;
   var bias = 0.0;
-  var prevLine = candles[20].close;
+  var prevLine = seed;
+  bool? state;
 
   for (var i = 21; i < n; i++) {
     final net = (candles[i].close - candles[i - erPeriod].close).abs();
@@ -56,12 +73,24 @@ WpResult buildWp(List<Candle> candles) {
     prevLine = smoothed;
 
     if (i >= 35) {
+      final close = candles[i].close;
+      if (state == null) {
+        state = close >= smoothed;
+      } else {
+        final band = hystAtr * a;
+        if (state && close < smoothed - band) {
+          state = false;
+        } else if (!state && close > smoothed + band) {
+          state = true;
+        }
+      }
       line[i] = smoothed;
-      above[i] = candles[i].close >= smoothed;
+      above[i] = state;
+      strength[i] = bias.abs().clamp(0.0, 1.0);
     }
   }
 
-  return WpResult(line: line, above: above);
+  return WpResult(line: line, above: above, strength: strength);
 }
 
 double _wpTanh(double value) {

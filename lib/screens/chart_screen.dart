@@ -702,7 +702,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'WP',
       emoji: '✨',
-      desc: 'خط جاذبية انسيابي متوهج؛ السعر فوق الخط أخضر (شراء) وتحته أحمر (بيع) مع نقطة تقاطع على الخط.',
+      desc: 'خط جاذبية انسيابي متوهج حسب قوة الانحياز؛ السعر فوق الخط أخضر (شراء) وتحته أحمر (بيع) مع هامش ارتداد يقلّل التقاطعات الكاذبة.',
       health: null,
       on: layers.wp,
       toggle: () => layers.wp = !layers.wp,

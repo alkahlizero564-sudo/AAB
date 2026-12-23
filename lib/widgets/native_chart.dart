@@ -4659,9 +4659,10 @@ class _Painter extends CustomPainter {
     }
 
     // WP: خط جاذبية انسيابي متوهج؛ أخضر عندما يكون السعر فوقه (شراء) وأحمر تحته (بيع).
-    if (L.wp && wpResult != null) {
+    if (L.wp && wpResult != null && wpResult.line.isNotEmpty) {
       final values = wpResult.line;
       final above = wpResult.above;
+      final strengths = wpResult.strength;
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
       final auraPaint = Paint()
@@ -4683,16 +4684,18 @@ class _Painter extends CustomPainter {
 
       for (
         var i = math.max(i0 + 1, 1).toInt();
-        i <= i1 && i < values.length && i < above.length;
+        i <= i1 && i < values.length && i < above.length && i < strengths.length;
         i++
       ) {
         if (!values[i - 1].isFinite || !values[i].isFinite) continue;
         final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
         final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
         final col = above[i] ? _up : _down;
-        auraPaint.color = col.withValues(alpha: 0.16);
-        haloPaint.color = col.withValues(alpha: 0.36);
-        corePaint.color = col;
+        final glow = 0.55 + 0.45 * strengths[i].clamp(0.0, 1.0);
+        auraPaint.color = col.withValues(alpha: 0.16 * glow);
+        haloPaint.color = col.withValues(alpha: 0.36 * glow);
+        corePaint.color = col.withValues(alpha: 0.72 + 0.28 * strengths[i].clamp(0.0, 1.0));
+        corePaint.strokeWidth = 2.2 + 0.6 * strengths[i].clamp(0.0, 1.0);
         canvas.drawLine(p0, p1, auraPaint);
         canvas.drawLine(p0, p1, haloPaint);
         canvas.drawLine(p0, p1, corePaint);
