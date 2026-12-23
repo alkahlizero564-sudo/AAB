@@ -1805,8 +1805,8 @@ class _Painter extends CustomPainter {
 
       waTarget(signal.entry, 'ENTRY', const Color(0xFFE8F1FF), width: 1.5);
       waTarget(signal.stopLoss, 'SL', _down);
-      waTarget(signal.tp1, 'TP1 1.5R', const Color(0xFF38BDF8));
-      waTarget(signal.tp2, 'TP2 2.5R', const Color(0xFF22C55E), width: 1.4);
+      waTarget(signal.tp1, 'TP1 1.2R', const Color(0xFF38BDF8));
+      waTarget(signal.tp2, 'TP2 2.0R', const Color(0xFF22C55E), width: 1.4);
     }
 
     // ── GH v14: خطة صفقة احترافية — مناطق واضحة ومستويات قابلة للقراءة.
