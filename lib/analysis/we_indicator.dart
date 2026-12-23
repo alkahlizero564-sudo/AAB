@@ -33,7 +33,9 @@ WeResult buildWe(List<Candle> candles) {
   final atrV = atr(candles, 14);
   final sourceLines = [eproResult.average, frResult.average, hh];
   final memory = List.generate(3, (_) => List<double>.filled(n, double.nan));
-  const lookback = 5;
+  const lookback = 10;
+  const persistBars = 4;
+  const scoreAlpha = 0.40;
   final scale = math.sqrt(lookback);
 
   // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO.
@@ -42,7 +44,7 @@ WeResult buildWe(List<Candle> candles) {
     final er = eproResult.efficiencyRatio[i];
     if (!a.isFinite || a <= 0 || !er.isFinite) continue;
     final efficiency = er.clamp(0.0, 1.0).toDouble();
-    final lambda = 0.40 + (0.85 - 0.40) * efficiency;
+    final lambda = 0.50 + (0.90 - 0.50) * efficiency;
     for (var j = 0; j < sourceLines.length; j++) {
       final values = sourceLines[j];
       if (!values[i].isFinite || !values[i - lookback].isFinite) continue;
@@ -54,25 +56,30 @@ WeResult buildWe(List<Candle> candles) {
     }
   }
 
-  // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس.
-  for (var i = lookback + 2; i < n; i++) {
-    if (!_weAllFinite(memory, i) ||
-        !_weAllFinite(memory, i - 1) ||
-        !_weAllFinite(memory, i - 2)) {
-      continue;
+  // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس + تنعيم.
+  var previousScore = double.nan;
+  for (var i = lookback + persistBars - 1; i < n; i++) {
+    var allFinite = true;
+    for (var k = i - persistBars + 1; k <= i; k++) {
+      if (!_weAllFinite(memory, k)) {
+        allFinite = false;
+        break;
+      }
     }
+    if (!allFinite) continue;
+
     final current = [for (var j = 0; j < 3; j++) memory[j][i]];
     final previous = [for (var j = 0; j < 3; j++) memory[j][i - 1]];
     final mean = (current[0] + current[1] + current[2]) / 3;
     if (mean == 0) continue;
     final direction = mean > 0 ? 1.0 : -1.0;
     var persistence = 0.0;
-    for (var k = i - 2; k <= i; k++) {
+    for (var k = i - persistBars + 1; k <= i; k++) {
       final rollingMean =
           (memory[0][k] + memory[1][k] + memory[2][k]) / 3;
       if ((rollingMean > 0 ? 1.0 : (rollingMean < 0 ? -1.0 : 0.0)) ==
           direction) {
-        persistence += 1 / 3;
+        persistence += 1 / persistBars;
       }
     }
     var dispersionSquared = 0.0;
@@ -89,9 +96,14 @@ WeResult buildWe(List<Candle> candles) {
     final agreement =
         math.max(0.0, 1 - dispersion / (mean.abs() + 1e-6)).toDouble();
     final er = eproResult.efficiencyRatio[i].clamp(0.0, 1.0).toDouble();
-    final erGate = 0.20 + 0.80 * er;
-    score[i] = 100 * mean * agreement * persistence *
+    final erGate = 0.12 + 0.88 * math.pow(er, 1.4);
+    final rawScore = 100 * mean * agreement * persistence *
         math.exp(-reversal / denominator) * erGate;
+    final smoothedScore = previousScore.isFinite
+        ? scoreAlpha * rawScore + (1 - scoreAlpha) * previousScore
+        : rawScore;
+    previousScore = smoothedScore;
+    score[i] = smoothedScore;
 
     final frValue = frResult.average[i];
     if (frValue.isFinite && atrV[i].isFinite) {
