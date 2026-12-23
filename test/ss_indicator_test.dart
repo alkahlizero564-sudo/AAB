@@ -31,7 +31,7 @@ void main() {
       }
     });
 
-    test('strictly alternates BUY and SELL with minimum gap of 6 bars', () {
+    test('strictly alternates BUY and SELL with minimum gap of 8 bars', () {
       final bars = _candles(const Duration(hours: 4), count: 320);
       final ss = buildSs(bars);
 
@@ -42,7 +42,7 @@ void main() {
         if (s == 0) continue;
         expect(s == 1 || s == -1, isTrue);
         expect(s, isNot(equals(lastSign)));
-        expect(i - lastIndex, greaterThanOrEqualTo(6));
+        expect(i - lastIndex, greaterThanOrEqualTo(8));
         lastSign = s;
         lastIndex = i;
       }

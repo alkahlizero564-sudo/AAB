@@ -72,12 +72,14 @@ SsResult buildSs(List<Candle> candles) {
   final signals = List<int>.filled(n, 0);
   if (n < 60) return SsResult(signals: signals);
 
-  const hmaLen = 34;
+  const hmaLen = 21;
   const entWin = 20;
-  const entMax = 0.92;
-  const atrBand = 0.40;
+  const entMax = 0.89;
+  const atrBand = 0.25;
+  const maxExt = 2.50;
   const erLen = 14;
-  const minGap = 6;
+  const fishMin = 0.25;
+  const minGap = 8;
 
   final closes = [for (final c in candles) c.close];
   final volumes = [for (final c in candles) c.volume];
@@ -148,17 +150,21 @@ SsResult buildSs(List<Candle> candles) {
     if (ent > entMax || (i - lastI) < minGap) continue;
 
     final close = candles[i].close;
+    final dist = close - hma[i];
+    // فلتر عدم المطاردة: تجنب الدخول إذا ابتعد السعر كثيراً عن خط Hull
     if (state <= 0 &&
-        close > hma[i] + atrBand * a &&
+        dist > atrBand * a &&
+        dist < maxExt * a &&
         hma[i] > hma[i - 1] &&
-        fish[i] > 0.0) {
+        fish[i] > fishMin) {
       state = 1;
       signals[i] = 1;
       lastI = i;
     } else if (state >= 0 &&
-        close < hma[i] - atrBand * a &&
+        -dist > atrBand * a &&
+        -dist < maxExt * a &&
         hma[i] < hma[i - 1] &&
-        fish[i] < 0.0) {
+        fish[i] < -fishMin) {
       state = -1;
       signals[i] = -1;
       lastI = i;
