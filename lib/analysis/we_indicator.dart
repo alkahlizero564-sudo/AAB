@@ -14,7 +14,14 @@ class WeResult {
   /// الإسقاط للعرض فقط؛ الدرجة ليست احتمال ربح.
   final List<double> line;
 
-  const WeResult({required this.score, required this.line});
+  /// حالة الاتجاه الصاعد/الهابط للخط مع هستيريسيس لمنع وميض اللون الكاذب.
+  final List<bool> bullish;
+
+  const WeResult({
+    required this.score,
+    required this.line,
+    required this.bullish,
+  });
 }
 
 /// يحسب WE من EPRO وFR وHH الموجودة على قائمة الشموع الممرّرة.
@@ -25,7 +32,8 @@ WeResult buildWe(List<Candle> candles) {
   final n = candles.length;
   final score = List<double>.filled(n, double.nan);
   final line = List<double>.filled(n, double.nan);
-  if (n < 40) return WeResult(score: score, line: line);
+  final bullish = List<bool>.filled(n, true);
+  if (n < 40) return WeResult(score: score, line: line, bullish: bullish);
 
   final eproResult = buildEpro(candles, includeLastCandle: true);
   final frResult = buildFr(candles, includeLastCandle: true);
@@ -36,15 +44,17 @@ WeResult buildWe(List<Candle> candles) {
   const lookback = 10;
   const persistBars = 4;
   const scoreAlpha = 0.40;
+  const slopeDeadbandAtr = 0.03;
   final scale = math.sqrt(lookback);
 
-  // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO.
+  // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO:
+  // استجابة أسرع في الاتجاه الواضح (كفاءة عالية) وتخميد أقوى في التذبذب (كفاءة منخفضة).
   for (var i = lookback; i < n; i++) {
     final a = atrV[i];
     final er = eproResult.efficiencyRatio[i];
     if (!a.isFinite || a <= 0 || !er.isFinite) continue;
     final efficiency = er.clamp(0.0, 1.0).toDouble();
-    final lambda = 0.50 + (0.90 - 0.50) * efficiency;
+    final lambda = 0.90 - (0.90 - 0.50) * efficiency;
     for (var j = 0; j < sourceLines.length; j++) {
       final values = sourceLines[j];
       if (!values[i].isFinite || !values[i - lookback].isFinite) continue;
@@ -58,6 +68,8 @@ WeResult buildWe(List<Candle> candles) {
 
   // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس + تنعيم.
   var previousScore = double.nan;
+  var currentBullish = true;
+  var hasTrendInit = false;
   for (var i = lookback + persistBars - 1; i < n; i++) {
     var allFinite = true;
     for (var k = i - persistBars + 1; k <= i; k++) {
@@ -71,34 +83,39 @@ WeResult buildWe(List<Candle> candles) {
     final current = [for (var j = 0; j < 3; j++) memory[j][i]];
     final previous = [for (var j = 0; j < 3; j++) memory[j][i - 1]];
     final mean = (current[0] + current[1] + current[2]) / 3;
-    if (mean == 0) continue;
-    final direction = mean > 0 ? 1.0 : -1.0;
-    var persistence = 0.0;
-    for (var k = i - persistBars + 1; k <= i; k++) {
-      final rollingMean =
-          (memory[0][k] + memory[1][k] + memory[2][k]) / 3;
-      if ((rollingMean > 0 ? 1.0 : (rollingMean < 0 ? -1.0 : 0.0)) ==
-          direction) {
-        persistence += 1 / persistBars;
+    final double rawScore;
+    if (mean == 0) {
+      rawScore = 0.0;
+    } else {
+      final direction = mean > 0 ? 1.0 : -1.0;
+      var persistence = 0.0;
+      for (var k = i - persistBars + 1; k <= i; k++) {
+        final rollingMean =
+            (memory[0][k] + memory[1][k] + memory[2][k]) / 3;
+        if ((rollingMean > 0 ? 1.0 : (rollingMean < 0 ? -1.0 : 0.0)) ==
+            direction) {
+          persistence += 1 / persistBars;
+        }
       }
+      var dispersionSquared = 0.0;
+      var reversal = 0.0;
+      var denominator = 1e-8;
+      for (var j = 0; j < 3; j++) {
+        final delta = current[j] - mean;
+        dispersionSquared += delta * delta / 3;
+        final product = current[j] * previous[j];
+        if (product < 0) reversal += -product;
+        denominator += current[j] * current[j];
+      }
+      final dispersion = math.sqrt(dispersionSquared);
+      final agreement =
+          math.max(0.0, 1 - dispersion / (mean.abs() + 1e-6)).toDouble();
+      final er = eproResult.efficiencyRatio[i].clamp(0.0, 1.0).toDouble();
+      final erGate = 0.12 + 0.88 * math.pow(er, 1.4);
+      rawScore = 100 * mean * agreement * persistence *
+          math.exp(-reversal / denominator) * erGate;
     }
-    var dispersionSquared = 0.0;
-    var reversal = 0.0;
-    var denominator = 1e-8;
-    for (var j = 0; j < 3; j++) {
-      final delta = current[j] - mean;
-      dispersionSquared += delta * delta / 3;
-      final product = current[j] * previous[j];
-      if (product < 0) reversal += -product;
-      denominator += current[j] * current[j];
-    }
-    final dispersion = math.sqrt(dispersionSquared);
-    final agreement =
-        math.max(0.0, 1 - dispersion / (mean.abs() + 1e-6)).toDouble();
-    final er = eproResult.efficiencyRatio[i].clamp(0.0, 1.0).toDouble();
-    final erGate = 0.12 + 0.88 * math.pow(er, 1.4);
-    final rawScore = 100 * mean * agreement * persistence *
-        math.exp(-reversal / denominator) * erGate;
+
     final smoothedScore = previousScore.isFinite
         ? scoreAlpha * rawScore + (1 - scoreAlpha) * previousScore
         : rawScore;
@@ -108,9 +125,25 @@ WeResult buildWe(List<Candle> candles) {
     final frValue = frResult.average[i];
     if (frValue.isFinite && atrV[i].isFinite) {
       line[i] = frValue + 0.8 * atrV[i] * (score[i] / 100);
+      if (i > 0 && line[i - 1].isFinite) {
+        final slope = line[i] - line[i - 1];
+        final deadband = slopeDeadbandAtr * atrV[i];
+        if (!hasTrendInit) {
+          currentBullish = slope >= 0;
+          hasTrendInit = true;
+        } else if (slope > deadband) {
+          currentBullish = true;
+        } else if (slope < -deadband) {
+          currentBullish = false;
+        }
+      } else if (!hasTrendInit) {
+        currentBullish = score[i] >= 0;
+        hasTrendInit = true;
+      }
+      bullish[i] = currentBullish;
     }
   }
-  return WeResult(score: score, line: line);
+  return WeResult(score: score, line: line, bullish: bullish);
 }
 
 bool _weAllFinite(List<List<double>> values, int i) =>

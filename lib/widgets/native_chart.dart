@@ -4637,15 +4637,27 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // WE follows FR; color tracks the WE line slope, not the score sign.
+    // WE follows FR; color tracks the WE line slope with ATR hysteresis to prevent flicker.
     if (L.we && weResult != null) {
       final values = weResult.line;
       final scores = weResult.score;
+      final bullish = weResult.bullish;
+      final upPaint = Paint()
+        ..color = _up
+        ..strokeWidth = 2.8
+        ..strokeCap = StrokeCap.round;
+      final downPaint = Paint()
+        ..color = _down
+        ..strokeWidth = 2.8
+        ..strokeCap = StrokeCap.round;
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
       for (
         var i = math.max(i0 + 1, 1).toInt();
-        i <= i1 && i < values.length && i < scores.length;
+        i <= i1 &&
+            i < values.length &&
+            i < scores.length &&
+            i < bullish.length;
         i++
       ) {
         if (!values[i - 1].isFinite ||
@@ -4656,10 +4668,7 @@ class _Painter extends CustomPainter {
         canvas.drawLine(
           Offset(xOf((i - 1).toDouble()), yOf(values[i - 1])),
           Offset(xOf(i.toDouble()), yOf(values[i])),
-          Paint()
-            ..color = values[i] >= values[i - 1] ? _up : _down
-            ..strokeWidth = 2.8
-            ..strokeCap = StrokeCap.round,
+          bullish[i] ? upPaint : downPaint,
         );
       }
       canvas.restore();

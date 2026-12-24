@@ -59,6 +59,41 @@ void main() {
       expect(selected.copyWith(we: false).we, isFalse);
       expect(selected.toJson().containsKey('we'), isTrue);
     });
+
+    test('produces continuous finite values without NaN gaps after warmup', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 160; i++)
+          _candle(
+            start.add(const Duration(minutes: 5) * i),
+            i < 80 ? 1.1000 : 1.1000 + 0.0001 * (i - 80),
+          ),
+      ];
+      final res = buildWe(bars);
+      final firstFinite = res.line.indexWhere((v) => v.isFinite);
+      expect(firstFinite, greaterThanOrEqualTo(0));
+      for (var i = firstFinite; i < bars.length; i++) {
+        expect(res.score[i].isFinite, isTrue);
+        expect(res.line[i].isFinite, isTrue);
+      }
+      expect(res.bullish.length, bars.length);
+    });
+
+    test('tracks directional reversal cleanly in bullish state', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 200; i++)
+          _candle(
+            start.add(const Duration(minutes: 5) * i),
+            i < 100
+                ? 1.10 + 0.0004 * i
+                : 1.14 - 0.0005 * (i - 100),
+          ),
+      ];
+      final res = buildWe(bars);
+      expect(res.bullish[99], isTrue);
+      expect(res.bullish.last, isFalse);
+    });
   });
 }
 
