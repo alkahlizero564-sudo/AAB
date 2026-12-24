@@ -17,10 +17,14 @@ class WeResult {
   /// حالة الاتجاه الصاعد/الهابط للخط مع هستيريسيس لمنع وميض اللون الكاذب.
   final List<bool> bullish;
 
+  /// إشارات دخول مؤكدة عالية الاحتمال: +1 شراء، -1 بيع، 0 بدون إشارة.
+  final List<int> signals;
+
   const WeResult({
     required this.score,
     required this.line,
     required this.bullish,
+    required this.signals,
   });
 }
 
@@ -33,7 +37,15 @@ WeResult buildWe(List<Candle> candles) {
   final score = List<double>.filled(n, double.nan);
   final line = List<double>.filled(n, double.nan);
   final bullish = List<bool>.filled(n, true);
-  if (n < 40) return WeResult(score: score, line: line, bullish: bullish);
+  final signals = List<int>.filled(n, 0);
+  if (n < 40) {
+    return WeResult(
+      score: score,
+      line: line,
+      bullish: bullish,
+      signals: signals,
+    );
+  }
 
   final eproResult = buildEpro(candles, includeLastCandle: true);
   final frResult = buildFr(candles, includeLastCandle: true);
@@ -45,6 +57,7 @@ WeResult buildWe(List<Candle> candles) {
   const persistBars = 4;
   const scoreAlpha = 0.40;
   const slopeDeadbandAtr = 0.03;
+  const signalScoreThreshold = 8.0;
   final scale = math.sqrt(lookback);
 
   // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO:
@@ -70,6 +83,7 @@ WeResult buildWe(List<Candle> candles) {
   var previousScore = double.nan;
   var currentBullish = true;
   var hasTrendInit = false;
+  var armed = 0;
   for (var i = lookback + persistBars - 1; i < n; i++) {
     var allFinite = true;
     for (var k = i - persistBars + 1; k <= i; k++) {
@@ -116,6 +130,7 @@ WeResult buildWe(List<Candle> candles) {
           math.exp(-reversal / denominator) * erGate;
     }
 
+    final prevSmoothed = previousScore;
     final smoothedScore = previousScore.isFinite
         ? scoreAlpha * rawScore + (1 - scoreAlpha) * previousScore
         : rawScore;
@@ -141,9 +156,34 @@ WeResult buildWe(List<Candle> candles) {
         hasTrendInit = true;
       }
       bullish[i] = currentBullish;
+
+      if (smoothedScore <= 0 && armed == 1) armed = 0;
+      if (smoothedScore >= 0 && armed == -1) armed = 0;
+      if (prevSmoothed.isFinite) {
+        if (armed != 1 &&
+            smoothedScore >= signalScoreThreshold &&
+            prevSmoothed < signalScoreThreshold &&
+            currentBullish &&
+            candles[i].close > candles[i].open) {
+          signals[i] = 1;
+          armed = 1;
+        } else if (armed != -1 &&
+            smoothedScore <= -signalScoreThreshold &&
+            prevSmoothed > -signalScoreThreshold &&
+            !currentBullish &&
+            candles[i].close < candles[i].open) {
+          signals[i] = -1;
+          armed = -1;
+        }
+      }
     }
   }
-  return WeResult(score: score, line: line, bullish: bullish);
+  return WeResult(
+    score: score,
+    line: line,
+    bullish: bullish,
+    signals: signals,
+  );
 }
 
 bool _weAllFinite(List<List<double>> values, int i) =>

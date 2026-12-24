@@ -89,6 +89,51 @@ void main() {
       expect(selected.copyWith(wp: false).wp, isFalse);
       expect(selected.toJson().containsKey('wp'), isTrue);
     });
+
+    test('reports higher strength in clean trends than in sideways chop', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final trendBars = [
+        for (var i = 0; i < 120; i++)
+          _candle(start.add(const Duration(hours: 1) * i), 1.10 + 0.0005 * i),
+      ];
+      final chopBars = [
+        for (var i = 0; i < 120; i++)
+          _candle(
+            start.add(const Duration(hours: 1) * i),
+            1.10 + (i.isEven ? 0.0006 : -0.0006),
+          ),
+      ];
+      final trendWp = buildWp(trendBars);
+      final chopWp = buildWp(chopBars);
+      expect(trendWp.strength.last, greaterThan(chopWp.strength.last));
+      expect(chopWp.strength.last, lessThan(0.35));
+    });
+
+    test('emits confirmed buy and sell signals on directional reversals', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = <Candle>[];
+      for (var i = 0; i < 200; i++) {
+        final close = i < 90
+            ? 1.10 + 0.0005 * i
+            : (i < 145
+                ? 1.145 - 0.0006 * (i - 90)
+                : 1.112 + 0.0006 * (i - 145));
+        final isDown = i >= 90 && i < 145;
+        final open = isDown ? close + 0.0001 : close - 0.0001;
+        bars.add(Candle(
+          start.add(const Duration(hours: 4) * i),
+          open,
+          math.max(open, close) + 0.0003,
+          math.min(open, close) - 0.0003,
+          close,
+          0,
+        ));
+      }
+      final wp = buildWp(bars);
+      expect(wp.signals.length, bars.length);
+      expect(wp.signals.any((s) => s == -1), isTrue);
+      expect(wp.signals.any((s) => s == 1), isTrue);
+    });
   });
 }
 

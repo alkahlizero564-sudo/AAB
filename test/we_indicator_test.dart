@@ -94,6 +94,32 @@ void main() {
       expect(res.bullish[99], isTrue);
       expect(res.bullish.last, isFalse);
     });
+
+    test('emits confirmed buy and sell signals on directional reversals', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = <Candle>[];
+      for (var i = 0; i < 220; i++) {
+        final close = i < 95
+            ? 1.10 + 0.0005 * i
+            : (i < 155
+                ? 1.1475 - 0.0006 * (i - 95)
+                : 1.1115 + 0.0006 * (i - 155));
+        final isDown = i >= 95 && i < 155;
+        final open = isDown ? close + 0.0001 : close - 0.0001;
+        bars.add(Candle(
+          start.add(const Duration(hours: 4) * i),
+          open,
+          math.max(open, close) + 0.0003,
+          math.min(open, close) - 0.0003,
+          close,
+          0,
+        ));
+      }
+      final res = buildWe(bars);
+      expect(res.signals.length, bars.length);
+      expect(res.signals.any((s) => s == 1), isTrue);
+      expect(res.signals.any((s) => s == -1), isTrue);
+    });
   });
 }
 

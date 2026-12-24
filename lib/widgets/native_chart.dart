@@ -4671,6 +4671,38 @@ class _Painter extends CustomPainter {
           bullish[i] ? upPaint : downPaint,
         );
       }
+
+      // أسهم إشارات الشراء/البيع المؤكدة عالية الاحتمال (WE signals).
+      final weSignals = weResult.signals;
+      final weSigPaint = Paint()..style = PaintingStyle.fill;
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < weSignals.length && i < c.length;
+        i++
+      ) {
+        final sig = weSignals[i];
+        if (sig == 0) continue;
+        final cx = xOf(i.toDouble());
+        if (sig > 0) {
+          final py = yOf(c[i].low) + 12.0;
+          weSigPaint.color = _up;
+          final path = Path()
+            ..moveTo(cx, py - 8.0)
+            ..lineTo(cx - 5.5, py + 2.0)
+            ..lineTo(cx + 5.5, py + 2.0)
+            ..close();
+          canvas.drawPath(path, weSigPaint);
+        } else {
+          final py = yOf(c[i].high) - 12.0;
+          weSigPaint.color = _down;
+          final path = Path()
+            ..moveTo(cx, py + 8.0)
+            ..lineTo(cx - 5.5, py - 2.0)
+            ..lineTo(cx + 5.5, py - 2.0)
+            ..close();
+          canvas.drawPath(path, weSigPaint);
+        }
+      }
       canvas.restore();
     }
 
@@ -4719,6 +4751,38 @@ class _Painter extends CustomPainter {
           canvas.drawCircle(p1, 4.2, ringFill);
           ringStroke.color = col;
           canvas.drawCircle(p1, 4.2, ringStroke);
+        }
+      }
+
+      // أسهم إشارات الشراء/البيع المؤكدة عالية الاحتمال (signals).
+      final wpSignals = wpResult.signals;
+      final sigPaint = Paint()..style = PaintingStyle.fill;
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < wpSignals.length && i < c.length;
+        i++
+      ) {
+        final sig = wpSignals[i];
+        if (sig == 0) continue;
+        final cx = xOf(i.toDouble());
+        if (sig > 0) {
+          final py = yOf(c[i].low) + 12.0;
+          sigPaint.color = _up;
+          final path = Path()
+            ..moveTo(cx, py - 8.0)
+            ..lineTo(cx - 5.5, py + 2.0)
+            ..lineTo(cx + 5.5, py + 2.0)
+            ..close();
+          canvas.drawPath(path, sigPaint);
+        } else {
+          final py = yOf(c[i].high) - 12.0;
+          sigPaint.color = _down;
+          final path = Path()
+            ..moveTo(cx, py + 8.0)
+            ..lineTo(cx - 5.5, py - 2.0)
+            ..lineTo(cx + 5.5, py - 2.0)
+            ..close();
+          canvas.drawPath(path, sigPaint);
         }
       }
       canvas.restore();
