@@ -69,10 +69,10 @@ NxResult buildNx(List<Candle> candles) {
     );
   }
 
-  const ssPeriod = 32.0;
+  const ssPeriod = 18.0;
   const gkLen = 16;
-  const revK = 4.2;
-  const pullbackDamp = 0.18;
+  const revK = 2.4;
+  const pullbackDamp = 0.22;
   const minGap = 8;
 
   final c2 = 2.0 * math.log(2.0) - 1.0;
@@ -189,7 +189,7 @@ NxResult buildNx(List<Candle> candles) {
     line[i] = math.exp(wLog);
     trend[i] = state;
     final vel = (sCur - sPrev).abs() / math.max(sg, 1e-9);
-    energy[i] = (vel * 1.8).clamp(0.30, 1.0);
+    energy[i] = (vel * 1.6).clamp(0.30, 1.0);
   }
 
   return NxResult(

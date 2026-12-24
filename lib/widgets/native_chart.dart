@@ -4896,28 +4896,24 @@ class _Painter extends CustomPainter {
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
 
-      final auraPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 10.0;
       final haloPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5.4;
+        ..strokeWidth = 4.5;
       final corePaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.7;
+        ..strokeWidth = 2.3;
       final fillPaint = Paint()..style = PaintingStyle.fill;
       final borderPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7;
+        ..strokeWidth = 1.6;
       final stemPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 1.7;
+        ..strokeWidth = 1.6;
 
-      // 1) رسم الخط الموجي المتحرك الانسيابي المتوهج.
+      // 1) رسم الخط الموجي المتحرك الانسيابي بتوهج خفيف ومتزن.
       for (
         var i = math.max(i0 + 1, 1).toInt();
         i <= i1 && i < values.length && i < trend.length;
@@ -4929,15 +4925,13 @@ class _Painter extends CustomPainter {
         final col = trend[i] >= 0 ? _up : _down;
         final e = i < energy.length ? energy[i] : 0.5;
 
-        auraPaint.color = col.withValues(alpha: 0.11 + 0.12 * e);
-        haloPaint.color = col.withValues(alpha: 0.28 + 0.22 * e);
+        haloPaint.color = col.withValues(alpha: 0.08 + 0.09 * e);
         corePaint.color = col;
-        canvas.drawLine(p0, p1, auraPaint);
         canvas.drawLine(p0, p1, haloPaint);
         canvas.drawLine(p0, p1, corePaint);
       }
 
-      // 2) نقطة الارتكاز المضيئة على الخط + كبسولة BUY / SELL عند انعطاف الموجة.
+      // 2) نقطة الارتكاز على الخط + كبسولة BUY / SELL عند انعطاف الموجة.
       for (
         var i = math.max(i0, 0).toInt();
         i <= i1 && i < signals.length && i < values.length && i < c.length;
@@ -4950,13 +4944,13 @@ class _Painter extends CustomPainter {
         final x = xOf(i.toDouble());
         final yl = yOf(values[i]);
 
-        // حلقة انعطاف مضيئة مباشرة على الخط المتحرك.
-        fillPaint.color = col.withValues(alpha: 0.24);
-        canvas.drawCircle(Offset(x, yl), 9.5, fillPaint);
+        // حلقة انعطاف خفيفة مباشرة على الخط المتحرك.
+        fillPaint.color = col.withValues(alpha: 0.12);
+        canvas.drawCircle(Offset(x, yl), 6.8, fillPaint);
         fillPaint.color = Colors.white;
-        canvas.drawCircle(Offset(x, yl), 4.6, fillPaint);
+        canvas.drawCircle(Offset(x, yl), 3.8, fillPaint);
         borderPaint.color = col;
-        canvas.drawCircle(Offset(x, yl), 4.6, borderPaint);
+        canvas.drawCircle(Offset(x, yl), 3.8, borderPaint);
 
         final candleAnchor = isBuy ? c[i].low : c[i].high;
         final refY = candleAnchor.isFinite

@@ -88,6 +88,35 @@ void main() {
       expect(restored.nx, isTrue);
       expect(layers.toJson().containsKey('nx'), isTrue);
     });
+
+    test('flips trend and emits BUY promptly on downtrend-to-uptrend reversal', () {
+      final start = DateTime.utc(2026, 1, 1);
+      var price = 120.0;
+      final bars = List<Candle>.generate(180, (i) {
+        final close = i < 100
+            ? 120.0 - 0.35 * i
+            : 85.0 + 0.45 * (i - 100);
+        final open = price;
+        final high = math.max(open, close) + 0.4;
+        final low = math.min(open, close) - 0.4;
+        price = close;
+        return Candle(
+          start.add(const Duration(minutes: 15) * i),
+          open,
+          high,
+          low,
+          close,
+          1000.0,
+        );
+      });
+      final nx = buildNx(bars);
+      expect(nx.trend[99], equals(-1));
+      final firstBullish = nx.trend.indexWhere((t) => t == 1, 100);
+      expect(firstBullish, greaterThanOrEqualTo(100));
+      expect(firstBullish, lessThanOrEqualTo(118));
+      expect(nx.trend.last, equals(1));
+      expect(nx.signals.sublist(100).any((s) => s == 1), isTrue);
+    });
   });
 }
 
