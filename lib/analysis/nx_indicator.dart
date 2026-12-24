@@ -69,10 +69,10 @@ NxResult buildNx(List<Candle> candles) {
     );
   }
 
-  const ssPeriod = 18.0;
-  const gkLen = 16;
-  const revK = 2.4;
-  const pullbackDamp = 0.22;
+  const ssPeriod = 11.0;
+  const gkLen = 14;
+  const revK = 1.35;
+  const pullbackDamp = 0.26;
   const minGap = 8;
 
   final c2 = 2.0 * math.log(2.0) - 1.0;
@@ -159,10 +159,10 @@ NxResult buildNx(List<Candle> candles) {
         signals[i] = -1;
         lastFlip = i;
         troughLog = sCur;
-        wLog = 0.55 * sCur + 0.45 * wLog;
+        wLog = 0.72 * sCur + 0.28 * wLog;
       } else {
         if (sCur >= wLog) {
-          wLog = wLog + 0.65 * (sCur - wLog);
+          wLog = wLog + 0.78 * (sCur - wLog);
         } else {
           wLog = wLog + pullbackDamp * (sCur - wLog);
         }
@@ -176,10 +176,10 @@ NxResult buildNx(List<Candle> candles) {
         signals[i] = 1;
         lastFlip = i;
         peakLog = sCur;
-        wLog = 0.55 * sCur + 0.45 * wLog;
+        wLog = 0.72 * sCur + 0.28 * wLog;
       } else {
         if (sCur <= wLog) {
-          wLog = wLog + 0.65 * (sCur - wLog);
+          wLog = wLog + 0.78 * (sCur - wLog);
         } else {
           wLog = wLog + pullbackDamp * (sCur - wLog);
         }

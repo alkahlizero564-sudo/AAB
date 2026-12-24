@@ -4924,7 +4924,7 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // NX: خط موجي متحرك متوهج (Garman-Klass SuperSmoother) يصعد بالأخضر مع إشارة BUY ويهبط بالأحمر مع إشارة SELL.
+    // NX: شريط موجي نقي بدون توهج مع بوابات ألماس على الانعطافات وعلامات BUY/SELL نظيفة.
     if (L.nx && nxResult != null && nxResult.line.isNotEmpty) {
       final values = nxResult.line;
       final trend = nxResult.trend;
@@ -4934,42 +4934,59 @@ class _Painter extends CustomPainter {
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
 
-      final haloPaint = Paint()
+      final ribbonPaint = Paint()..style = PaintingStyle.fill;
+      final railPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 4.5;
+        ..strokeWidth = 0.9
+        ..strokeCap = StrokeCap.round;
       final corePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.3;
+        ..strokeCap = StrokeCap.round;
       final fillPaint = Paint()..style = PaintingStyle.fill;
       final borderPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6;
-      final stemPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 1.6;
 
-      // 1) رسم الخط الموجي المتحرك الانسيابي بتوهج خفيف ومتزن.
+      // 1) شريط اتجاهي شفاف يتبع الموجة + خط أساسي نقي متناسب السمك مع الطاقة
       for (
         var i = math.max(i0 + 1, 1).toInt();
         i <= i1 && i < values.length && i < trend.length;
         i++
       ) {
         if (!values[i - 1].isFinite || !values[i].isFinite) continue;
-        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
-        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
-        final col = trend[i] >= 0 ? _up : _down;
-        final e = i < energy.length ? energy[i] : 0.5;
+        final x0 = xOf((i - 1).toDouble());
+        final y0 = yOf(values[i - 1]);
+        final x1 = xOf(i.toDouble());
+        final y1 = yOf(values[i]);
+        final isUp = trend[i] >= 0;
+        final col = isUp ? _up : _down;
+        final e0 = (i - 1) < energy.length ? energy[i - 1] : 0.5;
+        final e1 = i < energy.length ? energy[i] : 0.5;
 
-        haloPaint.color = col.withValues(alpha: 0.08 + 0.09 * e);
-        corePaint.color = col;
-        canvas.drawLine(p0, p1, haloPaint);
-        canvas.drawLine(p0, p1, corePaint);
+        if (trend[i] == trend[i - 1]) {
+          final dir = isUp ? 1.0 : -1.0;
+          final off0 = dir * (5.0 + 9.0 * e0);
+          final off1 = dir * (5.0 + 9.0 * e1);
+          final quad = Path()
+            ..moveTo(x0, y0)
+            ..lineTo(x1, y1)
+            ..lineTo(x1, y1 + off1)
+            ..lineTo(x0, y0 + off0)
+            ..close();
+          ribbonPaint.color = col.withValues(alpha: 0.08 + 0.05 * e1);
+          canvas.drawPath(quad, ribbonPaint);
+
+          railPaint.color = col.withValues(alpha: 0.28);
+          canvas.drawLine(Offset(x0, y0 + off0), Offset(x1, y1 + off1), railPaint);
+        }
+
+        corePaint
+          ..color = col
+          ..strokeWidth = 1.9 + 0.9 * e1;
+        canvas.drawLine(Offset(x0, y0), Offset(x1, y1), corePaint);
       }
 
-      // 2) نقطة الارتكاز على الخط + كبسولة BUY / SELL عند انعطاف الموجة.
+      // 2) بوابة ألماس نظيفة على الموجة + علامة ▲ BUY / ▼ SELL خفيفة قرب الشمعة
       for (
         var i = math.max(i0, 0).toInt();
         i <= i1 && i < signals.length && i < values.length && i < c.length;
@@ -4982,33 +4999,27 @@ class _Painter extends CustomPainter {
         final x = xOf(i.toDouble());
         final yl = yOf(values[i]);
 
-        // حلقة انعطاف خفيفة مباشرة على الخط المتحرك.
-        fillPaint.color = col.withValues(alpha: 0.12);
-        canvas.drawCircle(Offset(x, yl), 6.8, fillPaint);
+        // معيّن ألماسي حاد مباشرة على الخط
+        const r = 4.6;
+        final diamond = Path()
+          ..moveTo(x, yl - r)
+          ..lineTo(x + r, yl)
+          ..lineTo(x, yl + r)
+          ..lineTo(x - r, yl)
+          ..close();
         fillPaint.color = Colors.white;
-        canvas.drawCircle(Offset(x, yl), 3.8, fillPaint);
+        canvas.drawPath(diamond, fillPaint);
         borderPaint.color = col;
-        canvas.drawCircle(Offset(x, yl), 3.8, borderPaint);
+        canvas.drawPath(diamond, borderPaint);
 
+        // علامة نصية نظيفة بدون صندوق داكن أو خط ربط مزعج
         final candleAnchor = isBuy ? c[i].low : c[i].high;
         final refY = candleAnchor.isFinite
             ? (isBuy
-                  ? math.max(yl, yOf(candleAnchor))
-                  : math.min(yl, yOf(candleAnchor)))
-            : yl;
-        final pillCenterY = (refY + (isBuy ? 22.0 : -22.0))
-            .clamp(14.0, math.max(14.0, h - 14.0))
-            .toDouble();
-
-        final stemEndY = pillCenterY + (isBuy ? -9.5 : 9.5);
-        if ((stemEndY - yl).abs() > 5.0) {
-          stemPaint.color = col.withValues(alpha: 0.72);
-          canvas.drawLine(
-            Offset(x, yl + (isBuy ? 4.8 : -4.8)),
-            Offset(x, stemEndY),
-            stemPaint,
-          );
-        }
+                  ? math.max(yl + 10.0, yOf(candleAnchor) + 12.0)
+                  : math.min(yl - 10.0, yOf(candleAnchor) - 12.0))
+            : (yl + (isBuy ? 14.0 : -14.0));
+        final labelY = refY.clamp(12.0, math.max(12.0, h - 12.0)).toDouble();
 
         final label = isBuy ? '▲ BUY' : '▼ SELL';
         final tp = TextPainter(
@@ -5025,42 +5036,31 @@ class _Painter extends CustomPainter {
           textDirection: TextDirection.ltr,
         )..layout();
 
-        final pw = tp.width + 12.0;
-        final ph = tp.height + 8.0;
-        final pillX = (x - pw / 2)
-            .clamp(2.0, math.max(2.0, w - pw - 2.0))
+        final textX = (x - tp.width / 2)
+            .clamp(2.0, math.max(2.0, w - tp.width - 2.0))
             .toDouble();
-        final pillRect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(pillX, pillCenterY - ph / 2, pw, ph),
-          const Radius.circular(5.5),
-        );
-        final glowRect = RRect.fromRectAndRadius(
-          Rect.fromLTWH(pillX - 1.5, pillCenterY - ph / 2 - 1.5, pw + 3.0, ph + 3.0),
-          const Radius.circular(6.5),
-        );
+        tp.paint(canvas, Offset(textX, labelY - tp.height / 2));
+      }
 
-        fillPaint.color = col.withValues(alpha: 0.18);
-        canvas.drawRRect(glowRect, fillPaint);
-        fillPaint.color = const Color(0xF00E1117);
-        canvas.drawRRect(pillRect, fillPaint);
-        borderPaint.color = col.withValues(alpha: 0.95);
-        canvas.drawRRect(pillRect, borderPaint);
-
-        tp.paint(
-          canvas,
-          Offset(pillX + 6.0, pillCenterY - tp.height / 2),
-        );
+      // 3) نقطة النهاية الحية على آخر شمعة
+      final lastNx = values.last;
+      if (lastNx.isFinite && inY(lastNx)) {
+        final endCol = trend.last >= 0 ? _up : _down;
+        final endX = xOf((values.length - 1).toDouble());
+        final endY = yOf(lastNx);
+        fillPaint.color = endCol;
+        canvas.drawCircle(Offset(endX, endY), 3.2, fillPaint);
       }
 
       canvas.restore();
 
-      final lastNx = values.last;
       if (lastNx.isFinite && inY(lastNx)) {
+        final isUp = trend.last >= 0;
         _txt(
           canvas,
-          'NX',
-          Offset(math.max(2.0, w - 34), yOf(lastNx) - 14),
-          color: trend.last >= 0 ? _up : _down,
+          isUp ? 'NX ▲' : 'NX ▼',
+          Offset(math.max(2.0, w - 42), yOf(lastNx) - 14),
+          color: isUp ? _up : _down,
           size: 9.5,
           bold: true,
         );

@@ -718,7 +718,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'NX',
       emoji: '〰️',
-      desc: 'موجة Garman-Klass المتحركة: خط انسيابي متوهج تظهر عليه إشارات BUY وSELL المؤكدة فيصعد بالأخضر مع الشراء ويهبط بالأحمر مع البيع بدون تذبذبات كاذبة.',
+      desc: 'موجة Garman-Klass المتحركة: شريط اتجاهي نقي بدون توهج مع بوابات ألماس على الانعطافات وعلامات BUY وSELL نظيفة.',
       health: null,
       on: layers.nx,
       toggle: () => layers.nx = !layers.nx,
