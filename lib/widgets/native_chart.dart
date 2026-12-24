@@ -4738,13 +4738,14 @@ class _Painter extends CustomPainter {
         }
       }
 
-      // 3) رسم حلقة الانعطاف ومثلث الاتجاه عند كل إشارة دخول مؤكدة
+      // 3) رسم حلقة الانعطاف على الخط ومثلث الشراء/البيع مباشرة على الشمعة التي ظهرت فيها الإشارة
       for (
         var i = math.max(i0, 1).toInt();
         i <= i1 &&
             i < values.length &&
             i < bullish.length &&
-            i < signals.length;
+            i < signals.length &&
+            i < c.length;
         i++
       ) {
         if (!values[i - 1].isFinite || !values[i].isFinite) continue;
@@ -4761,13 +4762,13 @@ class _Painter extends CustomPainter {
         ringStroke.color = col;
         canvas.drawCircle(Offset(cx, ly), 3.4, ringStroke);
 
-        final dir = isBuy ? 1.0 : -1.0;
-        final tipY = ly + dir * 8.0;
-        final baseY = ly + dir * 13.2;
+        final candle = c[i];
+        final tipY = isBuy ? yOf(candle.low) + 6.0 : yOf(candle.high) - 6.0;
+        final baseY = isBuy ? tipY + 7.5 : tipY - 7.5;
         final tri = Path()
           ..moveTo(cx, tipY)
-          ..lineTo(cx - 4.0, baseY)
-          ..lineTo(cx + 4.0, baseY)
+          ..lineTo(cx - 4.5, baseY)
+          ..lineTo(cx + 4.5, baseY)
           ..close();
         ringFill.color = col;
         canvas.drawPath(tri, ringFill);
