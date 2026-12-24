@@ -41,7 +41,7 @@ void main() {
       expect(after.line.last.isFinite, isTrue);
       expect(
         (before.line.last - original.last.close).abs(),
-        lessThan(3.0 * volatility.last),
+        lessThan(6.5 * volatility.last),
       );
       expect(after.line.last, isNot(closeTo(before.line.last, 1e-12)));
     });
@@ -73,6 +73,7 @@ void main() {
       for (var i = firstFinite; i < bars.length; i++) {
         expect(res.score[i].isFinite, isTrue);
         expect(res.line[i].isFinite, isTrue);
+        expect(res.trail[i].isFinite, isTrue);
       }
       expect(res.bullish.length, bars.length);
     });
@@ -121,7 +122,7 @@ void main() {
         final colorFlipped = res.bullish[i] != res.bullish[i - 1];
         if (s != 0) {
           expect(s, isNot(equals(lastSign)));
-          expect(i - lastIndex, greaterThanOrEqualTo(6));
+          expect(i - lastIndex, greaterThanOrEqualTo(8));
           expect(colorFlipped, isTrue);
           expect(res.bullish[i], equals(s == 1));
           lastSign = s;
@@ -147,7 +148,7 @@ void main() {
       expect(res.bullish[99], isFalse);
       final firstBullishAfterBottom = res.bullish.indexWhere((b) => b, 100);
       expect(firstBullishAfterBottom, greaterThanOrEqualTo(100));
-      expect(firstBullishAfterBottom, lessThanOrEqualTo(112));
+      expect(firstBullishAfterBottom, lessThanOrEqualTo(116));
       expect(res.bullish.last, isTrue);
     });
 
@@ -168,7 +169,7 @@ void main() {
       expect(res.signals.sublist(110).any((s) => s == 1), isTrue);
     });
 
-    test('resists false color flicker in tight sideways chop', () {
+    test('stays flat and resists false color flicker in tight sideways chop', () {
       final start = DateTime.utc(2025, 1, 1);
       final bars = [
         for (var i = 0; i < 140; i++)
@@ -179,34 +180,58 @@ void main() {
       ];
       final res = buildWe(bars);
       final signalCount = res.signals.where((s) => s != 0).length;
-      expect(signalCount, lessThanOrEqualTo(2));
+      expect(signalCount, equals(0));
+      var flatBars = 0;
+      for (var i = 25; i < bars.length; i++) {
+        if ((res.line[i] - res.line[i - 1]).abs() < 1e-12) flatBars++;
+      }
+      expect(flatBars / (bars.length - 25), greaterThan(0.8));
     });
 
-    test('maintains ratcheting trail channel below bullish wave and above bearish wave', () {
+    test('maintains non-inverting ratcheting step zone on volatile waves', () {
       final start = DateTime.utc(2025, 1, 1);
-      final bars = [
-        for (var i = 0; i < 180; i++)
-          _candle(
-            start.add(const Duration(minutes: 15) * i),
-            i < 90
-                ? 1.10 + 0.0005 * i
-                : 1.145 - 0.0006 * (i - 90),
-          ),
-      ];
+      final bars = <Candle>[];
+      for (var i = 0; i < 240; i++) {
+        final close = 1.12 +
+            0.018 * math.sin(i / 10.0) +
+            0.004 * math.sin(i * 1.3);
+        bars.add(Candle(
+          start.add(const Duration(hours: 1) * i),
+          close - 0.0008 * math.cos(i * 0.7),
+          close + 0.0020,
+          close - 0.0020,
+          close,
+          0,
+        ));
+      }
       final res = buildWe(bars);
       for (var i = 25; i < bars.length; i++) {
+        expect(res.line[i].isFinite, isTrue);
         expect(res.trail[i].isFinite, isTrue);
         if (res.bullish[i]) {
-          expect(res.trail[i], lessThanOrEqualTo(res.line[i]));
+          expect(res.line[i], lessThanOrEqualTo(res.trail[i] + 1e-12));
           if (res.bullish[i - 1] && res.signals[i] == 0) {
+            expect(res.line[i], greaterThanOrEqualTo(res.line[i - 1] - 1e-12));
             expect(res.trail[i], greaterThanOrEqualTo(res.trail[i - 1] - 1e-12));
           }
         } else {
-          expect(res.trail[i], greaterThanOrEqualTo(res.line[i]));
+          expect(res.line[i], greaterThanOrEqualTo(res.trail[i] - 1e-12));
           if (!res.bullish[i - 1] && res.signals[i] == 0) {
+            expect(res.line[i], lessThanOrEqualTo(res.line[i - 1] + 1e-12));
             expect(res.trail[i], lessThanOrEqualTo(res.trail[i - 1] + 1e-12));
           }
         }
+      }
+    });
+
+    test('handles NaN close candles gracefully without corrupting score or line', () {
+      final bars = _candles(const Duration(hours: 4));
+      bars[60] = Candle(bars[60].time, double.nan, double.nan, double.nan, double.nan, 0);
+      final res = buildWe(bars);
+      for (var i = 25; i < bars.length; i++) {
+        expect(res.score[i].isFinite, isTrue);
+        expect(res.line[i].isFinite, isTrue);
+        expect(res.trail[i].isFinite, isTrue);
       }
     });
   });

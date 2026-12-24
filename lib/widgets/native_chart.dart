@@ -4644,7 +4644,7 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // WE: موجة تكيفية مسرّعة بالاندفاع مع قناة دعم/مقاومة متحركة (trail) وإشارات متزامنة 100%.
+    // WE: خط نظام متدرّج ثابت (5.0×ATR) مع منطقة تحذير داخلية (3.5×ATR) وإشارات انعكاس متزامنة 100%.
     if (L.we && weResult != null && weResult.line.isNotEmpty) {
       final values = weResult.line;
       final trails = weResult.trail;
@@ -4668,7 +4668,7 @@ class _Painter extends CustomPainter {
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
 
-      // 1) رسم قناة الدعم/المقاومة المتحركة الشفافة بين الموجة وخط trail
+      // 1) رسم منطقة الدفاع/المقاومة المتدرّجة بين line (5.0×ATR) وtrail (3.5×ATR) بدون وصل لحظات الانعكاس
       for (
         var i = math.max(i0 + 1, 1).toInt();
         i <= i1 &&
@@ -4688,24 +4688,27 @@ class _Painter extends CustomPainter {
         final x0 = xOf((i - 1).toDouble());
         final x1 = xOf(i.toDouble());
         final ly0 = yOf(values[i - 1]);
-        final ly1 = yOf(values[i]);
         final ty0 = yOf(trails[i - 1]);
         final ty1 = yOf(trails[i]);
 
         final quad = Path()
           ..moveTo(x0, ly0)
-          ..lineTo(x1, ly1)
-          ..lineTo(x1, ty1)
+          ..lineTo(x1, ly0)
+          ..lineTo(x1, ty0)
           ..lineTo(x0, ty0)
           ..close();
         ribbonPaint.color = col.withValues(alpha: 0.085);
         canvas.drawPath(quad, ribbonPaint);
 
-        trailPaint.color = col.withValues(alpha: 0.36);
-        canvas.drawLine(Offset(x0, ty0), Offset(x1, ty1), trailPaint);
+        // خط التحذير الداخلي المتدرّج (3.5×ATR)
+        trailPaint.color = col.withValues(alpha: 0.40);
+        canvas.drawLine(Offset(x0, ty0), Offset(x1, ty0), trailPaint);
+        if ((ty1 - ty0).abs() > 0.25) {
+          canvas.drawLine(Offset(x1, ty0), Offset(x1, ty1), trailPaint);
+        }
       }
 
-      // 2) رسم خط الموجة النقي بدون توهج
+      // 2) رسم خط النظام المتدرّج الثابت (5.0×ATR) بقطع نظيف عند كل انقلاب
       for (
         var i = math.max(i0 + 1, 1).toInt();
         i <= i1 &&
@@ -4716,17 +4719,23 @@ class _Painter extends CustomPainter {
       ) {
         if (!values[i - 1].isFinite ||
             !values[i].isFinite ||
-            !scores[i].isFinite) {
+            !scores[i].isFinite ||
+            bullish[i] != bullish[i - 1]) {
           continue;
         }
-        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
-        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
+        final x0 = xOf((i - 1).toDouble());
+        final x1 = xOf(i.toDouble());
+        final ly0 = yOf(values[i - 1]);
+        final ly1 = yOf(values[i]);
         final col = bullish[i] ? _up : _down;
         final normScore = (scores[i].abs() / 65.0).clamp(0.0, 1.0).toDouble();
         corePaint
           ..color = col
-          ..strokeWidth = 1.9 + 0.8 * normScore;
-        canvas.drawLine(p0, p1, corePaint);
+          ..strokeWidth = 1.9 + 0.7 * normScore;
+        canvas.drawLine(Offset(x0, ly0), Offset(x1, ly0), corePaint);
+        if ((ly1 - ly0).abs() > 0.25) {
+          canvas.drawLine(Offset(x1, ly0), Offset(x1, ly1), corePaint);
+        }
       }
 
       // 3) رسم حلقة الانعطاف ومثلث الاتجاه عند كل إشارة دخول مؤكدة
@@ -4764,17 +4773,19 @@ class _Painter extends CustomPainter {
         canvas.drawPath(tri, ringFill);
       }
 
+      final lastIdx = values.length - 1;
       final lastWe = values.last;
-      if (lastWe.isFinite && inY(lastWe)) {
+      final lastVisible = i1 >= lastIdx;
+      if (lastVisible && lastWe.isFinite && inY(lastWe)) {
         final endCol = bullish.last ? _up : _down;
-        final endX = xOf((values.length - 1).toDouble());
+        final endX = xOf(lastIdx.toDouble());
         final endY = yOf(lastWe);
         ringFill.color = endCol;
         canvas.drawCircle(Offset(endX, endY), 3.2, ringFill);
       }
       canvas.restore();
 
-      if (lastWe.isFinite && inY(lastWe)) {
+      if (lastVisible && lastWe.isFinite && inY(lastWe)) {
         final lastScore = scores.last.isFinite ? scores.last.round() : 0;
         final signStr = lastScore >= 0 ? '+$lastScore' : '$lastScore';
         _txt(
