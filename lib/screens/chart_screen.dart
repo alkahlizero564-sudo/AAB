@@ -694,7 +694,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'WE',
       emoji: '〰️',
-      desc: 'خط متوهج يتتبع FR بدرجة توافق EPRO وFR وHH؛ لونه متزامن بالكامل مع إشارات الشراء والبيع المتناوبة المؤكدة بدون وميض أو تكرار.',
+      desc: 'موجة تكيفية عديمة التأخر بتوافق EPRO وFR وHH؛ خط نقي مع قناة دعم/مقاومة وإشارات دخول متزامنة 100% بدون وميض.',
       health: null,
       on: layers.we,
       toggle: () => layers.we = !layers.we,

@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:aab/analysis/fr_indicator.dart';
 import 'package:aab/analysis/indicators.dart';
 import 'package:aab/analysis/we_indicator.dart';
 import 'package:aab/models.dart';
@@ -37,13 +36,12 @@ void main() {
 
       final before = buildWe(original);
       final after = buildWe(changed);
-      final fr = buildFr(original, includeLastCandle: true).average;
       final volatility = atr(original, 14);
       expect(before.line.last.isFinite, isTrue);
       expect(after.line.last.isFinite, isTrue);
       expect(
-        before.line.last,
-        closeTo(fr.last + 0.8 * volatility.last * before.score.last / 100, 1e-12),
+        (before.line.last - original.last.close).abs(),
+        lessThan(3.0 * volatility.last),
       );
       expect(after.line.last, isNot(closeTo(before.line.last, 1e-12)));
     });
@@ -95,7 +93,7 @@ void main() {
       expect(res.bullish.last, isFalse);
     });
 
-    test('emits strictly alternating buy/sell signals synced with bullish color', () {
+    test('emits strictly alternating buy/sell signals synced 100% with bullish color', () {
       final start = DateTime.utc(2025, 1, 1);
       final bars = <Candle>[];
       for (var i = 0; i < 260; i++) {
@@ -116,27 +114,20 @@ void main() {
       expect(res.signals.any((s) => s == 1), isTrue);
       expect(res.signals.any((s) => s == -1), isTrue);
 
-      final atrV = atr(bars, 14);
       var lastSign = 0;
       var lastIndex = -999;
-      for (var i = 0; i < res.signals.length; i++) {
+      for (var i = 1; i < res.signals.length; i++) {
         final s = res.signals[i];
+        final colorFlipped = res.bullish[i] != res.bullish[i - 1];
         if (s != 0) {
           expect(s, isNot(equals(lastSign)));
-          expect(i - lastIndex, greaterThanOrEqualTo(8));
+          expect(i - lastIndex, greaterThanOrEqualTo(6));
+          expect(colorFlipped, isTrue);
+          expect(res.bullish[i], equals(s == 1));
           lastSign = s;
           lastIndex = i;
-        }
-        if (i > 0 &&
-            res.line[i - 1].isFinite &&
-            res.line[i].isFinite &&
-            atrV[i].isFinite) {
-          final delta = res.line[i] - res.line[i - 1];
-          if (delta > 0.20 * atrV[i]) {
-            expect(res.bullish[i], isTrue);
-          } else if (delta < -0.20 * atrV[i]) {
-            expect(res.bullish[i], isFalse);
-          }
+        } else {
+          expect(colorFlipped, isFalse);
         }
       }
     });
@@ -156,7 +147,7 @@ void main() {
       expect(res.bullish[99], isFalse);
       final firstBullishAfterBottom = res.bullish.indexWhere((b) => b, 100);
       expect(firstBullishAfterBottom, greaterThanOrEqualTo(100));
-      expect(firstBullishAfterBottom, lessThanOrEqualTo(120));
+      expect(firstBullishAfterBottom, lessThanOrEqualTo(112));
       expect(res.bullish.last, isTrue);
     });
 
@@ -175,6 +166,48 @@ void main() {
       expect(res.bullish[109], isFalse);
       expect(res.bullish.last, isTrue);
       expect(res.signals.sublist(110).any((s) => s == 1), isTrue);
+    });
+
+    test('resists false color flicker in tight sideways chop', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 140; i++)
+          _candle(
+            start.add(const Duration(minutes: 15) * i),
+            1.1200 + (i.isEven ? 0.00018 : -0.00018),
+          ),
+      ];
+      final res = buildWe(bars);
+      final signalCount = res.signals.where((s) => s != 0).length;
+      expect(signalCount, lessThanOrEqualTo(2));
+    });
+
+    test('maintains ratcheting trail channel below bullish wave and above bearish wave', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 180; i++)
+          _candle(
+            start.add(const Duration(minutes: 15) * i),
+            i < 90
+                ? 1.10 + 0.0005 * i
+                : 1.145 - 0.0006 * (i - 90),
+          ),
+      ];
+      final res = buildWe(bars);
+      for (var i = 25; i < bars.length; i++) {
+        expect(res.trail[i].isFinite, isTrue);
+        if (res.bullish[i]) {
+          expect(res.trail[i], lessThanOrEqualTo(res.line[i]));
+          if (res.bullish[i - 1] && res.signals[i] == 0) {
+            expect(res.trail[i], greaterThanOrEqualTo(res.trail[i - 1] - 1e-12));
+          }
+        } else {
+          expect(res.trail[i], greaterThanOrEqualTo(res.line[i]));
+          if (!res.bullish[i - 1] && res.signals[i] == 0) {
+            expect(res.trail[i], lessThanOrEqualTo(res.trail[i - 1] + 1e-12));
+          }
+        }
+      }
     });
   });
 }

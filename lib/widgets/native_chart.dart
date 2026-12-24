@@ -4644,18 +4644,21 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // WE يتتبع FR مع توافق EPRO وFR وHH؛ اللون متزامن بالكامل مع موجة الإشارة المؤكدة لمنع الوميض.
+    // WE: موجة تكيفية مسرّعة بالاندفاع مع قناة دعم/مقاومة متحركة (trail) وإشارات متزامنة 100%.
     if (L.we && weResult != null && weResult.line.isNotEmpty) {
       final values = weResult.line;
+      final trails = weResult.trail;
       final scores = weResult.score;
       final bullish = weResult.bullish;
-      final haloPaint = Paint()
+      final signals = weResult.signals;
+      final ribbonPaint = Paint()..style = PaintingStyle.fill;
+      final trailPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 5.0
+        ..strokeWidth = 1.0
         ..strokeCap = StrokeCap.round;
       final corePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = 2.2
         ..strokeCap = StrokeCap.round;
       final ringFill = Paint()..style = PaintingStyle.fill;
       final ringStroke = Paint()
@@ -4664,6 +4667,45 @@ class _Painter extends CustomPainter {
 
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+
+      // 1) رسم قناة الدعم/المقاومة المتحركة الشفافة بين الموجة وخط trail
+      for (
+        var i = math.max(i0 + 1, 1).toInt();
+        i <= i1 &&
+            i < values.length &&
+            i < trails.length &&
+            i < bullish.length;
+        i++
+      ) {
+        if (!values[i - 1].isFinite ||
+            !values[i].isFinite ||
+            !trails[i - 1].isFinite ||
+            !trails[i].isFinite ||
+            bullish[i] != bullish[i - 1]) {
+          continue;
+        }
+        final col = bullish[i] ? _up : _down;
+        final x0 = xOf((i - 1).toDouble());
+        final x1 = xOf(i.toDouble());
+        final ly0 = yOf(values[i - 1]);
+        final ly1 = yOf(values[i]);
+        final ty0 = yOf(trails[i - 1]);
+        final ty1 = yOf(trails[i]);
+
+        final quad = Path()
+          ..moveTo(x0, ly0)
+          ..lineTo(x1, ly1)
+          ..lineTo(x1, ty1)
+          ..lineTo(x0, ty0)
+          ..close();
+        ribbonPaint.color = col.withValues(alpha: 0.085);
+        canvas.drawPath(quad, ribbonPaint);
+
+        trailPaint.color = col.withValues(alpha: 0.36);
+        canvas.drawLine(Offset(x0, ty0), Offset(x1, ty1), trailPaint);
+      }
+
+      // 2) رسم خط الموجة النقي بدون توهج
       for (
         var i = math.max(i0 + 1, 1).toInt();
         i <= i1 &&
@@ -4680,40 +4722,65 @@ class _Painter extends CustomPainter {
         final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
         final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
         final col = bullish[i] ? _up : _down;
-        final intensity = (scores[i].abs() / 65.0).clamp(0.10, 0.24).toDouble();
-        haloPaint.color = col.withValues(alpha: intensity);
-        corePaint.color = col;
-        canvas.drawLine(p0, p1, haloPaint);
+        final normScore = (scores[i].abs() / 65.0).clamp(0.0, 1.0).toDouble();
+        corePaint
+          ..color = col
+          ..strokeWidth = 1.9 + 0.8 * normScore;
         canvas.drawLine(p0, p1, corePaint);
       }
 
-      // إظهار نقطة الانعطاف على الخط فقط عند تغير اللون (بدون أسهم إشارات منفصلة).
+      // 3) رسم حلقة الانعطاف ومثلث الاتجاه عند كل إشارة دخول مؤكدة
       for (
         var i = math.max(i0, 1).toInt();
-        i <= i1 && i < values.length && i < bullish.length;
+        i <= i1 &&
+            i < values.length &&
+            i < bullish.length &&
+            i < signals.length;
         i++
       ) {
         if (!values[i - 1].isFinite || !values[i].isFinite) continue;
-        if (bullish[i] == bullish[i - 1]) continue;
-        final col = bullish[i] ? _up : _down;
+        final sig = signals[i];
+        final flipped = bullish[i] != bullish[i - 1];
+        if (sig == 0 && !flipped) continue;
+        final isBuy = sig != 0 ? sig > 0 : bullish[i];
+        final col = isBuy ? _up : _down;
         final cx = xOf(i.toDouble());
         final ly = yOf(values[i]);
 
-        ringFill.color = col.withValues(alpha: 0.16);
-        canvas.drawCircle(Offset(cx, ly), 6.8, ringFill);
         ringFill.color = Colors.white;
-        canvas.drawCircle(Offset(cx, ly), 3.6, ringFill);
+        canvas.drawCircle(Offset(cx, ly), 3.4, ringFill);
         ringStroke.color = col;
-        canvas.drawCircle(Offset(cx, ly), 3.6, ringStroke);
+        canvas.drawCircle(Offset(cx, ly), 3.4, ringStroke);
+
+        final dir = isBuy ? 1.0 : -1.0;
+        final tipY = ly + dir * 8.0;
+        final baseY = ly + dir * 13.2;
+        final tri = Path()
+          ..moveTo(cx, tipY)
+          ..lineTo(cx - 4.0, baseY)
+          ..lineTo(cx + 4.0, baseY)
+          ..close();
+        ringFill.color = col;
+        canvas.drawPath(tri, ringFill);
       }
-      canvas.restore();
 
       final lastWe = values.last;
       if (lastWe.isFinite && inY(lastWe)) {
+        final endCol = bullish.last ? _up : _down;
+        final endX = xOf((values.length - 1).toDouble());
+        final endY = yOf(lastWe);
+        ringFill.color = endCol;
+        canvas.drawCircle(Offset(endX, endY), 3.2, ringFill);
+      }
+      canvas.restore();
+
+      if (lastWe.isFinite && inY(lastWe)) {
+        final lastScore = scores.last.isFinite ? scores.last.round() : 0;
+        final signStr = lastScore >= 0 ? '+$lastScore' : '$lastScore';
         _txt(
           canvas,
-          'WE',
-          Offset(math.max(2.0, w - 34), yOf(lastWe) - 14),
+          'WE $signStr',
+          Offset(math.max(2.0, w - 54), yOf(lastWe) - 14),
           color: bullish.last ? _up : _down,
           size: 9.5,
           bold: true,
