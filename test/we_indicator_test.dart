@@ -132,6 +132,42 @@ void main() {
         }
       }
     });
+
+    test('turns bullish promptly on downtrend-to-uptrend reversal without staying red', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 180; i++)
+          _candle(
+            start.add(const Duration(minutes: 15) * i),
+            i < 100
+                ? 1.15 - 0.0005 * i
+                : 1.10 + 0.00045 * (i - 100),
+          ),
+      ];
+      final res = buildWe(bars);
+      expect(res.bullish[99], isFalse);
+      final firstBullishAfterBottom = res.bullish.indexWhere((b) => b, 100);
+      expect(firstBullishAfterBottom, greaterThanOrEqualTo(100));
+      expect(firstBullishAfterBottom, lessThanOrEqualTo(120));
+      expect(res.bullish.last, isTrue);
+    });
+
+    test('turns bullish on strong breakout even when extended above EPRO', () {
+      final start = DateTime.utc(2025, 1, 1);
+      final bars = [
+        for (var i = 0; i < 160; i++)
+          _candle(
+            start.add(const Duration(hours: 1) * i),
+            i < 110
+                ? 1.20 - 0.0004 * i
+                : 1.156 + 0.0025 * (i - 110),
+          ),
+      ];
+      final res = buildWe(bars);
+      expect(res.bullish[109], isFalse);
+      expect(res.bullish.last, isTrue);
+      expect(res.signals.sublist(110).any((s) => s == 1), isTrue);
+    });
   });
 }
 

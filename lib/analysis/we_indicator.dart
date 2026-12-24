@@ -53,27 +53,38 @@ WeResult buildWe(List<Candle> candles) {
   final atrV = atr(candles, 14);
   final sourceLines = [eproResult.average, frResult.average, hh];
   final memory = List.generate(3, (_) => List<double>.filled(n, double.nan));
-  const lookback = 16;
-  const persistBars = 4;
-  const scoreAlpha = 0.25;
-  const signalScoreThreshold = 4.0;
-  const reversalBandAtr = 0.40;
-  const maxExtAtr = 3.0;
+  const shortLookback = 4;
+  const longLookback = 12;
+  const persistBars = 3;
+  const scoreAlpha = 0.35;
+  const signalScoreThreshold = 1.2;
+  const reversalBandAtr = 0.25;
   const minSignalGap = 8;
-  final scale = math.sqrt(lookback);
+  final shortScale = math.sqrt(shortLookback);
+  final longScale = math.sqrt(longLookback);
 
-  // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO:
-  // استجابة أسرع في الاتجاه الواضح (كفاءة عالية) وتخميد أقوى في التذبذب (كفاءة منخفضة).
-  for (var i = lookback; i < n; i++) {
+  // تطبيع ميل كل خط بـ ATR على أفقين (قصير + متوسط) لالتقاط الانعكاس الصاعد/الهابط مبكراً،
+  // ثم ذاكرة تتكيف مع كفاءة EPRO: استجابة أسرع في الاتجاه الواضح وتخميد في التذبذب.
+  for (var i = longLookback; i < n; i++) {
     final a = atrV[i];
     final er = eproResult.efficiencyRatio[i];
     if (!a.isFinite || a <= 0 || !er.isFinite) continue;
     final efficiency = er.clamp(0.0, 1.0).toDouble();
-    final lambda = 0.90 - (0.90 - 0.50) * efficiency;
+    final lambda = 0.78 - (0.78 - 0.35) * efficiency;
     for (var j = 0; j < sourceLines.length; j++) {
       final values = sourceLines[j];
-      if (!values[i].isFinite || !values[i - lookback].isFinite) continue;
-      final x = _weTanh((values[i] - values[i - lookback]) / (a * scale));
+      if (!values[i].isFinite ||
+          !values[i - shortLookback].isFinite ||
+          !values[i - longLookback].isFinite) {
+        continue;
+      }
+      final shortSlope = _weTanh(
+        (values[i] - values[i - shortLookback]) / (a * shortScale),
+      );
+      final longSlope = _weTanh(
+        (values[i] - values[i - longLookback]) / (a * longScale),
+      );
+      final x = 0.65 * shortSlope + 0.35 * longSlope;
       final previous = memory[j][i - 1];
       memory[j][i] = previous.isFinite
           ? lambda * previous + (1 - lambda) * x
@@ -83,12 +94,13 @@ WeResult buildWe(List<Candle> candles) {
 
   // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس + تنعيم.
   var previousScore = double.nan;
+  var previousLine = double.nan;
   var state = 0;
   var lastSignalIndex = -999;
   var peakLine = -double.maxFinite;
   var troughLine = double.maxFinite;
 
-  for (var i = lookback + persistBars - 1; i < n; i++) {
+  for (var i = longLookback + persistBars - 1; i < n; i++) {
     var allFinite = true;
     for (var k = i - persistBars + 1; k <= i; k++) {
       if (!_weAllFinite(memory, k)) {
@@ -160,27 +172,25 @@ WeResult buildWe(List<Candle> candles) {
         if (currentLine < troughLine) troughLine = currentLine;
       }
 
-      final eproVal = eproResult.average[i];
       final close = candles[i].close;
-      final extFromEpro = eproVal.isFinite ? (close - eproVal) / a : 0.0;
+      final lineRising = previousLine.isFinite && currentLine > previousLine;
+      final lineFalling = previousLine.isFinite && currentLine < previousLine;
 
       if (prevSmoothed.isFinite && (i - lastSignalIndex) >= minSignalGap) {
         if (state == -1 &&
             smoothedScore >= signalScoreThreshold &&
-            smoothedScore > prevSmoothed &&
+            (lineRising || smoothedScore > prevSmoothed) &&
             (currentLine - troughLine) >= reversalBandAtr * a &&
-            close > currentLine &&
-            extFromEpro < maxExtAtr) {
+            close > currentLine) {
           state = 1;
           signals[i] = 1;
           lastSignalIndex = i;
           peakLine = currentLine;
         } else if (state == 1 &&
             smoothedScore <= -signalScoreThreshold &&
-            smoothedScore < prevSmoothed &&
+            (lineFalling || smoothedScore < prevSmoothed) &&
             (peakLine - currentLine) >= reversalBandAtr * a &&
-            close < currentLine &&
-            extFromEpro > -maxExtAtr) {
+            close < currentLine) {
           state = -1;
           signals[i] = -1;
           lastSignalIndex = i;
@@ -188,6 +198,7 @@ WeResult buildWe(List<Candle> candles) {
         }
       }
 
+      previousLine = currentLine;
       bullish[i] = state == 1;
     } else if (state != 0) {
       bullish[i] = state == 1;
