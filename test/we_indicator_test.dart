@@ -8,7 +8,7 @@ import 'package:aab/models.dart';
 import 'package:aab/widgets/native_chart.dart';
 
 void main() {
-  group('WE timeframe support', () {
+  group('WE timeframe support & upgraded signal engine', () {
     test('computes through the latest bar independent of candle duration', () {
       final minuteBars = _candles(const Duration(minutes: 5));
       final dailyBars = _candles(const Duration(days: 1));
@@ -95,30 +95,42 @@ void main() {
       expect(res.bullish.last, isFalse);
     });
 
-    test('emits confirmed buy and sell signals on directional reversals', () {
+    test('emits strictly alternating buy/sell signals synced with bullish color', () {
       final start = DateTime.utc(2025, 1, 1);
       final bars = <Candle>[];
-      for (var i = 0; i < 220; i++) {
-        final close = i < 95
-            ? 1.10 + 0.0005 * i
-            : (i < 155
-                ? 1.1475 - 0.0006 * (i - 95)
-                : 1.1115 + 0.0006 * (i - 155));
-        final isDown = i >= 95 && i < 155;
-        final open = isDown ? close + 0.0001 : close - 0.0001;
+      for (var i = 0; i < 260; i++) {
+        final close = 1.12 + 0.025 * math.sin(i / 14.0);
+        final prevClose = i == 0 ? close : 1.12 + 0.025 * math.sin((i - 1) / 14.0);
+        final open = prevClose;
         bars.add(Candle(
           start.add(const Duration(hours: 4) * i),
           open,
-          math.max(open, close) + 0.0003,
-          math.min(open, close) - 0.0003,
+          math.max(open, close) + 0.0012,
+          math.min(open, close) - 0.0012,
           close,
-          0,
+          1000,
         ));
       }
       final res = buildWe(bars);
       expect(res.signals.length, bars.length);
       expect(res.signals.any((s) => s == 1), isTrue);
       expect(res.signals.any((s) => s == -1), isTrue);
+
+      var lastSign = 0;
+      var lastIndex = -999;
+      for (var i = 0; i < res.signals.length; i++) {
+        final s = res.signals[i];
+        if (s != 0) {
+          expect(s, isNot(equals(lastSign)));
+          expect(i - lastIndex, greaterThanOrEqualTo(8));
+          expect(res.bullish[i], equals(s == 1));
+          lastSign = s;
+          lastIndex = i;
+        } else if (lastSign != 0) {
+          // Zero mid-trend color flicker between signals!
+          expect(res.bullish[i], equals(lastSign == 1));
+        }
+      }
     });
   });
 }

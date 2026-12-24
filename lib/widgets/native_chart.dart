@@ -4644,19 +4644,24 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // WE follows FR; color tracks the WE line slope with ATR hysteresis to prevent flicker.
-    if (L.we && weResult != null) {
+    // WE يتتبع FR مع توافق EPRO وFR وHH؛ اللون متزامن بالكامل مع موجة الإشارة المؤكدة لمنع الوميض.
+    if (L.we && weResult != null && weResult.line.isNotEmpty) {
       final values = weResult.line;
       final scores = weResult.score;
       final bullish = weResult.bullish;
-      final upPaint = Paint()
-        ..color = _up
-        ..strokeWidth = 2.8
+      final haloPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 6.2
         ..strokeCap = StrokeCap.round;
-      final downPaint = Paint()
-        ..color = _down
-        ..strokeWidth = 2.8
+      final corePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.7
         ..strokeCap = StrokeCap.round;
+      final ringFill = Paint()..style = PaintingStyle.fill;
+      final ringStroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.8;
+
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
       for (
@@ -4672,14 +4677,17 @@ class _Painter extends CustomPainter {
             !scores[i].isFinite) {
           continue;
         }
-        canvas.drawLine(
-          Offset(xOf((i - 1).toDouble()), yOf(values[i - 1])),
-          Offset(xOf(i.toDouble()), yOf(values[i])),
-          bullish[i] ? upPaint : downPaint,
-        );
+        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
+        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
+        final col = bullish[i] ? _up : _down;
+        final intensity = (scores[i].abs() / 55.0).clamp(0.14, 0.40).toDouble();
+        haloPaint.color = col.withValues(alpha: intensity);
+        corePaint.color = col;
+        canvas.drawLine(p0, p1, haloPaint);
+        canvas.drawLine(p0, p1, corePaint);
       }
 
-      // أسهم إشارات الشراء/البيع المؤكدة عالية الاحتمال (WE signals).
+      // حلقات الانعطاف على الخط + أسهم إشارات الشراء/البيع المتوهجة المتناوبة (WE signals).
       final weSignals = weResult.signals;
       final weSigPaint = Paint()..style = PaintingStyle.fill;
       for (
@@ -4689,28 +4697,57 @@ class _Painter extends CustomPainter {
       ) {
         final sig = weSignals[i];
         if (sig == 0) continue;
+        final isBuy = sig > 0;
+        final col = isBuy ? _up : _down;
         final cx = xOf(i.toDouble());
-        if (sig > 0) {
-          final py = yOf(c[i].low) + 12.0;
-          weSigPaint.color = _up;
-          final path = Path()
-            ..moveTo(cx, py - 8.0)
-            ..lineTo(cx - 5.5, py + 2.0)
-            ..lineTo(cx + 5.5, py + 2.0)
-            ..close();
-          canvas.drawPath(path, weSigPaint);
-        } else {
-          final py = yOf(c[i].high) - 12.0;
-          weSigPaint.color = _down;
-          final path = Path()
-            ..moveTo(cx, py + 8.0)
-            ..lineTo(cx - 5.5, py - 2.0)
-            ..lineTo(cx + 5.5, py - 2.0)
-            ..close();
-          canvas.drawPath(path, weSigPaint);
+
+        if (i < values.length && values[i].isFinite) {
+          final ly = yOf(values[i]);
+          ringFill.color = col.withValues(alpha: 0.24);
+          canvas.drawCircle(Offset(cx, ly), 7.8, ringFill);
+          ringFill.color = Colors.white;
+          canvas.drawCircle(Offset(cx, ly), 3.8, ringFill);
+          ringStroke.color = col;
+          canvas.drawCircle(Offset(cx, ly), 3.8, ringStroke);
         }
+
+        final anchorPrice = isBuy ? c[i].low : c[i].high;
+        if (!anchorPrice.isFinite) continue;
+        final py = yOf(anchorPrice) + (isBuy ? 14.0 : -14.0);
+
+        weSigPaint.color = col.withValues(alpha: 0.22);
+        canvas.drawCircle(Offset(cx, py), 10.5, weSigPaint);
+
+        weSigPaint.color = col;
+        final path = Path();
+        if (isBuy) {
+          path
+            ..moveTo(cx, py - 6.2)
+            ..lineTo(cx - 5.8, py + 4.5)
+            ..lineTo(cx + 5.8, py + 4.5)
+            ..close();
+        } else {
+          path
+            ..moveTo(cx, py + 6.2)
+            ..lineTo(cx - 5.8, py - 4.5)
+            ..lineTo(cx + 5.8, py - 4.5)
+            ..close();
+        }
+        canvas.drawPath(path, weSigPaint);
       }
       canvas.restore();
+
+      final lastWe = values.last;
+      if (lastWe.isFinite && inY(lastWe)) {
+        _txt(
+          canvas,
+          'WE',
+          Offset(math.max(2.0, w - 34), yOf(lastWe) - 14),
+          color: bullish.last ? _up : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
     }
 
     // WP: خط جاذبية انسيابي متوهج؛ أخضر عندما يكون السعر فوقه (شراء) وأحمر تحته (بيع).

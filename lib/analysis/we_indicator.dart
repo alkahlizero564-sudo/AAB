@@ -14,10 +14,10 @@ class WeResult {
   /// الإسقاط للعرض فقط؛ الدرجة ليست احتمال ربح.
   final List<double> line;
 
-  /// حالة الاتجاه الصاعد/الهابط للخط مع هستيريسيس لمنع وميض اللون الكاذب.
+  /// حالة الاتجاه الصاعد/الهابط للخط متزامنة مع موجة الإشارة المؤكدة لمنع وميض اللون الكاذب.
   final List<bool> bullish;
 
-  /// إشارات دخول مؤكدة عالية الاحتمال: +1 شراء، -1 بيع، 0 بدون إشارة.
+  /// إشارات دخول مؤكدة ومتناوبة عالية الاحتمال: +1 شراء، -1 بيع، 0 بدون إشارة.
   final List<int> signals;
 
   const WeResult({
@@ -30,8 +30,8 @@ class WeResult {
 
 /// يحسب WE من EPRO وFR وHH الموجودة على قائمة الشموع الممرّرة.
 /// لا يقرأ tf أو مدة الشمعة؛ لذا يعمل على أي إطار زمني له بيانات كافية.
-/// يشمل الذيل الجاري مثل HH كي يصل إلى آخر شمعة ويتحدث معها.
-/// لذلك قد تتذبذب قيمة الشمعة الأخيرة حتى إغلاقها؛ لا ينظر إلى المستقبل.
+/// يشمل الذيل الجاري مثل HH كي يصل إلى آخر شمعة ويتحدث معها، مع مزامنة لون الخط
+/// وإشارات الدخول المتناوبة بهامش ارتداد ATR وفلتر عدم مطاردة.
 WeResult buildWe(List<Candle> candles) {
   final n = candles.length;
   final score = List<double>.filled(n, double.nan);
@@ -53,11 +53,13 @@ WeResult buildWe(List<Candle> candles) {
   final atrV = atr(candles, 14);
   final sourceLines = [eproResult.average, frResult.average, hh];
   final memory = List.generate(3, (_) => List<double>.filled(n, double.nan));
-  const lookback = 10;
+  const lookback = 16;
   const persistBars = 4;
-  const scoreAlpha = 0.40;
-  const slopeDeadbandAtr = 0.03;
-  const signalScoreThreshold = 8.0;
+  const scoreAlpha = 0.25;
+  const signalScoreThreshold = 4.0;
+  const reversalBandAtr = 0.40;
+  const maxExtAtr = 3.0;
+  const minSignalGap = 8;
   final scale = math.sqrt(lookback);
 
   // تطبيع ميل كل خط بـ ATR، ثم ذاكرة تتكيف مع كفاءة EPRO:
@@ -81,9 +83,11 @@ WeResult buildWe(List<Candle> candles) {
 
   // C3 Adaptive Gate: توافق اتجاهي + اتساق الخطوط + استمرارية + عقوبة انعكاس + تنعيم.
   var previousScore = double.nan;
-  var currentBullish = true;
-  var hasTrendInit = false;
-  var armed = 0;
+  var state = 0;
+  var lastSignalIndex = -999;
+  var peakLine = -double.maxFinite;
+  var troughLine = double.maxFinite;
+
   for (var i = lookback + persistBars - 1; i < n; i++) {
     var allFinite = true;
     for (var k = i - persistBars + 1; k <= i; k++) {
@@ -92,7 +96,10 @@ WeResult buildWe(List<Candle> candles) {
         break;
       }
     }
-    if (!allFinite) continue;
+    if (!allFinite) {
+      if (state != 0) bullish[i] = state == 1;
+      continue;
+    }
 
     final current = [for (var j = 0; j < 3; j++) memory[j][i]];
     final previous = [for (var j = 0; j < 3; j++) memory[j][i - 1]];
@@ -138,44 +145,52 @@ WeResult buildWe(List<Candle> candles) {
     score[i] = smoothedScore;
 
     final frValue = frResult.average[i];
-    if (frValue.isFinite && atrV[i].isFinite) {
-      line[i] = frValue + 0.8 * atrV[i] * (score[i] / 100);
-      if (i > 0 && line[i - 1].isFinite) {
-        final slope = line[i] - line[i - 1];
-        final deadband = slopeDeadbandAtr * atrV[i];
-        if (!hasTrendInit) {
-          currentBullish = slope >= 0;
-          hasTrendInit = true;
-        } else if (slope > deadband) {
-          currentBullish = true;
-        } else if (slope < -deadband) {
-          currentBullish = false;
-        }
-      } else if (!hasTrendInit) {
-        currentBullish = score[i] >= 0;
-        hasTrendInit = true;
-      }
-      bullish[i] = currentBullish;
+    final a = atrV[i];
+    if (frValue.isFinite && a.isFinite && a > 0) {
+      final currentLine = frValue + 0.8 * a * (score[i] / 100);
+      line[i] = currentLine;
 
-      if (smoothedScore <= 0 && armed == 1) armed = 0;
-      if (smoothedScore >= 0 && armed == -1) armed = 0;
-      if (prevSmoothed.isFinite) {
-        if (armed != 1 &&
+      if (state == 0) {
+        state = smoothedScore >= 0 ? 1 : -1;
+        peakLine = currentLine;
+        troughLine = currentLine;
+      } else if (state == 1) {
+        if (currentLine > peakLine) peakLine = currentLine;
+      } else {
+        if (currentLine < troughLine) troughLine = currentLine;
+      }
+
+      final eproVal = eproResult.average[i];
+      final close = candles[i].close;
+      final extFromEpro = eproVal.isFinite ? (close - eproVal) / a : 0.0;
+
+      if (prevSmoothed.isFinite && (i - lastSignalIndex) >= minSignalGap) {
+        if (state == -1 &&
             smoothedScore >= signalScoreThreshold &&
-            prevSmoothed < signalScoreThreshold &&
-            currentBullish &&
-            candles[i].close > candles[i].open) {
+            smoothedScore > prevSmoothed &&
+            (currentLine - troughLine) >= reversalBandAtr * a &&
+            close > currentLine &&
+            extFromEpro < maxExtAtr) {
+          state = 1;
           signals[i] = 1;
-          armed = 1;
-        } else if (armed != -1 &&
+          lastSignalIndex = i;
+          peakLine = currentLine;
+        } else if (state == 1 &&
             smoothedScore <= -signalScoreThreshold &&
-            prevSmoothed > -signalScoreThreshold &&
-            !currentBullish &&
-            candles[i].close < candles[i].open) {
+            smoothedScore < prevSmoothed &&
+            (peakLine - currentLine) >= reversalBandAtr * a &&
+            close < currentLine &&
+            extFromEpro > -maxExtAtr) {
+          state = -1;
           signals[i] = -1;
-          armed = -1;
+          lastSignalIndex = i;
+          troughLine = currentLine;
         }
       }
+
+      bullish[i] = state == 1;
+    } else if (state != 0) {
+      bullish[i] = state == 1;
     }
   }
   return WeResult(

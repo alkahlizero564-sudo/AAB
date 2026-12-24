@@ -694,7 +694,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'WE',
       emoji: '〰️',
-      desc: 'خط تجريبي يتتبع FR مع درجة توافق EPRO وFR وHH؛ أخضر عند صعود الخط وأحمر عند هبوطه. يُحسب على فاصل الرسم الحالي حتى اليومي.',
+      desc: 'خط متوهج يتتبع FR بدرجة توافق EPRO وFR وHH؛ لونه متزامن بالكامل مع إشارات الشراء والبيع المتناوبة المؤكدة بدون وميض أو تكرار.',
       health: null,
       on: layers.we,
       toggle: () => layers.we = !layers.we,
