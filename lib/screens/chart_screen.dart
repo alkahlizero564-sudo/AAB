@@ -716,6 +716,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.ss = !layers.ss,
     ),
     (
+      name: 'NX',
+      emoji: '〰️',
+      desc: 'موجة Garman-Klass المتحركة: خط انسيابي متوهج تظهر عليه إشارات BUY وSELL المؤكدة فيصعد بالأخضر مع الشراء ويهبط بالأحمر مع البيع بدون تذبذبات كاذبة.',
+      health: null,
+      on: layers.nx,
+      toggle: () => layers.nx = !layers.nx,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
@@ -1189,6 +1197,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'WE',
                 'WP',
                 'SS',
+                'NX',
                 'GF',
                 'AOR',
                 'AM',

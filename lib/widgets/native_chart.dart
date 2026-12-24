@@ -13,6 +13,7 @@ import '../analysis/fr_indicator.dart';
 import '../analysis/we_indicator.dart';
 import '../analysis/wp_indicator.dart';
 import '../analysis/ss_indicator.dart';
+import '../analysis/nx_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -77,6 +78,7 @@ class ChartLayers {
   bool we = false; // WE: يتتبع FR؛ لون صاعد/هابط مع درجة توافق EPRO + FR + HH
   bool wp = false; // WP: خط جاذبية انسيابي متوهج؛ السعر فوقه شراء وتحته بيع
   bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
+  bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -151,6 +153,7 @@ class ChartLayers {
     'we': we,
     'wp': wp,
     'ss': ss,
+    'nx': nx,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -219,6 +222,7 @@ class ChartLayers {
     we = b('we', we);
     wp = b('wp', wp);
     ss = b('ss', ss);
+    nx = b('nx', nx);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -275,6 +279,7 @@ class ChartLayers {
     bool? we,
     bool? wp,
     bool? ss,
+    bool? nx,
     bool? hh,
     bool? gf,
     bool? po,
@@ -327,6 +332,7 @@ class ChartLayers {
     ..we = we ?? this.we
     ..wp = wp ?? this.wp
     ..ss = ss ?? this.ss
+    ..nx = nx ?? this.nx
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1190,6 +1196,7 @@ class _Painter extends CustomPainter {
     final weResult = L.we ? buildWe(c) : null;
     final wpResult = L.wp ? buildWp(c) : null;
     final ssResult = L.ss ? buildSs(c) : null;
+    final nxResult = L.nx ? buildNx(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -4840,6 +4847,155 @@ class _Painter extends CustomPainter {
         canvas.drawPath(arrow, arrowPaint);
       }
       canvas.restore();
+    }
+
+    // NX: خط موجي متحرك متوهج (Garman-Klass SuperSmoother) يصعد بالأخضر مع إشارة BUY ويهبط بالأحمر مع إشارة SELL.
+    if (L.nx && nxResult != null && nxResult.line.isNotEmpty) {
+      final values = nxResult.line;
+      final trend = nxResult.trend;
+      final energy = nxResult.energy;
+      final signals = nxResult.signals;
+
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+
+      final auraPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 10.0;
+      final haloPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 5.4;
+      final corePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.7;
+      final fillPaint = Paint()..style = PaintingStyle.fill;
+      final borderPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.7;
+      final stemPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 1.7;
+
+      // 1) رسم الخط الموجي المتحرك الانسيابي المتوهج.
+      for (
+        var i = math.max(i0 + 1, 1).toInt();
+        i <= i1 && i < values.length && i < trend.length;
+        i++
+      ) {
+        if (!values[i - 1].isFinite || !values[i].isFinite) continue;
+        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
+        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
+        final col = trend[i] >= 0 ? _up : _down;
+        final e = i < energy.length ? energy[i] : 0.5;
+
+        auraPaint.color = col.withValues(alpha: 0.11 + 0.12 * e);
+        haloPaint.color = col.withValues(alpha: 0.28 + 0.22 * e);
+        corePaint.color = col;
+        canvas.drawLine(p0, p1, auraPaint);
+        canvas.drawLine(p0, p1, haloPaint);
+        canvas.drawLine(p0, p1, corePaint);
+      }
+
+      // 2) نقطة الارتكاز المضيئة على الخط + كبسولة BUY / SELL عند انعطاف الموجة.
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < signals.length && i < values.length && i < c.length;
+        i++
+      ) {
+        final s = signals[i];
+        if (s == 0 || !values[i].isFinite) continue;
+        final isBuy = s > 0;
+        final col = isBuy ? _up : _down;
+        final x = xOf(i.toDouble());
+        final yl = yOf(values[i]);
+
+        // حلقة انعطاف مضيئة مباشرة على الخط المتحرك.
+        fillPaint.color = col.withValues(alpha: 0.24);
+        canvas.drawCircle(Offset(x, yl), 9.5, fillPaint);
+        fillPaint.color = Colors.white;
+        canvas.drawCircle(Offset(x, yl), 4.6, fillPaint);
+        borderPaint.color = col;
+        canvas.drawCircle(Offset(x, yl), 4.6, borderPaint);
+
+        final candleAnchor = isBuy ? c[i].low : c[i].high;
+        final refY = candleAnchor.isFinite
+            ? (isBuy
+                  ? math.max(yl, yOf(candleAnchor))
+                  : math.min(yl, yOf(candleAnchor)))
+            : yl;
+        final pillCenterY = (refY + (isBuy ? 22.0 : -22.0))
+            .clamp(14.0, math.max(14.0, h - 14.0))
+            .toDouble();
+
+        final stemEndY = pillCenterY + (isBuy ? -9.5 : 9.5);
+        if ((stemEndY - yl).abs() > 5.0) {
+          stemPaint.color = col.withValues(alpha: 0.72);
+          canvas.drawLine(
+            Offset(x, yl + (isBuy ? 4.8 : -4.8)),
+            Offset(x, stemEndY),
+            stemPaint,
+          );
+        }
+
+        final label = isBuy ? '▲ BUY' : '▼ SELL';
+        final tp = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: TextStyle(
+              fontFamily: chartFont,
+              color: col,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              height: 1.0,
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+
+        final pw = tp.width + 12.0;
+        final ph = tp.height + 8.0;
+        final pillX = (x - pw / 2)
+            .clamp(2.0, math.max(2.0, w - pw - 2.0))
+            .toDouble();
+        final pillRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(pillX, pillCenterY - ph / 2, pw, ph),
+          const Radius.circular(5.5),
+        );
+        final glowRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(pillX - 1.5, pillCenterY - ph / 2 - 1.5, pw + 3.0, ph + 3.0),
+          const Radius.circular(6.5),
+        );
+
+        fillPaint.color = col.withValues(alpha: 0.18);
+        canvas.drawRRect(glowRect, fillPaint);
+        fillPaint.color = const Color(0xF00E1117);
+        canvas.drawRRect(pillRect, fillPaint);
+        borderPaint.color = col.withValues(alpha: 0.95);
+        canvas.drawRRect(pillRect, borderPaint);
+
+        tp.paint(
+          canvas,
+          Offset(pillX + 6.0, pillCenterY - tp.height / 2),
+        );
+      }
+
+      canvas.restore();
+
+      final lastNx = values.last;
+      if (lastNx.isFinite && inY(lastNx)) {
+        _txt(
+          canvas,
+          'NX',
+          Offset(math.max(2.0, w - 34), yOf(lastNx) - 14),
+          color: trend.last >= 0 ? _up : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
     }
 
     // HH — خط مركب واحد: الوسيط بين Zero-Lag v4 وVolatility v2 وPredictive v2.

@@ -1,0 +1,192 @@
+{
+  "params": {
+    "ss_period": 32.0,
+    "gk_len": 16,
+    "rev_k": 4.2,
+    "pullback_damp": 0.18,
+    "min_gap": 8
+  },
+  "is": {
+    "rr_pf": 1.044,
+    "fl_pf": 1.889,
+    "tr_rr": 345,
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 84,
+          "win_rate": 40.48,
+          "pf": 1.379,
+          "total_ret": 77.74,
+          "max_dd": 34.34,
+          "sharpe": 0.83,
+          "expectancy": 0.875
+        },
+        "flip": {
+          "trades": 89,
+          "win_rate": 34.83,
+          "pf": 1.197,
+          "total_ret": 0.92,
+          "max_dd": 68.32,
+          "sharpe": 0.36,
+          "expectancy": 0.819
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 85,
+          "win_rate": 32.94,
+          "pf": 0.817,
+          "total_ret": -53.19,
+          "max_dd": 69.12,
+          "sharpe": -0.51,
+          "expectancy": -0.632
+        },
+        "flip": {
+          "trades": 85,
+          "win_rate": 35.29,
+          "pf": 1.452,
+          "total_ret": 109.24,
+          "max_dd": 50.2,
+          "sharpe": 0.72,
+          "expectancy": 2.248
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 79,
+          "win_rate": 41.77,
+          "pf": 1.015,
+          "total_ret": -44.35,
+          "max_dd": 64.96,
+          "sharpe": 0.04,
+          "expectancy": 0.077
+        },
+        "flip": {
+          "trades": 90,
+          "win_rate": 40.0,
+          "pf": 2.467,
+          "total_ret": 935.9,
+          "max_dd": 79.54,
+          "sharpe": 0.94,
+          "expectancy": 8.993
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 97,
+          "win_rate": 35.05,
+          "pf": 0.967,
+          "total_ret": -28.54,
+          "max_dd": 57.81,
+          "sharpe": -0.09,
+          "expectancy": -0.1
+        },
+        "flip": {
+          "trades": 101,
+          "win_rate": 31.68,
+          "pf": 2.438,
+          "total_ret": 695.99,
+          "max_dd": 69.76,
+          "sharpe": 0.82,
+          "expectancy": 5.61
+        }
+      }
+    }
+  },
+  "oos": {
+    "rr_pf": 1.475,
+    "rr_wr": 43.602,
+    "rr_ret": 50.933,
+    "rr_dd": 27.337,
+    "rr_profitable_assets": 4,
+    "fl_pf": 1.389,
+    "fl_wr": 42.263,
+    "fl_ret": 36.73,
+    "fl_dd": 45.43,
+    "fl_profitable_assets": 4,
+    "tr_rr": 229,
+    "tr_fl": 234,
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 51,
+          "win_rate": 52.94,
+          "pf": 2.011,
+          "total_ret": 88.56,
+          "max_dd": 11.54,
+          "sharpe": 1.47,
+          "expectancy": 1.336
+        },
+        "flip": {
+          "trades": 52,
+          "win_rate": 46.15,
+          "pf": 1.933,
+          "total_ret": 113.2,
+          "max_dd": 17.77,
+          "sharpe": 0.98,
+          "expectancy": 1.788
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 59,
+          "win_rate": 37.29,
+          "pf": 1.066,
+          "total_ret": 0.65,
+          "max_dd": 37.43,
+          "sharpe": 0.14,
+          "expectancy": 0.165
+        },
+        "flip": {
+          "trades": 60,
+          "win_rate": 38.33,
+          "pf": 1.291,
+          "total_ret": 24.27,
+          "max_dd": 60.28,
+          "sharpe": 0.44,
+          "expectancy": 1.267
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 57,
+          "win_rate": 43.86,
+          "pf": 1.453,
+          "total_ret": 74.17,
+          "max_dd": 29.53,
+          "sharpe": 0.84,
+          "expectancy": 1.219
+        },
+        "flip": {
+          "trades": 56,
+          "win_rate": 48.21,
+          "pf": 1.212,
+          "total_ret": 7.26,
+          "max_dd": 57.1,
+          "sharpe": 0.34,
+          "expectancy": 0.961
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 62,
+          "win_rate": 40.32,
+          "pf": 1.368,
+          "total_ret": 40.35,
+          "max_dd": 30.85,
+          "sharpe": 0.7,
+          "expectancy": 0.658
+        },
+        "flip": {
+          "trades": 66,
+          "win_rate": 36.36,
+          "pf": 1.12,
+          "total_ret": 2.19,
+          "max_dd": 46.57,
+          "sharpe": 0.21,
+          "expectancy": 0.307
+        }
+      }
+    }
+  }
+}
