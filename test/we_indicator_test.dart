@@ -116,6 +116,7 @@ void main() {
       expect(res.signals.any((s) => s == 1), isTrue);
       expect(res.signals.any((s) => s == -1), isTrue);
 
+      final atrV = atr(bars, 14);
       var lastSign = 0;
       var lastIndex = -999;
       for (var i = 0; i < res.signals.length; i++) {
@@ -123,12 +124,19 @@ void main() {
         if (s != 0) {
           expect(s, isNot(equals(lastSign)));
           expect(i - lastIndex, greaterThanOrEqualTo(8));
-          expect(res.bullish[i], equals(s == 1));
           lastSign = s;
           lastIndex = i;
-        } else if (lastSign != 0) {
-          // Zero mid-trend color flicker between signals!
-          expect(res.bullish[i], equals(lastSign == 1));
+        }
+        if (i > 0 &&
+            res.line[i - 1].isFinite &&
+            res.line[i].isFinite &&
+            atrV[i].isFinite) {
+          final delta = res.line[i] - res.line[i - 1];
+          if (delta > 0.20 * atrV[i]) {
+            expect(res.bullish[i], isTrue);
+          } else if (delta < -0.20 * atrV[i]) {
+            expect(res.bullish[i], isFalse);
+          }
         }
       }
     });

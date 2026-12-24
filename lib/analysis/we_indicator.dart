@@ -53,12 +53,12 @@ WeResult buildWe(List<Candle> candles) {
   final atrV = atr(candles, 14);
   final sourceLines = [eproResult.average, frResult.average, hh];
   final memory = List.generate(3, (_) => List<double>.filled(n, double.nan));
-  const shortLookback = 4;
-  const longLookback = 12;
-  const persistBars = 3;
-  const scoreAlpha = 0.35;
-  const signalScoreThreshold = 1.2;
-  const reversalBandAtr = 0.25;
+  const shortLookback = 3;
+  const longLookback = 8;
+  const persistBars = 2;
+  const scoreAlpha = 0.45;
+  const signalScoreThreshold = 0.8;
+  const reversalBandAtr = 0.20;
   const minSignalGap = 8;
   final shortScale = math.sqrt(shortLookback);
   final longScale = math.sqrt(longLookback);
@@ -70,7 +70,7 @@ WeResult buildWe(List<Candle> candles) {
     final er = eproResult.efficiencyRatio[i];
     if (!a.isFinite || a <= 0 || !er.isFinite) continue;
     final efficiency = er.clamp(0.0, 1.0).toDouble();
-    final lambda = 0.78 - (0.78 - 0.35) * efficiency;
+    final lambda = 0.65 - (0.65 - 0.25) * efficiency;
     for (var j = 0; j < sourceLines.length; j++) {
       final values = sourceLines[j];
       if (!values[i].isFinite ||
@@ -84,7 +84,7 @@ WeResult buildWe(List<Candle> candles) {
       final longSlope = _weTanh(
         (values[i] - values[i - longLookback]) / (a * longScale),
       );
-      final x = 0.65 * shortSlope + 0.35 * longSlope;
+      final x = 0.75 * shortSlope + 0.25 * longSlope;
       final previous = memory[j][i - 1];
       memory[j][i] = previous.isFinite
           ? lambda * previous + (1 - lambda) * x
@@ -99,6 +99,10 @@ WeResult buildWe(List<Candle> candles) {
   var lastSignalIndex = -999;
   var peakLine = -double.maxFinite;
   var troughLine = double.maxFinite;
+  var smartBullish = true;
+  var smartInitialized = false;
+  var smartPeak = -double.maxFinite;
+  var smartTrough = double.maxFinite;
 
   for (var i = longLookback + persistBars - 1; i < n; i++) {
     var allFinite = true;
@@ -109,7 +113,7 @@ WeResult buildWe(List<Candle> candles) {
       }
     }
     if (!allFinite) {
-      if (state != 0) bullish[i] = state == 1;
+      if (smartInitialized) bullish[i] = smartBullish;
       continue;
     }
 
@@ -198,10 +202,35 @@ WeResult buildWe(List<Candle> candles) {
         }
       }
 
+      // تلوين ذكي متكيف مع كفاءة السوق: يتبع اتجاه الخط الحقيقي فوراً في الانعكاسات
+      // ويتجاهل الاهتزازات المجهرية العابرة في التذبذب لمنع الوميض الكاذب.
+      final efficiency = eproResult.efficiencyRatio[i].clamp(0.0, 1.0).toDouble();
+      final smartBand = (0.04 + 0.12 * (1.0 - efficiency)) * a;
+      if (!smartInitialized) {
+        smartBullish = previousLine.isFinite
+            ? currentLine >= previousLine
+            : smoothedScore >= 0;
+        smartPeak = currentLine;
+        smartTrough = currentLine;
+        smartInitialized = true;
+      } else if (smartBullish) {
+        if (currentLine > smartPeak) smartPeak = currentLine;
+        if (lineFalling && (smartPeak - currentLine) >= smartBand) {
+          smartBullish = false;
+          smartTrough = currentLine;
+        }
+      } else {
+        if (currentLine < smartTrough) smartTrough = currentLine;
+        if (lineRising && (currentLine - smartTrough) >= smartBand) {
+          smartBullish = true;
+          smartPeak = currentLine;
+        }
+      }
+
+      bullish[i] = smartBullish;
       previousLine = currentLine;
-      bullish[i] = state == 1;
-    } else if (state != 0) {
-      bullish[i] = state == 1;
+    } else if (smartInitialized) {
+      bullish[i] = smartBullish;
     }
   }
   return WeResult(

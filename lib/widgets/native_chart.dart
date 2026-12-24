@@ -4651,16 +4651,16 @@ class _Painter extends CustomPainter {
       final bullish = weResult.bullish;
       final haloPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 6.2
+        ..strokeWidth = 5.0
         ..strokeCap = StrokeCap.round;
       final corePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.7
+        ..strokeWidth = 2.4
         ..strokeCap = StrokeCap.round;
       final ringFill = Paint()..style = PaintingStyle.fill;
       final ringStroke = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8;
+        ..strokeWidth = 1.7;
 
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
@@ -4680,60 +4680,31 @@ class _Painter extends CustomPainter {
         final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
         final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
         final col = bullish[i] ? _up : _down;
-        final intensity = (scores[i].abs() / 55.0).clamp(0.14, 0.40).toDouble();
+        final intensity = (scores[i].abs() / 65.0).clamp(0.10, 0.24).toDouble();
         haloPaint.color = col.withValues(alpha: intensity);
         corePaint.color = col;
         canvas.drawLine(p0, p1, haloPaint);
         canvas.drawLine(p0, p1, corePaint);
       }
 
-      // حلقات الانعطاف على الخط + أسهم إشارات الشراء/البيع المتوهجة المتناوبة (WE signals).
-      final weSignals = weResult.signals;
-      final weSigPaint = Paint()..style = PaintingStyle.fill;
+      // إظهار نقطة الانعطاف على الخط فقط عند تغير اللون (بدون أسهم إشارات منفصلة).
       for (
-        var i = math.max(i0, 0).toInt();
-        i <= i1 && i < weSignals.length && i < c.length;
+        var i = math.max(i0, 1).toInt();
+        i <= i1 && i < values.length && i < bullish.length;
         i++
       ) {
-        final sig = weSignals[i];
-        if (sig == 0) continue;
-        final isBuy = sig > 0;
-        final col = isBuy ? _up : _down;
+        if (!values[i - 1].isFinite || !values[i].isFinite) continue;
+        if (bullish[i] == bullish[i - 1]) continue;
+        final col = bullish[i] ? _up : _down;
         final cx = xOf(i.toDouble());
+        final ly = yOf(values[i]);
 
-        if (i < values.length && values[i].isFinite) {
-          final ly = yOf(values[i]);
-          ringFill.color = col.withValues(alpha: 0.24);
-          canvas.drawCircle(Offset(cx, ly), 7.8, ringFill);
-          ringFill.color = Colors.white;
-          canvas.drawCircle(Offset(cx, ly), 3.8, ringFill);
-          ringStroke.color = col;
-          canvas.drawCircle(Offset(cx, ly), 3.8, ringStroke);
-        }
-
-        final anchorPrice = isBuy ? c[i].low : c[i].high;
-        if (!anchorPrice.isFinite) continue;
-        final py = yOf(anchorPrice) + (isBuy ? 14.0 : -14.0);
-
-        weSigPaint.color = col.withValues(alpha: 0.22);
-        canvas.drawCircle(Offset(cx, py), 10.5, weSigPaint);
-
-        weSigPaint.color = col;
-        final path = Path();
-        if (isBuy) {
-          path
-            ..moveTo(cx, py - 6.2)
-            ..lineTo(cx - 5.8, py + 4.5)
-            ..lineTo(cx + 5.8, py + 4.5)
-            ..close();
-        } else {
-          path
-            ..moveTo(cx, py + 6.2)
-            ..lineTo(cx - 5.8, py - 4.5)
-            ..lineTo(cx + 5.8, py - 4.5)
-            ..close();
-        }
-        canvas.drawPath(path, weSigPaint);
+        ringFill.color = col.withValues(alpha: 0.16);
+        canvas.drawCircle(Offset(cx, ly), 6.8, ringFill);
+        ringFill.color = Colors.white;
+        canvas.drawCircle(Offset(cx, ly), 3.6, ringFill);
+        ringStroke.color = col;
+        canvas.drawCircle(Offset(cx, ly), 3.6, ringStroke);
       }
       canvas.restore();
 
