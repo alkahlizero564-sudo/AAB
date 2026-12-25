@@ -128,7 +128,7 @@ KaeSeries computeKae(
 
     var relVol = 1.0;
     if (i < volSma.length && !volSma[i].isNaN && volSma[i] > 0 && c.volume > 0) {
-      relVol = math.min(3.0, c.volume / volSma[i]);
+      relVol = 1.0 + 0.5 * _tanh((c.volume / volSma[i]) - 1.0);
     }
 
     pressure[i] = clv * (0.5 + 0.5 * eff) * relVol;
@@ -177,21 +177,24 @@ KaeSeries computeKae(
   var lastSignalBar = -cooldownBars - 1;
   const slopeLag = 5;
 
-  for (var i = math.max(slopeLag, firstValid + triggerPeriod); i <= lastBar; i++) {
+  for (var i = math.max(slopeLag, firstValid + triggerPeriod + 1); i <= lastBar; i++) {
     if (i - lastSignalBar < cooldownBars) continue;
 
     final sNow = score[i];
     final sPrev = score[i - 1];
+    final sPrev2 = score[i - 2];
     final tNow = trigger[i];
     final tPrev = trigger[i - 1];
+    final tPrev2 = trigger[i - 2];
     final kNow = kineticEma[i];
     final kPrev = kineticEma[i - 1];
     final aNow = absorption[i];
     final crNow = compRatio[i];
     final atrNow = atrSlow[i];
     final ema20Now = fastTrendEma[i];
+    final ema20Lag = fastTrendEma[i - 3];
 
-    if ([sNow, sPrev, tNow, tPrev, kNow, kPrev, aNow, crNow, atrNow, ema20Now]
+    if ([sNow, sPrev, sPrev2, tNow, tPrev, tPrev2, kNow, kPrev, aNow, crNow, atrNow, ema20Now, ema20Lag]
         .any((v) => v.isNaN)) {
       continue;
     }
@@ -199,30 +202,35 @@ KaeSeries computeKae(
 
     // Check recent compression or active expansion.
     var recentCompressed = false;
-    final lookbackStart = math.max(0, i - 4);
+    final lookbackStart = math.max(0, i - 5);
     for (var j = lookbackStart; j <= i; j++) {
       if (!compRatio[j].isNaN && compRatio[j] <= minCompression) {
         recentCompressed = true;
         break;
       }
     }
+    final c = candles[i];
+    final range = math.max(c.high - c.low, eps);
+    final clv = ((c.close - c.low) - (c.high - c.close)) / range;
     final trNow = math.max(
-      candles[i].high - candles[i].low,
+      range,
       math.max(
-        (candles[i].high - candles[i - 1].close).abs(),
-        (candles[i].low - candles[i - 1].close).abs(),
+        (c.high - candles[i - 1].close).abs(),
+        (c.low - candles[i - 1].close).abs(),
       ),
     );
-    final activeExpansion = crNow >= 0.85 && trNow >= 0.8 * atrNow;
+    final activeExpansion = crNow >= 0.85 && trNow >= 0.75 * atrNow;
     if (!recentCompressed && !activeExpansion) continue;
 
     // Anti-chase guard: avoid entering right after an exhausted spike candle
     // or when price is already stretched > 2.0 ATR away from EMA 20.
     if (trNow > 1.85 * atrNow) continue;
-    if ((candles[i].close - ema20Now).abs() > 2.0 * atrNow) continue;
+    if ((c.close - ema20Now).abs() > 2.0 * atrNow) continue;
 
-    final bullCross = sPrev <= tPrev && sNow > tNow;
-    final bearCross = sPrev >= tPrev && sNow < tNow;
+    final bullCross = (sPrev <= tPrev && sNow > tNow) ||
+        (sPrev2 <= tPrev2 && sPrev > tPrev && sNow > tNow && sPrev < scoreThreshold);
+    final bearCross = (sPrev >= tPrev && sNow < tNow) ||
+        (sPrev2 >= tPrev2 && sPrev < tPrev && sNow < tNow && sPrev > -scoreThreshold);
 
     var trendOkBull = true;
     var trendOkBear = true;
@@ -234,22 +242,33 @@ KaeSeries computeKae(
         trendOkBear = false;
       } else {
         final slope = emaNow - emaLag;
-        trendOkBull = candles[i].close > emaNow &&
+        final minSlope = minTrendSlopeAtr * 0.55 * atrNow;
+        trendOkBull = c.close > emaNow &&
             ema20Now > emaNow &&
-            slope >= minTrendSlopeAtr * atrNow;
-        trendOkBear = candles[i].close < emaNow &&
+            ema20Now > ema20Lag &&
+            slope >= minSlope;
+        trendOkBear = c.close < emaNow &&
             ema20Now < emaNow &&
-            -slope >= minTrendSlopeAtr * atrNow;
+            ema20Now < ema20Lag &&
+            -slope >= minSlope;
       }
     }
 
-    if (bullCross && sNow >= scoreThreshold && kNow > 0 && kNow > kPrev && trendOkBull) {
-      final entry = candles[i].close;
-      var swingLow = candles[i].low;
-      for (var j = math.max(0, i - 4); j < i; j++) {
+    final bullCandle = c.close > c.open && clv > 0.05;
+    final bearCandle = c.close < c.open && clv < -0.05;
+
+    if (bullCross &&
+        sNow >= scoreThreshold &&
+        kNow > 0 &&
+        kNow > kPrev &&
+        bullCandle &&
+        trendOkBull) {
+      final entry = c.close;
+      var swingLow = c.low;
+      for (var j = math.max(0, i - 5); j < i; j++) {
         if (candles[j].low < swingLow) swingLow = candles[j].low;
       }
-      final rawSl = swingLow - stopAtrBuffer * atrNow;
+      final rawSl = swingLow - (stopAtrBuffer * 0.85) * atrNow;
       final minRisk = minRiskAtr * atrNow;
       final maxRisk = 3.5 * atrNow;
       final risk = math.min(maxRisk, math.max(entry - rawSl, minRisk));
@@ -272,13 +291,14 @@ KaeSeries computeKae(
         sNow <= -scoreThreshold &&
         kNow < 0 &&
         kNow < kPrev &&
+        bearCandle &&
         trendOkBear) {
-      final entry = candles[i].close;
-      var swingHigh = candles[i].high;
-      for (var j = math.max(0, i - 4); j < i; j++) {
+      final entry = c.close;
+      var swingHigh = c.high;
+      for (var j = math.max(0, i - 5); j < i; j++) {
         if (candles[j].high > swingHigh) swingHigh = candles[j].high;
       }
-      final rawSl = swingHigh + stopAtrBuffer * atrNow;
+      final rawSl = swingHigh + (stopAtrBuffer * 0.85) * atrNow;
       final minRisk = minRiskAtr * atrNow;
       final maxRisk = 3.5 * atrNow;
       final risk = math.min(maxRisk, math.max(rawSl - entry, minRisk));
