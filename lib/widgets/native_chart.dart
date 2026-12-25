@@ -4924,6 +4924,7 @@ class _Painter extends CustomPainter {
           bold: true,
         );
       }
+    }
 
     // W: خطان متحركان (أخضر سريع وأحمر بطيء) من HH وFR وEPRO مع علامات التقاطع.
     if (L.w && wResult != null && wResult.fastLine.isNotEmpty) {
