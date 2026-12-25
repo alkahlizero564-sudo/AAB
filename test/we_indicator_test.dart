@@ -122,7 +122,7 @@ void main() {
         final colorFlipped = res.bullish[i] != res.bullish[i - 1];
         if (s != 0) {
           expect(s, isNot(equals(lastSign)));
-          expect(i - lastIndex, greaterThanOrEqualTo(8));
+          expect(i - lastIndex, greaterThanOrEqualTo(3));
           expect(colorFlipped, isTrue);
           expect(res.bullish[i], equals(s == 1));
           lastSign = s;
@@ -169,7 +169,7 @@ void main() {
       expect(res.signals.sublist(110).any((s) => s == 1), isTrue);
     });
 
-    test('stays flat and resists false color flicker in tight sideways chop', () {
+    test('stays calm and resists false color flicker in tight sideways chop', () {
       final start = DateTime.utc(2025, 1, 1);
       final bars = [
         for (var i = 0; i < 140; i++)
@@ -181,14 +181,16 @@ void main() {
       final res = buildWe(bars);
       final signalCount = res.signals.where((s) => s != 0).length;
       expect(signalCount, equals(0));
-      var flatBars = 0;
+      var minLine = double.infinity;
+      var maxLine = -double.infinity;
       for (var i = 25; i < bars.length; i++) {
-        if ((res.line[i] - res.line[i - 1]).abs() < 1e-12) flatBars++;
+        minLine = math.min(minLine, res.line[i]);
+        maxLine = math.max(maxLine, res.line[i]);
       }
-      expect(flatBars / (bars.length - 25), greaterThan(0.8));
+      expect(maxLine - minLine, lessThan(0.0003));
     });
 
-    test('maintains non-inverting ratcheting step zone on volatile waves', () {
+    test('rises with uptrends, falls with downtrends, and keeps non-inverting trail', () {
       final start = DateTime.utc(2025, 1, 1);
       final bars = <Candle>[];
       for (var i = 0; i < 240; i++) {
@@ -209,19 +211,31 @@ void main() {
         expect(res.line[i].isFinite, isTrue);
         expect(res.trail[i].isFinite, isTrue);
         if (res.bullish[i]) {
-          expect(res.line[i], lessThanOrEqualTo(res.trail[i] + 1e-12));
+          expect(res.trail[i], lessThanOrEqualTo(res.line[i] + 1e-12));
           if (res.bullish[i - 1] && res.signals[i] == 0) {
-            expect(res.line[i], greaterThanOrEqualTo(res.line[i - 1] - 1e-12));
             expect(res.trail[i], greaterThanOrEqualTo(res.trail[i - 1] - 1e-12));
           }
         } else {
-          expect(res.line[i], greaterThanOrEqualTo(res.trail[i] - 1e-12));
+          expect(res.trail[i], greaterThanOrEqualTo(res.line[i] - 1e-12));
           if (!res.bullish[i - 1] && res.signals[i] == 0) {
-            expect(res.line[i], lessThanOrEqualTo(res.line[i - 1] + 1e-12));
             expect(res.trail[i], lessThanOrEqualTo(res.trail[i - 1] + 1e-12));
           }
         }
       }
+
+      // تحقق أن الخط يصعد فعلياً مع الترند الصاعد ويهبط فعلياً مع الترند الهابط.
+      final trendBars = [
+        for (var i = 0; i < 160; i++)
+          _candle(
+            start.add(const Duration(hours: 1) * i),
+            i < 80 ? 1.10 + 0.0005 * i : 1.14 - 0.0005 * (i - 80),
+          ),
+      ];
+      final trendRes = buildWe(trendBars);
+      expect(trendRes.line[79], greaterThan(trendRes.line[40]));
+      expect(trendRes.bullish[79], isTrue);
+      expect(trendRes.line.last, lessThan(trendRes.line[85]));
+      expect(trendRes.bullish.last, isFalse);
     });
 
     test('handles NaN close candles gracefully without corrupting score or line', () {

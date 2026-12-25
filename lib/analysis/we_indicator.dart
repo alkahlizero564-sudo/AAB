@@ -6,19 +6,19 @@ import 'fr_indicator.dart';
 import 'indicators.dart';
 
 class WeResult {
-  /// درجة توافق الزخم الصافي (EPRO + FR + HH) ضمن المجال [-100, 100] دون انحياز لحظي للسعر.
+  /// درجة زخم وتوافق WE ضمن المجال [-100, 100] على كل شمعة.
   final List<double> score;
 
-  /// خط النظام المتدرّج الثابت (Regime Step Line عند 5.0×ATR)؛ يبقى أفقياً ~83% من الشموع ولا يلاحق الضوضاء.
+  /// خط الاتجاه المتحرك التكيفي؛ يصعد مع الصعود ويهبط مع الهبوط بسلاسة.
   final List<double> line;
 
-  /// خط التحذير الداخلي المتدرّج (3.5×ATR)؛ يشكّل مع [line] منطقة دعم/مقاومة لا تنقلب أبداً.
+  /// خط وقف متحرك مساند (غير معروض حالياً على الشارت) يتحرك باتجاه الصفقة فقط.
   final List<double> trail;
 
-  /// حالة الاتجاه الصاعد/الهابط المتزامنة 100% مع إشارات الدخول المؤكدة.
+  /// حالة الاتجاه الصاعد/الهابط المتزامنة 100% مع انعكاسات الخط والإشارات.
   final List<bool> bullish;
 
-  /// إشارات دخول مؤكدة ومتناوبة عند كسر [line]: +1 شراء، -1 بيع، 0 بدون إشارة.
+  /// إشارات دخول مؤكدة ومتناوبة عند تغيّر لون الخط: +1 شراء، -1 بيع، 0 بدون إشارة.
   final List<int> signals;
 
   const WeResult({
@@ -30,13 +30,12 @@ class WeResult {
   });
 }
 
-/// يحسب مؤشر WE المطور بنظام الخط المتدرّج الثابت (Non-Chasing Step ATR 5.0 Regime).
+/// يحسب مؤشر WE كخط متحرك انسيابي يتبع الاتجاه (صاعد مع الصعود وهابط مع الهبوط).
 ///
 /// يجمع بين:
-/// 1) خط اتجاه متدرّج (`line`) عند 5.0×ATR يبقى أفقياً ولا يطارد الشموع في التذبذب العرضي.
-/// 2) خط تحذير داخلي (`trail`) عند 3.5×ATR يشكّل منطقة دفاع/مقاومة مستحيلة الانقلاب رياضياً.
-/// 3) درجة زخم وتوافق صافية (`score`) من EPRO وFR وHH وكفاءة الحركة بدون `priceBias` لحظي.
-/// 4) آلة حالة موحدة متناوبة تضمن تطابق اللون والإشارات 100% وتمنع انقلاب الخط أثناء الموجة.
+/// 1) خط موجة تكيفي (Impulse-Boosted Zero-Lag DEMA + SuperSmoother 6.5) يتحرك بسلاسة مع السعر ويخمّد ضوضاء الذيول.
+/// 2) درجة زخم وتوافق صافية (`score`) من ميل الخط وتموضع السعر وتوافق EPRO وFR وHH.
+/// 3) آلة حالة موحدة متناوبة تضمن تطابق لون الخط مع اتجاهه الحقيقي وتمنع الوميض الكاذب في التذبذب الضيق.
 WeResult buildWe(List<Candle> candles) {
   final n = candles.length;
   final score = List<double>.filled(n, double.nan);
@@ -59,9 +58,10 @@ WeResult buildWe(List<Candle> candles) {
   final hh = hhSeries(candles);
   final atrV = atr(candles, 14);
 
-  // تنقية أسعار الإغلاق والوزن المرجعي لتفادي أي قيم غير منتهية (NaN/Infinity).
+  // تنقية الأسعار وقياس اقتناع جسم الشمعة لتخميد الذيول الكاذبة وتفادي NaN/Infinity.
   final safeClose = List<double>.filled(n, 0.0);
   final src = List<double>.filled(n, 0.0);
+  final bodyRatio = List<double>.filled(n, 0.5);
   var lastClose = candles.first.close.isFinite ? candles.first.close : 0.0;
   var lastSrc = lastClose;
   for (var i = 0; i < n; i++) {
@@ -70,6 +70,10 @@ WeResult buildWe(List<Candle> candles) {
       lastClose = c.close;
       if (c.high.isFinite && c.low.isFinite) {
         lastSrc = (2.0 * c.close + c.high + c.low) * 0.25;
+        final range = (c.high - c.low).abs();
+        bodyRatio[i] = range > 1e-12 && c.open.isFinite
+            ? ((c.close - c.open).abs() / range).clamp(0.0, 1.0).toDouble()
+            : 0.5;
       } else {
         lastSrc = c.close;
       }
@@ -78,7 +82,7 @@ WeResult buildWe(List<Candle> candles) {
     src[i] = lastSrc;
   }
 
-  // كفاءة الحركة المحلية (10 شمعات) مدمجة مع كفاءة EPRO لتخميد درجة الزخم في العرضي.
+  // كفاءة الحركة المحلية (10 شمعات) مدمجة مع كفاءة EPRO لتسريع الخط في الاتجاه وتهدئته في العرضي.
   const erPeriod = 10;
   final erSeries = List<double>.filled(n, 0.5);
   for (var i = erPeriod; i < n; i++) {
@@ -94,20 +98,12 @@ WeResult buildWe(List<Candle> candles) {
         : localEr;
   }
 
-  const warmup = 20;
-  const minSignalGap = 8;
-  const regimeAtrMult = 5.0;
-  const warnAtrMult = 3.5;
-
-  var prevScore = double.nan;
-  var state = 0; // 1 = صاعد، -1 = هابط
-  var lastSignalIndex = -999;
-  var anchor = double.nan; // خط النظام الثابت (5.0×ATR)
-  var warnAnchor = double.nan; // خط التحذير الداخلي (3.5×ATR)
-
-  for (var i = warmup; i < n; i++) {
-    final close = safeClose[i];
-    final prevClose = safeClose[i - 1];
+  // نواة خط متحرك تكيفي (Impulse-Boosted Zero-Lag DEMA) تتبع السعر صعوداً وهبوطاً.
+  final zl = List<double>.filled(n, src[0]);
+  var ema1 = src[0];
+  var ema2 = src[0];
+  for (var i = 1; i < n; i++) {
+    final er = erSeries[i];
     final rawAtr = atrV[i];
     final fallbackRange = (candles[i].high.isFinite && candles[i].low.isFinite)
         ? (candles[i].high - candles[i].low).abs()
@@ -116,10 +112,71 @@ WeResult buildWe(List<Candle> candles) {
         ? rawAtr
         : (fallbackRange > 0
               ? fallbackRange
-              : math.max(close.abs() * 1e-4, 1e-6));
+              : math.max(safeClose[i].abs() * 1e-4, 1e-6));
+
+    final stepImpulse = ((src[i] - src[i - 1]).abs() / a)
+        .clamp(0.0, 2.0)
+        .toDouble();
+    final impulseBoost = stepImpulse > 0.65 ? (stepImpulse - 0.65) * 0.22 : 0.0;
+    final wickDamp = er < 0.28 && bodyRatio[i] < 0.35 ? 0.72 : 1.0;
+
+    final alpha = ((0.08 + 0.28 * math.pow(er, 1.15) + impulseBoost) * wickDamp)
+        .clamp(0.06, 0.58)
+        .toDouble();
+    ema1 = alpha * src[i] + (1.0 - alpha) * ema1;
+    ema2 = alpha * ema1 + (1.0 - alpha) * ema2;
+    final gain = 1.0 + 0.15 * (impulseBoost > 0 ? 1.0 : er);
+    zl[i] = (1.0 + gain) * ema1 - gain * ema2;
+  }
+
+  // مرشح SuperSmoother ثنائي القطب لتنعيم حركة الخط دون تأخير ملحوظ.
+  const ssPeriod = 6.5;
+  final a1 = math.exp(-1.41421356 * math.pi / ssPeriod);
+  final b1 = 2.0 * a1 * math.cos(1.41421356 * math.pi / ssPeriod);
+  final c2Coef = b1;
+  final c3Coef = -(a1 * a1);
+  final c1Coef = 1.0 - c2Coef - c3Coef;
+
+  final wave = List<double>.from(zl);
+  for (var i = 2; i < n; i++) {
+    wave[i] =
+        c1Coef * 0.5 * (zl[i] + zl[i - 1]) +
+        c2Coef * wave[i - 1] +
+        c3Coef * wave[i - 2];
+  }
+
+  const warmup = 20;
+  const minSignalGap = 3;
+
+  var prevScore = double.nan;
+  var state = 0; // 1 = صاعد، -1 = هابط
+  var lastSignalIndex = -999;
+  var peakLine = -double.maxFinite;
+  var troughLine = double.maxFinite;
+  var activeTrail = double.nan;
+
+  for (var i = warmup; i < n; i++) {
+    final curLine = wave[i];
+    final prevLine = wave[i - 1];
+    final close = safeClose[i];
+    final rawAtr = atrV[i];
+    final fallbackRange = (candles[i].high.isFinite && candles[i].low.isFinite)
+        ? (candles[i].high - candles[i].low).abs()
+        : 0.0;
+    final a = (rawAtr.isFinite && rawAtr > 0)
+        ? rawAtr
+        : (fallbackRange > 0
+              ? fallbackRange
+              : math.max(curLine.abs() * 1e-4, 1e-6));
     final er = erSeries[i];
 
-    // 1) درجة التوافق الصافية (EPRO + FR + HH) بدون ملاحقة السعر اللحظي (بدون priceBias).
+    // 1) درجة الزخم والتوافق (ميل الخط + تموضع السعر + EPRO/FR/HH) ضمن [-100, 100].
+    final slope2 = _weTanh((curLine - wave[i - 2]) / (0.85 * a));
+    final slope5 = _weTanh((curLine - wave[i - 5]) / (1.7 * a));
+    final slope9 = _weTanh((curLine - wave[i - 9]) / (2.6 * a));
+    final waveSlope = 0.50 * slope2 + 0.30 * slope5 + 0.20 * slope9;
+    final priceBias = _weTanh((close - curLine) / (1.05 * a));
+
     var consSum = 0.0;
     var consCount = 0;
     for (final series in [eproResult.average, frResult.average, hh]) {
@@ -133,54 +190,60 @@ WeResult buildWe(List<Candle> candles) {
         consCount++;
       }
     }
-    final rawScore = consCount > 0
-        ? 100.0 * (consSum / consCount) * (0.35 + 0.65 * er)
-        : 0.0;
+    final consensus = consCount > 0 ? consSum / consCount : waveSlope;
+    final rawScore =
+        100.0 *
+        (0.50 * waveSlope + 0.25 * priceBias + 0.25 * consensus) *
+        (0.35 + 0.65 * er);
     final smoothedScore = prevScore.isFinite
-        ? 0.50 * rawScore + 0.50 * prevScore
+        ? 0.52 * rawScore + 0.48 * prevScore
         : rawScore;
     prevScore = smoothedScore.clamp(-100.0, 100.0).toDouble();
     score[i] = prevScore;
 
-    // 2) آلة الحالة المتدرّجة الثابتة: تتحرك باتجاه الصفقة فقط وتبقى أفقية تماماً في التصحيحات.
-    if (state == 0) {
-      state = close >= prevClose ? 1 : -1;
-      anchor = state == 1
-          ? close - regimeAtrMult * a
-          : close + regimeAtrMult * a;
-      warnAnchor = state == 1
-          ? close - warnAtrMult * a
-          : close + warnAtrMult * a;
-    } else if (state == 1) {
-      final nextAnchor = close - regimeAtrMult * a;
-      final nextWarn = close - warnAtrMult * a;
-      if (nextAnchor > anchor) anchor = nextAnchor;
-      if (nextWarn > warnAnchor) warnAnchor = nextWarn;
+    // 2) تلوين الخط حسب اتجاهه الفعلي مع هامش ATR متكيف يمنع الوميض في التذبذب الضيق.
+    final lineRising = curLine > prevLine;
+    final lineFalling = curLine < prevLine;
+    final band = (0.12 + 0.30 * math.pow(1.0 - er, 1.3)) * a;
+    final trailDist = (0.90 + 0.60 * (1.0 - er)) * a;
 
-      if ((i - lastSignalIndex) >= minSignalGap && close < anchor) {
+    if (state == 0) {
+      state = curLine >= prevLine ? 1 : -1;
+      peakLine = curLine;
+      troughLine = curLine;
+      activeTrail = state == 1 ? curLine - trailDist : curLine + trailDist;
+    } else if (state == 1) {
+      if (curLine > peakLine) peakLine = curLine;
+      final candidateTrail = curLine - trailDist;
+      if (candidateTrail > activeTrail) activeTrail = candidateTrail;
+
+      final drop = peakLine - curLine;
+      final canFlip = (i - lastSignalIndex) >= minSignalGap;
+      if (canFlip && lineFalling && drop >= band && close <= curLine + 0.10 * a) {
         state = -1;
         signals[i] = -1;
         lastSignalIndex = i;
-        anchor = close + regimeAtrMult * a;
-        warnAnchor = close + warnAtrMult * a;
+        troughLine = curLine;
+        activeTrail = curLine + trailDist;
       }
     } else {
-      final nextAnchor = close + regimeAtrMult * a;
-      final nextWarn = close + warnAtrMult * a;
-      if (nextAnchor < anchor) anchor = nextAnchor;
-      if (nextWarn < warnAnchor) warnAnchor = nextWarn;
+      if (curLine < troughLine) troughLine = curLine;
+      final candidateTrail = curLine + trailDist;
+      if (candidateTrail < activeTrail) activeTrail = candidateTrail;
 
-      if ((i - lastSignalIndex) >= minSignalGap && close > anchor) {
+      final rise = curLine - troughLine;
+      final canFlip = (i - lastSignalIndex) >= minSignalGap;
+      if (canFlip && lineRising && rise >= band && close >= curLine - 0.10 * a) {
         state = 1;
         signals[i] = 1;
         lastSignalIndex = i;
-        anchor = close - regimeAtrMult * a;
-        warnAnchor = close - warnAtrMult * a;
+        peakLine = curLine;
+        activeTrail = curLine - trailDist;
       }
     }
 
-    line[i] = anchor;
-    trail[i] = warnAnchor;
+    line[i] = curLine;
+    trail[i] = activeTrail;
     bullish[i] = state == 1;
   }
 

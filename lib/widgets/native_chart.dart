@@ -75,7 +75,7 @@ class ChartLayers {
   bool am = false; // AM: CRT + مناطق العرض والطلب وسحب نطاق الشمعة
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
-  bool we = false; // WE: يتتبع FR؛ لون صاعد/هابط مع درجة توافق EPRO + FR + HH
+  bool we = false; // WE: خط متحرك يتغير لونه بين الصعود والهبوط
   bool wp = false; // WP: خط جاذبية انسيابي متوهج؛ السعر فوقه شراء وتحته بيع
   bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
   bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
@@ -4644,135 +4644,74 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // WE: خط نظام متدرّج ثابت (5.0×ATR) مع منطقة تحذير داخلية (3.5×ATR) وإشارات انعكاس متزامنة 100%.
+    // WE: خط متحرك متصل يتغير لونه بين الصعود والهبوط مع انتقال لوني ناعم عند الانعكاس.
     if (L.we && weResult != null && weResult.line.isNotEmpty) {
       final values = weResult.line;
-      final trails = weResult.trail;
       final scores = weResult.score;
       final bullish = weResult.bullish;
-      final signals = weResult.signals;
-      final ribbonPaint = Paint()..style = PaintingStyle.fill;
-      final trailPaint = Paint()
+      final haloPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.0
-        ..strokeCap = StrokeCap.round;
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 5.0;
       final corePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
-        ..strokeCap = StrokeCap.round;
-      final ringFill = Paint()..style = PaintingStyle.fill;
-      final ringStroke = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.7;
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..strokeWidth = 2.3;
+      final dotPaint = Paint()..style = PaintingStyle.fill;
 
       canvas.save();
       canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
 
-      // 1) رسم منطقة الدفاع/المقاومة المتدرّجة بين line (5.0×ATR) وtrail (3.5×ATR) بدون وصل لحظات الانعكاس
       for (
         var i = math.max(i0 + 1, 1).toInt();
-        i <= i1 &&
-            i < values.length &&
-            i < trails.length &&
-            i < bullish.length;
-        i++
-      ) {
-        if (!values[i - 1].isFinite ||
-            !values[i].isFinite ||
-            !trails[i - 1].isFinite ||
-            !trails[i].isFinite ||
-            bullish[i] != bullish[i - 1]) {
-          continue;
-        }
-        final col = bullish[i] ? _up : _down;
-        final x0 = xOf((i - 1).toDouble());
-        final x1 = xOf(i.toDouble());
-        final ly0 = yOf(values[i - 1]);
-        final ty0 = yOf(trails[i - 1]);
-        final ty1 = yOf(trails[i]);
-
-        final quad = Path()
-          ..moveTo(x0, ly0)
-          ..lineTo(x1, ly0)
-          ..lineTo(x1, ty0)
-          ..lineTo(x0, ty0)
-          ..close();
-        ribbonPaint.color = col.withValues(alpha: 0.085);
-        canvas.drawPath(quad, ribbonPaint);
-
-        // خط التحذير الداخلي المتدرّج (3.5×ATR)
-        trailPaint.color = col.withValues(alpha: 0.40);
-        canvas.drawLine(Offset(x0, ty0), Offset(x1, ty0), trailPaint);
-        if ((ty1 - ty0).abs() > 0.25) {
-          canvas.drawLine(Offset(x1, ty0), Offset(x1, ty1), trailPaint);
-        }
-      }
-
-      // 2) رسم خط النظام المتدرّج الثابت (5.0×ATR) بقطع نظيف عند كل انقلاب
-      for (
-        var i = math.max(i0 + 1, 1).toInt();
-        i <= i1 &&
-            i < values.length &&
-            i < scores.length &&
-            i < bullish.length;
-        i++
-      ) {
-        if (!values[i - 1].isFinite ||
-            !values[i].isFinite ||
-            !scores[i].isFinite ||
-            bullish[i] != bullish[i - 1]) {
-          continue;
-        }
-        final x0 = xOf((i - 1).toDouble());
-        final x1 = xOf(i.toDouble());
-        final ly0 = yOf(values[i - 1]);
-        final ly1 = yOf(values[i]);
-        final col = bullish[i] ? _up : _down;
-        final normScore = (scores[i].abs() / 65.0).clamp(0.0, 1.0).toDouble();
-        corePaint
-          ..color = col
-          ..strokeWidth = 1.9 + 0.7 * normScore;
-        canvas.drawLine(Offset(x0, ly0), Offset(x1, ly0), corePaint);
-        if ((ly1 - ly0).abs() > 0.25) {
-          canvas.drawLine(Offset(x1, ly0), Offset(x1, ly1), corePaint);
-        }
-      }
-
-      // 3) رسم حلقة الانعطاف على الخط ومثلث الشراء/البيع مباشرة على الشمعة التي ظهرت فيها الإشارة
-      for (
-        var i = math.max(i0, 1).toInt();
-        i <= i1 &&
-            i < values.length &&
-            i < bullish.length &&
-            i < signals.length &&
-            i < c.length;
+        i <= i1 && i < values.length && i < bullish.length;
         i++
       ) {
         if (!values[i - 1].isFinite || !values[i].isFinite) continue;
-        final sig = signals[i];
-        final flipped = bullish[i] != bullish[i - 1];
-        if (sig == 0 && !flipped) continue;
-        final isBuy = sig != 0 ? sig > 0 : bullish[i];
-        final col = isBuy ? _up : _down;
-        final cx = xOf(i.toDouble());
-        final ly = yOf(values[i]);
+        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
+        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
+        final prevCol = bullish[i - 1] ? _up : _down;
+        final col = bullish[i] ? _up : _down;
+        final rawScore = i < scores.length && scores[i].isFinite
+            ? scores[i]
+            : 0.0;
+        final normScore = (rawScore.abs() / 65.0).clamp(0.0, 1.0).toDouble();
+        final strokeW = 2.0 + 0.65 * normScore;
 
-        ringFill.color = Colors.white;
-        canvas.drawCircle(Offset(cx, ly), 3.4, ringFill);
-        ringStroke.color = col;
-        canvas.drawCircle(Offset(cx, ly), 3.4, ringStroke);
+        if (bullish[i] != bullish[i - 1] && (p1 - p0).distanceSquared > 1e-6) {
+          final grad = LinearGradient(
+            colors: [prevCol, col],
+          ).createShader(Rect.fromPoints(p0, p1));
+          haloPaint
+            ..shader = LinearGradient(
+              colors: [
+                prevCol.withValues(alpha: 0.14),
+                col.withValues(alpha: 0.14),
+              ],
+            ).createShader(Rect.fromPoints(p0, p1))
+            ..strokeWidth = strokeW + 2.8;
+          corePaint
+            ..shader = grad
+            ..strokeWidth = strokeW;
+        } else {
+          haloPaint
+            ..shader = null
+            ..color = col.withValues(alpha: 0.14)
+            ..strokeWidth = strokeW + 2.8;
+          corePaint
+            ..shader = null
+            ..color = col
+            ..strokeWidth = strokeW;
+        }
 
-        final candle = c[i];
-        final tipY = isBuy ? yOf(candle.low) + 6.0 : yOf(candle.high) - 6.0;
-        final baseY = isBuy ? tipY + 7.5 : tipY - 7.5;
-        final tri = Path()
-          ..moveTo(cx, tipY)
-          ..lineTo(cx - 4.5, baseY)
-          ..lineTo(cx + 4.5, baseY)
-          ..close();
-        ringFill.color = col;
-        canvas.drawPath(tri, ringFill);
+        canvas.drawLine(p0, p1, haloPaint);
+        canvas.drawLine(p0, p1, corePaint);
       }
+
+      haloPaint.shader = null;
+      corePaint.shader = null;
 
       final lastIdx = values.length - 1;
       final lastWe = values.last;
@@ -4781,8 +4720,10 @@ class _Painter extends CustomPainter {
         final endCol = bullish.last ? _up : _down;
         final endX = xOf(lastIdx.toDouble());
         final endY = yOf(lastWe);
-        ringFill.color = endCol;
-        canvas.drawCircle(Offset(endX, endY), 3.2, ringFill);
+        dotPaint.color = endCol.withValues(alpha: 0.24);
+        canvas.drawCircle(Offset(endX, endY), 6.0, dotPaint);
+        dotPaint.color = endCol;
+        canvas.drawCircle(Offset(endX, endY), 3.2, dotPaint);
       }
       canvas.restore();
 

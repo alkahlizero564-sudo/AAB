@@ -694,7 +694,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'WE',
       emoji: '〰️',
-      desc: 'خط نظام متدرّج ثابت (5.0×ATR) لا يلاحق الضوضاء؛ منطقة دفاع 3.5×ATR، توافق زخم صافي EPRO/FR/HH، وإشارات متزامنة 100%.',
+      desc: 'خط متحرك يتغير لونه بين الصعود والهبوط مع درجة توافق الزخم EPRO/FR/HH.',
       health: null,
       on: layers.we,
       toggle: () => layers.we = !layers.we,
