@@ -1,0 +1,1382 @@
+[
+  {
+    "id": "L4_Median_Spring__SlopeFlip",
+    "line_id": "L4_Median_Spring",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.881,
+      "ret": -74.18,
+      "dd": 83.86,
+      "wr": 32.91,
+      "tr": 676
+    },
+    "oos_rr": {
+      "pf": 1.163,
+      "ret": 26.09,
+      "dd": 44.27,
+      "wr": 37.61,
+      "tr": 460
+    },
+    "is_fl": {
+      "pf": 0.997,
+      "ret": -70.0,
+      "dd": 90.62,
+      "wr": 30.68,
+      "tr": 1990
+    },
+    "oos_fl": {
+      "pf": 1.014,
+      "ret": -25.85,
+      "dd": 56.68,
+      "wr": 32.89,
+      "tr": 1356
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 128,
+          "win_rate": 39.84,
+          "pf": 1.283,
+          "total_ret": 66.58,
+          "max_dd": 26.04,
+          "sharpe": 0.8,
+          "expectancy": 0.502
+        },
+        "flip": {
+          "trades": 324,
+          "win_rate": 31.79,
+          "pf": 1.005,
+          "total_ret": -18.06,
+          "max_dd": 50.26,
+          "sharpe": 0.02,
+          "expectancy": 0.006
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 115,
+          "win_rate": 35.65,
+          "pf": 0.958,
+          "total_ret": -31.42,
+          "max_dd": 59.75,
+          "sharpe": -0.14,
+          "expectancy": -0.126
+        },
+        "flip": {
+          "trades": 344,
+          "win_rate": 32.27,
+          "pf": 0.975,
+          "total_ret": -50.32,
+          "max_dd": 63.87,
+          "sharpe": -0.1,
+          "expectancy": -0.047
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 116,
+          "win_rate": 35.34,
+          "pf": 1.104,
+          "total_ret": 4.88,
+          "max_dd": 61.6,
+          "sharpe": 0.3,
+          "expectancy": 0.348
+        },
+        "flip": {
+          "trades": 362,
+          "win_rate": 33.15,
+          "pf": 0.965,
+          "total_ret": -57.53,
+          "max_dd": 80.81,
+          "sharpe": -0.14,
+          "expectancy": -0.07
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 101,
+          "win_rate": 39.6,
+          "pf": 1.307,
+          "total_ret": 64.32,
+          "max_dd": 29.67,
+          "sharpe": 0.73,
+          "expectancy": 0.651
+        },
+        "flip": {
+          "trades": 326,
+          "win_rate": 34.36,
+          "pf": 1.112,
+          "total_ret": 22.51,
+          "max_dd": 31.77,
+          "sharpe": 0.4,
+          "expectancy": 0.135
+        }
+      }
+    }
+  },
+  {
+    "id": "L2_Efficiency_Fusion__SlopeFlip",
+    "line_id": "L2_Efficiency_Fusion",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.869,
+      "ret": -67.07,
+      "dd": 77.27,
+      "wr": 32.58,
+      "tr": 612
+    },
+    "oos_rr": {
+      "pf": 1.046,
+      "ret": -2.96,
+      "dd": 52.61,
+      "wr": 34.07,
+      "tr": 436
+    },
+    "is_fl": {
+      "pf": 1.254,
+      "ret": 162.99,
+      "dd": 79.57,
+      "wr": 29.89,
+      "tr": 1982
+    },
+    "oos_fl": {
+      "pf": 1.076,
+      "ret": -0.5,
+      "dd": 55.59,
+      "wr": 31.96,
+      "tr": 1356
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 109,
+          "win_rate": 35.78,
+          "pf": 1.112,
+          "total_ret": 12.63,
+          "max_dd": 43.35,
+          "sharpe": 0.31,
+          "expectancy": 0.207
+        },
+        "flip": {
+          "trades": 312,
+          "win_rate": 32.69,
+          "pf": 1.149,
+          "total_ret": 33.91,
+          "max_dd": 39.19,
+          "sharpe": 0.48,
+          "expectancy": 0.164
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 101,
+          "win_rate": 38.61,
+          "pf": 1.159,
+          "total_ret": 25.98,
+          "max_dd": 37.29,
+          "sharpe": 0.43,
+          "expectancy": 0.423
+        },
+        "flip": {
+          "trades": 342,
+          "win_rate": 31.58,
+          "pf": 1.033,
+          "total_ret": -28.16,
+          "max_dd": 64.61,
+          "sharpe": 0.11,
+          "expectancy": 0.055
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 114,
+          "win_rate": 33.33,
+          "pf": 1.069,
+          "total_ret": -8.12,
+          "max_dd": 69.67,
+          "sharpe": 0.2,
+          "expectancy": 0.229
+        },
+        "flip": {
+          "trades": 342,
+          "win_rate": 32.75,
+          "pf": 1.088,
+          "total_ret": 0.07,
+          "max_dd": 70.24,
+          "sharpe": 0.32,
+          "expectancy": 0.16
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 112,
+          "win_rate": 28.57,
+          "pf": 0.844,
+          "total_ret": -42.33,
+          "max_dd": 60.12,
+          "sharpe": -0.5,
+          "expectancy": -0.367
+        },
+        "flip": {
+          "trades": 360,
+          "win_rate": 30.83,
+          "pf": 1.033,
+          "total_ret": -7.82,
+          "max_dd": 48.34,
+          "sharpe": 0.13,
+          "expectancy": 0.038
+        }
+      }
+    }
+  },
+  {
+    "id": "L3_Kalman_TriSensor__SlopeFlip",
+    "line_id": "L3_Kalman_TriSensor",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.854,
+      "ret": -76.93,
+      "dd": 83.55,
+      "wr": 32.6,
+      "tr": 697
+    },
+    "oos_rr": {
+      "pf": 1.009,
+      "ret": -14.11,
+      "dd": 52.15,
+      "wr": 33.13,
+      "tr": 468
+    },
+    "is_fl": {
+      "pf": 1.03,
+      "ret": -52.61,
+      "dd": 87.02,
+      "wr": 30.68,
+      "tr": 2561
+    },
+    "oos_fl": {
+      "pf": 1.069,
+      "ret": -0.04,
+      "dd": 57.71,
+      "wr": 33.62,
+      "tr": 1699
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 125,
+          "win_rate": 33.6,
+          "pf": 1.073,
+          "total_ret": 5.07,
+          "max_dd": 39.28,
+          "sharpe": 0.22,
+          "expectancy": 0.137
+        },
+        "flip": {
+          "trades": 404,
+          "win_rate": 31.68,
+          "pf": 1.054,
+          "total_ret": -1.31,
+          "max_dd": 47.55,
+          "sharpe": 0.2,
+          "expectancy": 0.056
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 112,
+          "win_rate": 33.93,
+          "pf": 0.894,
+          "total_ret": -44.47,
+          "max_dd": 54.61,
+          "sharpe": -0.35,
+          "expectancy": -0.326
+        },
+        "flip": {
+          "trades": 423,
+          "win_rate": 32.15,
+          "pf": 1.048,
+          "total_ret": -17.93,
+          "max_dd": 68.41,
+          "sharpe": 0.19,
+          "expectancy": 0.074
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 113,
+          "win_rate": 33.63,
+          "pf": 1.12,
+          "total_ret": 8.57,
+          "max_dd": 59.9,
+          "sharpe": 0.33,
+          "expectancy": 0.403
+        },
+        "flip": {
+          "trades": 430,
+          "win_rate": 35.35,
+          "pf": 1.041,
+          "total_ret": -25.36,
+          "max_dd": 74.99,
+          "sharpe": 0.17,
+          "expectancy": 0.07
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 118,
+          "win_rate": 31.36,
+          "pf": 0.95,
+          "total_ret": -25.63,
+          "max_dd": 54.81,
+          "sharpe": -0.15,
+          "expectancy": -0.115
+        },
+        "flip": {
+          "trades": 442,
+          "win_rate": 35.29,
+          "pf": 1.134,
+          "total_ret": 44.42,
+          "max_dd": 39.88,
+          "sharpe": 0.56,
+          "expectancy": 0.133
+        }
+      }
+    }
+  },
+  {
+    "id": "L6_Entropy_Damped__SlopeFlip",
+    "line_id": "L6_Entropy_Damped",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.973,
+      "ret": -39.56,
+      "dd": 70.39,
+      "wr": 36.46,
+      "tr": 550
+    },
+    "oos_rr": {
+      "pf": 1.03,
+      "ret": -7.23,
+      "dd": 50.0,
+      "wr": 34.71,
+      "tr": 400
+    },
+    "is_fl": {
+      "pf": 1.355,
+      "ret": 651.2,
+      "dd": 71.06,
+      "wr": 30.71,
+      "tr": 1510
+    },
+    "oos_fl": {
+      "pf": 0.996,
+      "ret": -27.68,
+      "dd": 64.35,
+      "wr": 29.52,
+      "tr": 1104
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 97,
+          "win_rate": 38.14,
+          "pf": 1.179,
+          "total_ret": 23.9,
+          "max_dd": 31.07,
+          "sharpe": 0.46,
+          "expectancy": 0.307
+        },
+        "flip": {
+          "trades": 236,
+          "win_rate": 32.2,
+          "pf": 1.126,
+          "total_ret": 15.84,
+          "max_dd": 47.38,
+          "sharpe": 0.34,
+          "expectancy": 0.154
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 101,
+          "win_rate": 32.67,
+          "pf": 0.856,
+          "total_ret": -43.25,
+          "max_dd": 54.05,
+          "sharpe": -0.47,
+          "expectancy": -0.406
+        },
+        "flip": {
+          "trades": 276,
+          "win_rate": 26.81,
+          "pf": 0.955,
+          "total_ret": -52.14,
+          "max_dd": 68.8,
+          "sharpe": -0.15,
+          "expectancy": -0.087
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 108,
+          "win_rate": 36.11,
+          "pf": 1.108,
+          "total_ret": 7.31,
+          "max_dd": 64.0,
+          "sharpe": 0.3,
+          "expectancy": 0.347
+        },
+        "flip": {
+          "trades": 286,
+          "win_rate": 28.67,
+          "pf": 1.072,
+          "total_ret": -14.98,
+          "max_dd": 76.26,
+          "sharpe": 0.23,
+          "expectancy": 0.141
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 94,
+          "win_rate": 31.91,
+          "pf": 0.975,
+          "total_ret": -16.87,
+          "max_dd": 50.89,
+          "sharpe": -0.07,
+          "expectancy": -0.057
+        },
+        "flip": {
+          "trades": 306,
+          "win_rate": 30.39,
+          "pf": 0.83,
+          "total_ret": -59.45,
+          "max_dd": 64.96,
+          "sharpe": -0.69,
+          "expectancy": -0.228
+        }
+      }
+    }
+  },
+  {
+    "id": "L5_Regime_Ratchet__SlopeFlip",
+    "line_id": "L5_Regime_Ratchet",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.944,
+      "ret": -30.14,
+      "dd": 70.0,
+      "wr": 34.75,
+      "tr": 576
+    },
+    "oos_rr": {
+      "pf": 0.997,
+      "ret": -14.45,
+      "dd": 56.66,
+      "wr": 33.92,
+      "tr": 418
+    },
+    "is_fl": {
+      "pf": 1.236,
+      "ret": 294.1,
+      "dd": 79.55,
+      "wr": 30.54,
+      "tr": 1742
+    },
+    "oos_fl": {
+      "pf": 1.012,
+      "ret": -25.63,
+      "dd": 65.79,
+      "wr": 31.29,
+      "tr": 1254
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 110,
+          "win_rate": 35.45,
+          "pf": 1.07,
+          "total_ret": 4.42,
+          "max_dd": 52.5,
+          "sharpe": 0.2,
+          "expectancy": 0.127
+        },
+        "flip": {
+          "trades": 282,
+          "win_rate": 33.33,
+          "pf": 1.009,
+          "total_ret": -18.56,
+          "max_dd": 67.1,
+          "sharpe": 0.03,
+          "expectancy": 0.011
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 102,
+          "win_rate": 33.33,
+          "pf": 0.866,
+          "total_ret": -42.54,
+          "max_dd": 57.47,
+          "sharpe": -0.43,
+          "expectancy": -0.382
+        },
+        "flip": {
+          "trades": 304,
+          "win_rate": 28.95,
+          "pf": 1.011,
+          "total_ret": -36.9,
+          "max_dd": 68.06,
+          "sharpe": 0.04,
+          "expectancy": 0.02
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 112,
+          "win_rate": 33.93,
+          "pf": 1.088,
+          "total_ret": -0.79,
+          "max_dd": 68.13,
+          "sharpe": 0.25,
+          "expectancy": 0.285
+        },
+        "flip": {
+          "trades": 332,
+          "win_rate": 31.33,
+          "pf": 1.072,
+          "total_ret": -15.33,
+          "max_dd": 77.81,
+          "sharpe": 0.25,
+          "expectancy": 0.136
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 94,
+          "win_rate": 32.98,
+          "pf": 0.965,
+          "total_ret": -18.9,
+          "max_dd": 48.55,
+          "sharpe": -0.1,
+          "expectancy": -0.084
+        },
+        "flip": {
+          "trades": 336,
+          "win_rate": 31.55,
+          "pf": 0.957,
+          "total_ret": -31.75,
+          "max_dd": 50.18,
+          "sharpe": -0.16,
+          "expectancy": -0.051
+        }
+      }
+    }
+  },
+  {
+    "id": "L5_Regime_Ratchet__PriceVsLine",
+    "line_id": "L5_Regime_Ratchet",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.913,
+      "ret": -42.33,
+      "dd": 73.69,
+      "wr": 33.58,
+      "tr": 589
+    },
+    "oos_rr": {
+      "pf": 0.974,
+      "ret": -20.15,
+      "dd": 55.34,
+      "wr": 33.28,
+      "tr": 436
+    },
+    "is_fl": {
+      "pf": 1.262,
+      "ret": 459.29,
+      "dd": 70.89,
+      "wr": 28.63,
+      "tr": 2245
+    },
+    "oos_fl": {
+      "pf": 0.97,
+      "ret": -39.07,
+      "dd": 64.88,
+      "wr": 26.65,
+      "tr": 1696
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 107,
+          "win_rate": 36.45,
+          "pf": 1.149,
+          "total_ret": 20.35,
+          "max_dd": 41.82,
+          "sharpe": 0.41,
+          "expectancy": 0.264
+        },
+        "flip": {
+          "trades": 366,
+          "win_rate": 27.6,
+          "pf": 1.057,
+          "total_ret": -3.45,
+          "max_dd": 55.33,
+          "sharpe": 0.18,
+          "expectancy": 0.058
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 102,
+          "win_rate": 33.33,
+          "pf": 0.884,
+          "total_ret": -40.97,
+          "max_dd": 53.53,
+          "sharpe": -0.37,
+          "expectancy": -0.34
+        },
+        "flip": {
+          "trades": 410,
+          "win_rate": 25.12,
+          "pf": 0.994,
+          "total_ret": -39.92,
+          "max_dd": 61.99,
+          "sharpe": -0.02,
+          "expectancy": -0.008
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 117,
+          "win_rate": 33.33,
+          "pf": 1.043,
+          "total_ret": -15.26,
+          "max_dd": 67.17,
+          "sharpe": 0.13,
+          "expectancy": 0.14
+        },
+        "flip": {
+          "trades": 454,
+          "win_rate": 25.99,
+          "pf": 0.898,
+          "total_ret": -72.21,
+          "max_dd": 83.58,
+          "sharpe": -0.46,
+          "expectancy": -0.167
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 110,
+          "win_rate": 30.0,
+          "pf": 0.822,
+          "total_ret": -44.72,
+          "max_dd": 58.85,
+          "sharpe": -0.58,
+          "expectancy": -0.421
+        },
+        "flip": {
+          "trades": 466,
+          "win_rate": 27.9,
+          "pf": 0.932,
+          "total_ret": -40.72,
+          "max_dd": 58.63,
+          "sharpe": -0.29,
+          "expectancy": -0.066
+        }
+      }
+    }
+  },
+  {
+    "id": "L1_Consensus_Gravity__SlopeFlip",
+    "line_id": "L1_Consensus_Gravity",
+    "mode": "SlopeFlip",
+    "is_rr": {
+      "pf": 0.953,
+      "ret": -42.22,
+      "dd": 71.38,
+      "wr": 35.93,
+      "tr": 515
+    },
+    "oos_rr": {
+      "pf": 0.95,
+      "ret": -23.96,
+      "dd": 49.26,
+      "wr": 33.96,
+      "tr": 392
+    },
+    "is_fl": {
+      "pf": 1.445,
+      "ret": 1068.64,
+      "dd": 67.16,
+      "wr": 29.42,
+      "tr": 1488
+    },
+    "oos_fl": {
+      "pf": 0.985,
+      "ret": -32.85,
+      "dd": 61.59,
+      "wr": 27.99,
+      "tr": 1120
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 95,
+          "win_rate": 36.84,
+          "pf": 1.01,
+          "total_ret": -5.84,
+          "max_dd": 32.07,
+          "sharpe": 0.03,
+          "expectancy": 0.018
+        },
+        "flip": {
+          "trades": 244,
+          "win_rate": 31.97,
+          "pf": 1.017,
+          "total_ret": -14.01,
+          "max_dd": 57.34,
+          "sharpe": 0.05,
+          "expectancy": 0.021
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 99,
+          "win_rate": 30.3,
+          "pf": 0.772,
+          "total_ret": -54.61,
+          "max_dd": 60.74,
+          "sharpe": -0.77,
+          "expectancy": -0.651
+        },
+        "flip": {
+          "trades": 278,
+          "win_rate": 25.18,
+          "pf": 0.993,
+          "total_ret": -37.29,
+          "max_dd": 62.47,
+          "sharpe": -0.02,
+          "expectancy": -0.013
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 111,
+          "win_rate": 34.23,
+          "pf": 0.959,
+          "total_ret": -34.8,
+          "max_dd": 68.4,
+          "sharpe": -0.13,
+          "expectancy": -0.134
+        },
+        "flip": {
+          "trades": 294,
+          "win_rate": 26.19,
+          "pf": 1.005,
+          "total_ret": -42.39,
+          "max_dd": 80.14,
+          "sharpe": 0.02,
+          "expectancy": 0.009
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 87,
+          "win_rate": 34.48,
+          "pf": 1.06,
+          "total_ret": -0.6,
+          "max_dd": 35.83,
+          "sharpe": 0.15,
+          "expectancy": 0.131
+        },
+        "flip": {
+          "trades": 304,
+          "win_rate": 28.62,
+          "pf": 0.927,
+          "total_ret": -37.73,
+          "max_dd": 46.4,
+          "sharpe": -0.27,
+          "expectancy": -0.089
+        }
+      }
+    }
+  },
+  {
+    "id": "L2_Efficiency_Fusion__PriceVsLine",
+    "line_id": "L2_Efficiency_Fusion",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.758,
+      "ret": -86.61,
+      "dd": 90.27,
+      "wr": 28.94,
+      "tr": 674
+    },
+    "oos_rr": {
+      "pf": 0.94,
+      "ret": -24.91,
+      "dd": 57.43,
+      "wr": 31.63,
+      "tr": 482
+    },
+    "is_fl": {
+      "pf": 1.089,
+      "ret": -32.45,
+      "dd": 81.21,
+      "wr": 28.65,
+      "tr": 2925
+    },
+    "oos_fl": {
+      "pf": 0.978,
+      "ret": -38.43,
+      "dd": 63.53,
+      "wr": 28.76,
+      "tr": 2063
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 132,
+          "win_rate": 31.06,
+          "pf": 0.876,
+          "total_ret": -36.2,
+          "max_dd": 52.37,
+          "sharpe": -0.43,
+          "expectancy": -0.25
+        },
+        "flip": {
+          "trades": 484,
+          "win_rate": 27.89,
+          "pf": 0.934,
+          "total_ret": -42.2,
+          "max_dd": 65.9,
+          "sharpe": -0.29,
+          "expectancy": -0.065
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 115,
+          "win_rate": 33.91,
+          "pf": 0.939,
+          "total_ret": -36.13,
+          "max_dd": 55.42,
+          "sharpe": -0.2,
+          "expectancy": -0.185
+        },
+        "flip": {
+          "trades": 501,
+          "win_rate": 30.14,
+          "pf": 1.028,
+          "total_ret": -26.47,
+          "max_dd": 62.11,
+          "sharpe": 0.11,
+          "expectancy": 0.037
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 113,
+          "win_rate": 34.51,
+          "pf": 1.169,
+          "total_ret": 28.75,
+          "max_dd": 52.1,
+          "sharpe": 0.45,
+          "expectancy": 0.553
+        },
+        "flip": {
+          "trades": 532,
+          "win_rate": 29.89,
+          "pf": 0.971,
+          "total_ret": -55.47,
+          "max_dd": 75.41,
+          "sharpe": -0.14,
+          "expectancy": -0.045
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 122,
+          "win_rate": 27.05,
+          "pf": 0.776,
+          "total_ret": -56.08,
+          "max_dd": 69.82,
+          "sharpe": -0.78,
+          "expectancy": -0.55
+        },
+        "flip": {
+          "trades": 546,
+          "win_rate": 27.11,
+          "pf": 0.978,
+          "total_ret": -29.59,
+          "max_dd": 50.7,
+          "sharpe": -0.1,
+          "expectancy": -0.02
+        }
+      }
+    }
+  },
+  {
+    "id": "L6_Entropy_Damped__PriceVsLine",
+    "line_id": "L6_Entropy_Damped",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.916,
+      "ret": -41.73,
+      "dd": 76.64,
+      "wr": 33.1,
+      "tr": 585
+    },
+    "oos_rr": {
+      "pf": 0.905,
+      "ret": -34.58,
+      "dd": 60.59,
+      "wr": 31.64,
+      "tr": 439
+    },
+    "is_fl": {
+      "pf": 1.309,
+      "ret": 646.9,
+      "dd": 67.89,
+      "wr": 28.84,
+      "tr": 2237
+    },
+    "oos_fl": {
+      "pf": 0.996,
+      "ret": -31.07,
+      "dd": 60.58,
+      "wr": 27.23,
+      "tr": 1694
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 109,
+          "win_rate": 33.94,
+          "pf": 1.015,
+          "total_ret": -6.23,
+          "max_dd": 45.48,
+          "sharpe": 0.05,
+          "expectancy": 0.029
+        },
+        "flip": {
+          "trades": 378,
+          "win_rate": 28.31,
+          "pf": 1.04,
+          "total_ret": -8.19,
+          "max_dd": 56.28,
+          "sharpe": 0.13,
+          "expectancy": 0.039
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 103,
+          "win_rate": 31.07,
+          "pf": 0.793,
+          "total_ret": -55.6,
+          "max_dd": 64.06,
+          "sharpe": -0.7,
+          "expectancy": -0.62
+        },
+        "flip": {
+          "trades": 408,
+          "win_rate": 26.23,
+          "pf": 0.997,
+          "total_ret": -37.1,
+          "max_dd": 59.27,
+          "sharpe": -0.01,
+          "expectancy": -0.004
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 118,
+          "win_rate": 32.2,
+          "pf": 0.98,
+          "total_ret": -33.17,
+          "max_dd": 71.7,
+          "sharpe": -0.06,
+          "expectancy": -0.066
+        },
+        "flip": {
+          "trades": 452,
+          "win_rate": 26.77,
+          "pf": 0.974,
+          "total_ret": -50.79,
+          "max_dd": 72.36,
+          "sharpe": -0.11,
+          "expectancy": -0.04
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 109,
+          "win_rate": 29.36,
+          "pf": 0.831,
+          "total_ret": -43.32,
+          "max_dd": 61.12,
+          "sharpe": -0.54,
+          "expectancy": -0.401
+        },
+        "flip": {
+          "trades": 456,
+          "win_rate": 27.63,
+          "pf": 0.973,
+          "total_ret": -28.18,
+          "max_dd": 54.42,
+          "sharpe": -0.11,
+          "expectancy": -0.026
+        }
+      }
+    }
+  },
+  {
+    "id": "L3_Kalman_TriSensor__PriceVsLine",
+    "line_id": "L3_Kalman_TriSensor",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.83,
+      "ret": -81.45,
+      "dd": 84.43,
+      "wr": 31.12,
+      "tr": 717
+    },
+    "oos_rr": {
+      "pf": 0.912,
+      "ret": -34.38,
+      "dd": 56.73,
+      "wr": 31.12,
+      "tr": 479
+    },
+    "is_fl": {
+      "pf": 1.014,
+      "ret": -54.8,
+      "dd": 86.47,
+      "wr": 29.62,
+      "tr": 3500
+    },
+    "oos_fl": {
+      "pf": 0.937,
+      "ret": -53.82,
+      "dd": 71.52,
+      "wr": 29.67,
+      "tr": 2410
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 136,
+          "win_rate": 36.03,
+          "pf": 1.097,
+          "total_ret": 11.98,
+          "max_dd": 28.82,
+          "sharpe": 0.3,
+          "expectancy": 0.182
+        },
+        "flip": {
+          "trades": 570,
+          "win_rate": 29.47,
+          "pf": 0.95,
+          "total_ret": -38.98,
+          "max_dd": 66.59,
+          "sharpe": -0.22,
+          "expectancy": -0.044
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 124,
+          "win_rate": 32.26,
+          "pf": 0.853,
+          "total_ret": -55.93,
+          "max_dd": 63.43,
+          "sharpe": -0.52,
+          "expectancy": -0.462
+        },
+        "flip": {
+          "trades": 585,
+          "win_rate": 29.74,
+          "pf": 0.953,
+          "total_ret": -56.05,
+          "max_dd": 76.1,
+          "sharpe": -0.23,
+          "expectancy": -0.06
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 100,
+          "win_rate": 31.0,
+          "pf": 1.008,
+          "total_ret": -26.72,
+          "max_dd": 61.58,
+          "sharpe": 0.02,
+          "expectancy": 0.03
+        },
+        "flip": {
+          "trades": 618,
+          "win_rate": 30.42,
+          "pf": 0.944,
+          "total_ret": -66.55,
+          "max_dd": 75.49,
+          "sharpe": -0.29,
+          "expectancy": -0.081
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 119,
+          "win_rate": 25.21,
+          "pf": 0.692,
+          "total_ret": -66.83,
+          "max_dd": 73.08,
+          "sharpe": -1.11,
+          "expectancy": -0.8
+        },
+        "flip": {
+          "trades": 637,
+          "win_rate": 29.04,
+          "pf": 0.9,
+          "total_ret": -53.71,
+          "max_dd": 67.89,
+          "sharpe": -0.56,
+          "expectancy": -0.089
+        }
+      }
+    }
+  },
+  {
+    "id": "L4_Median_Spring__PriceVsLine",
+    "line_id": "L4_Median_Spring",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.842,
+      "ret": -79.72,
+      "dd": 84.09,
+      "wr": 31.48,
+      "tr": 722
+    },
+    "oos_rr": {
+      "pf": 0.892,
+      "ret": -41.42,
+      "dd": 62.58,
+      "wr": 30.43,
+      "tr": 505
+    },
+    "is_fl": {
+      "pf": 1.032,
+      "ret": -33.48,
+      "dd": 82.59,
+      "wr": 29.89,
+      "tr": 3079
+    },
+    "oos_fl": {
+      "pf": 0.917,
+      "ret": -58.79,
+      "dd": 73.68,
+      "wr": 29.31,
+      "tr": 2222
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 147,
+          "win_rate": 35.37,
+          "pf": 1.069,
+          "total_ret": 4.59,
+          "max_dd": 43.73,
+          "sharpe": 0.23,
+          "expectancy": 0.132
+        },
+        "flip": {
+          "trades": 538,
+          "win_rate": 30.3,
+          "pf": 0.891,
+          "total_ret": -54.91,
+          "max_dd": 68.39,
+          "sharpe": -0.56,
+          "expectancy": -0.108
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 119,
+          "win_rate": 29.41,
+          "pf": 0.803,
+          "total_ret": -63.23,
+          "max_dd": 66.37,
+          "sharpe": -0.68,
+          "expectancy": -0.633
+        },
+        "flip": {
+          "trades": 557,
+          "win_rate": 28.55,
+          "pf": 0.889,
+          "total_ret": -74.27,
+          "max_dd": 79.05,
+          "sharpe": -0.58,
+          "expectancy": -0.16
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 116,
+          "win_rate": 29.31,
+          "pf": 0.923,
+          "total_ret": -49.68,
+          "max_dd": 72.28,
+          "sharpe": -0.23,
+          "expectancy": -0.275
+        },
+        "flip": {
+          "trades": 566,
+          "win_rate": 30.04,
+          "pf": 0.925,
+          "total_ret": -72.4,
+          "max_dd": 82.59,
+          "sharpe": -0.39,
+          "expectancy": -0.121
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 123,
+          "win_rate": 27.64,
+          "pf": 0.773,
+          "total_ret": -57.38,
+          "max_dd": 67.92,
+          "sharpe": -0.79,
+          "expectancy": -0.565
+        },
+        "flip": {
+          "trades": 561,
+          "win_rate": 28.34,
+          "pf": 0.965,
+          "total_ret": -33.57,
+          "max_dd": 64.69,
+          "sharpe": -0.18,
+          "expectancy": -0.033
+        }
+      }
+    }
+  },
+  {
+    "id": "L1_Consensus_Gravity__PriceVsLine",
+    "line_id": "L1_Consensus_Gravity",
+    "mode": "PriceVsLine",
+    "is_rr": {
+      "pf": 0.967,
+      "ret": -33.82,
+      "dd": 71.03,
+      "wr": 34.93,
+      "tr": 543
+    },
+    "oos_rr": {
+      "pf": 0.84,
+      "ret": -43.8,
+      "dd": 58.78,
+      "wr": 31.81,
+      "tr": 419
+    },
+    "is_fl": {
+      "pf": 1.381,
+      "ret": 474.26,
+      "dd": 64.45,
+      "wr": 27.35,
+      "tr": 2086
+    },
+    "oos_fl": {
+      "pf": 0.956,
+      "ret": -41.65,
+      "dd": 63.03,
+      "wr": 26.36,
+      "tr": 1588
+    },
+    "per_asset": {
+      "BTCUSDT": {
+        "rr": {
+          "trades": 97,
+          "win_rate": 36.08,
+          "pf": 1.022,
+          "total_ret": -3.95,
+          "max_dd": 31.93,
+          "sharpe": 0.06,
+          "expectancy": 0.04
+        },
+        "flip": {
+          "trades": 338,
+          "win_rate": 27.81,
+          "pf": 1.023,
+          "total_ret": -12.21,
+          "max_dd": 51.01,
+          "sharpe": 0.07,
+          "expectancy": 0.023
+        }
+      },
+      "ETHUSDT": {
+        "rr": {
+          "trades": 102,
+          "win_rate": 27.45,
+          "pf": 0.633,
+          "total_ret": -74.06,
+          "max_dd": 78.59,
+          "sharpe": -1.39,
+          "expectancy": -1.169
+        },
+        "flip": {
+          "trades": 390,
+          "win_rate": 24.62,
+          "pf": 0.929,
+          "total_ret": -54.45,
+          "max_dd": 61.07,
+          "sharpe": -0.26,
+          "expectancy": -0.099
+        }
+      },
+      "SOLUSDT": {
+        "rr": {
+          "trades": 121,
+          "win_rate": 31.4,
+          "pf": 0.794,
+          "total_ret": -69.73,
+          "max_dd": 75.99,
+          "sharpe": -0.75,
+          "expectancy": -0.742
+        },
+        "flip": {
+          "trades": 422,
+          "win_rate": 25.83,
+          "pf": 0.91,
+          "total_ret": -69.17,
+          "max_dd": 82.98,
+          "sharpe": -0.37,
+          "expectancy": -0.15
+        }
+      },
+      "BNBUSDT": {
+        "rr": {
+          "trades": 99,
+          "win_rate": 32.32,
+          "pf": 0.912,
+          "total_ret": -27.48,
+          "max_dd": 48.61,
+          "sharpe": -0.26,
+          "expectancy": -0.203
+        },
+        "flip": {
+          "trades": 438,
+          "win_rate": 27.17,
+          "pf": 0.961,
+          "total_ret": -30.78,
+          "max_dd": 57.06,
+          "sharpe": -0.15,
+          "expectancy": -0.037
+        }
+      }
+    }
+  }
+]

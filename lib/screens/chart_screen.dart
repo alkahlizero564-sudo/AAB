@@ -716,6 +716,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.nx = !layers.nx,
     ),
     (
+      name: 'W',
+      emoji: '〰️',
+      desc: 'خطان متحركان (أخضر سريع وأحمر بطيء) من HH وFR وEPRO؛ تقاطع الأخضر فوق الأحمر شراء وتحته بيع.',
+      health: null,
+      on: layers.w,
+      toggle: () => layers.w = !layers.w,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
@@ -1189,6 +1197,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'WE',
                 'SS',
                 'NX',
+                'W',
                 'GF',
                 'AOR',
                 'AM',

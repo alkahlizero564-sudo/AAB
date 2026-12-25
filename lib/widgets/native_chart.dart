@@ -13,6 +13,7 @@ import '../analysis/fr_indicator.dart';
 import '../analysis/we_indicator.dart';
 import '../analysis/ss_indicator.dart';
 import '../analysis/nx_indicator.dart';
+import '../analysis/w_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -77,6 +78,7 @@ class ChartLayers {
   bool we = false; // WE: خط متحرك يتغير لونه بين الصعود والهبوط
   bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
   bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
+  bool w = false; // W: خطان متحركان (أخضر وأحمر) من HH وFR وEPRO
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -151,6 +153,7 @@ class ChartLayers {
     'we': we,
     'ss': ss,
     'nx': nx,
+    'w': w,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -219,6 +222,7 @@ class ChartLayers {
     we = b('we', we);
     ss = b('ss', ss);
     nx = b('nx', nx);
+    w = b('w', w);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -275,6 +279,7 @@ class ChartLayers {
     bool? we,
     bool? ss,
     bool? nx,
+    bool? w,
     bool? hh,
     bool? gf,
     bool? po,
@@ -327,6 +332,7 @@ class ChartLayers {
     ..we = we ?? this.we
     ..ss = ss ?? this.ss
     ..nx = nx ?? this.nx
+    ..w = w ?? this.w
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1190,6 +1196,7 @@ class _Painter extends CustomPainter {
     final weResult = L.we ? buildWe(c) : null;
     final ssResult = L.ss ? buildSs(c) : null;
     final nxResult = L.nx ? buildNx(c) : null;
+    final wResult = L.w ? buildW(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -4913,6 +4920,88 @@ class _Painter extends CustomPainter {
           isUp ? 'NX ▲' : 'NX ▼',
           Offset(math.max(2.0, w - 42), yOf(lastNx) - 14),
           color: isUp ? _up : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
+
+    // W: خطان متحركان (أخضر سريع وأحمر بطيء) من HH وFR وEPRO مع علامات التقاطع.
+    if (L.w && wResult != null && wResult.fastLine.isNotEmpty) {
+      final fast = wResult.fastLine;
+      final slow = wResult.slowLine;
+      final signals = wResult.signals;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+
+      final cloudPaint = Paint()..style = PaintingStyle.fill;
+      final slowPaint = Paint()
+        ..color = _down.withValues(alpha: 0.92)
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.0;
+      final fastPaint = Paint()
+        ..color = _up
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.6;
+      final dotFill = Paint()..style = PaintingStyle.fill;
+      final dotRing = Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+
+      for (
+        var i = math.max(i0 + 1, 1).toInt();
+        i <= i1 && i < fast.length && i < slow.length;
+        i++
+      ) {
+        if (!fast[i - 1].isFinite ||
+            !fast[i].isFinite ||
+            !slow[i - 1].isFinite ||
+            !slow[i].isFinite) {
+          continue;
+        }
+        final x0 = xOf((i - 1).toDouble());
+        final x1 = xOf(i.toDouble());
+        final f0 = Offset(x0, yOf(fast[i - 1]));
+        final f1 = Offset(x1, yOf(fast[i]));
+        final s0 = Offset(x0, yOf(slow[i - 1]));
+        final s1 = Offset(x1, yOf(slow[i]));
+
+        cloudPaint.color = (fast[i] >= slow[i] ? _up : _down).withValues(alpha: 0.11);
+        final poly = Path()
+          ..moveTo(f0.dx, f0.dy)
+          ..lineTo(f1.dx, f1.dy)
+          ..lineTo(s1.dx, s1.dy)
+          ..lineTo(s0.dx, s0.dy)
+          ..close();
+        canvas.drawPath(poly, cloudPaint);
+        canvas.drawLine(s0, s1, slowPaint);
+        canvas.drawLine(f0, f1, fastPaint);
+      }
+
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < signals.length && i < fast.length;
+        i++
+      ) {
+        final sig = signals[i];
+        if (sig == 0 || !fast[i].isFinite) continue;
+        final center = Offset(xOf(i.toDouble()), yOf(fast[i]));
+        dotFill.color = sig > 0 ? _up : _down;
+        canvas.drawCircle(center, 4.5, dotFill);
+        canvas.drawCircle(center, 4.5, dotRing);
+      }
+
+      canvas.restore();
+
+      final lastFast = fast.last;
+      if (lastFast.isFinite && inY(lastFast)) {
+        _txt(
+          canvas,
+          'W',
+          Offset(math.max(2.0, w - 30), yOf(lastFast) - 14),
+          color: (slow.last.isFinite && lastFast >= slow.last) ? _up : _down,
           size: 9.5,
           bold: true,
         );
