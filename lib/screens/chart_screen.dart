@@ -700,14 +700,6 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.we = !layers.we,
     ),
     (
-      name: 'WP',
-      emoji: '✨',
-      desc: 'خط جاذبية انسيابي متوهج حسب قوة الانحياز؛ السعر فوق الخط أخضر (شراء) وتحته أحمر (بيع) مع هامش ارتداد يقلّل التقاطعات الكاذبة.',
-      health: null,
-      on: layers.wp,
-      toggle: () => layers.wp = !layers.wp,
-    ),
-    (
       name: 'SS',
       emoji: '🔺',
       desc: 'مؤشر إشارات بيع وشراء نظيفة بدون خطوط أو زحمة؛ يدمج إنتروبيا شانون مع قناة Hull وتأكيد تدفق فيشر لإظهار أسهم متوهجة متناوبة.',
@@ -1195,7 +1187,6 @@ class _ChartScreenState extends State<ChartScreen> {
                 'HH',
                 'FR',
                 'WE',
-                'WP',
                 'SS',
                 'NX',
                 'GF',

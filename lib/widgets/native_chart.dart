@@ -11,7 +11,6 @@ import '../analysis/d_indicator.dart';
 import '../analysis/epro_indicator.dart';
 import '../analysis/fr_indicator.dart';
 import '../analysis/we_indicator.dart';
-import '../analysis/wp_indicator.dart';
 import '../analysis/ss_indicator.dart';
 import '../analysis/nx_indicator.dart';
 import '../analysis/gf_indicator.dart';
@@ -76,7 +75,6 @@ class ChartLayers {
   bool epro = false; // EPRO: المتوسط المتكيف
   bool fr = false; // FR: خط واحد، أخضر فوق EPRO وأحمر تحته، بلا علامات
   bool we = false; // WE: خط متحرك يتغير لونه بين الصعود والهبوط
-  bool wp = false; // WP: خط جاذبية انسيابي متوهج؛ السعر فوقه شراء وتحته بيع
   bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
   bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
@@ -151,7 +149,6 @@ class ChartLayers {
     'epro': epro,
     'fr': fr,
     'we': we,
-    'wp': wp,
     'ss': ss,
     'nx': nx,
     'lo': lo,
@@ -220,7 +217,6 @@ class ChartLayers {
     epro = b('epro', epro);
     fr = b('fr', b('xpro', fr));
     we = b('we', we);
-    wp = b('wp', wp);
     ss = b('ss', ss);
     nx = b('nx', nx);
     lo = b('lo', lo);
@@ -277,7 +273,6 @@ class ChartLayers {
     bool? epro,
     bool? fr,
     bool? we,
-    bool? wp,
     bool? ss,
     bool? nx,
     bool? hh,
@@ -330,7 +325,6 @@ class ChartLayers {
     ..epro = epro ?? this.epro
     ..fr = fr ?? this.fr
     ..we = we ?? this.we
-    ..wp = wp ?? this.wp
     ..ss = ss ?? this.ss
     ..nx = nx ?? this.nx
     ..lo = lo ?? this.lo
@@ -1194,7 +1188,6 @@ class _Painter extends CustomPainter {
     final eproResult = (L.epro || L.fr) ? buildEpro(c) : null;
     final frResult = L.fr ? buildFr(c) : null;
     final weResult = L.we ? buildWe(c) : null;
-    final wpResult = L.wp ? buildWp(c) : null;
     final ssResult = L.ss ? buildSs(c) : null;
     final nxResult = L.nx ? buildNx(c) : null;
     GfSignal? latestVisibleGf;
@@ -4735,100 +4728,6 @@ class _Painter extends CustomPainter {
           'WE $signStr',
           Offset(math.max(2.0, w - 54), yOf(lastWe) - 14),
           color: bullish.last ? _up : _down,
-          size: 9.5,
-          bold: true,
-        );
-      }
-    }
-
-    // WP: خط جاذبية انسيابي متوهج؛ أخضر عندما يكون السعر فوقه (شراء) وأحمر تحته (بيع).
-    if (L.wp && wpResult != null && wpResult.line.isNotEmpty) {
-      final values = wpResult.line;
-      final above = wpResult.above;
-      final strengths = wpResult.strength;
-      canvas.save();
-      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
-      final auraPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 9.0;
-      final haloPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 5.0;
-      final corePaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeCap = StrokeCap.round
-        ..strokeWidth = 2.6;
-      final ringFill = Paint()..color = Colors.white;
-      final ringStroke = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.8;
-
-      for (
-        var i = math.max(i0 + 1, 1).toInt();
-        i <= i1 && i < values.length && i < above.length && i < strengths.length;
-        i++
-      ) {
-        if (!values[i - 1].isFinite || !values[i].isFinite) continue;
-        final p0 = Offset(xOf((i - 1).toDouble()), yOf(values[i - 1]));
-        final p1 = Offset(xOf(i.toDouble()), yOf(values[i]));
-        final col = above[i] ? _up : _down;
-        final glow = 0.55 + 0.45 * strengths[i].clamp(0.0, 1.0);
-        auraPaint.color = col.withValues(alpha: 0.16 * glow);
-        haloPaint.color = col.withValues(alpha: 0.36 * glow);
-        corePaint.color = col.withValues(alpha: 0.72 + 0.28 * strengths[i].clamp(0.0, 1.0));
-        corePaint.strokeWidth = 2.2 + 0.6 * strengths[i].clamp(0.0, 1.0);
-        canvas.drawLine(p0, p1, auraPaint);
-        canvas.drawLine(p0, p1, haloPaint);
-        canvas.drawLine(p0, p1, corePaint);
-        if (above[i] != above[i - 1]) {
-          canvas.drawCircle(p1, 4.2, ringFill);
-          ringStroke.color = col;
-          canvas.drawCircle(p1, 4.2, ringStroke);
-        }
-      }
-
-      // أسهم إشارات الشراء/البيع المؤكدة عالية الاحتمال (signals).
-      final wpSignals = wpResult.signals;
-      final sigPaint = Paint()..style = PaintingStyle.fill;
-      for (
-        var i = math.max(i0, 0).toInt();
-        i <= i1 && i < wpSignals.length && i < c.length;
-        i++
-      ) {
-        final sig = wpSignals[i];
-        if (sig == 0) continue;
-        final cx = xOf(i.toDouble());
-        if (sig > 0) {
-          final py = yOf(c[i].low) + 12.0;
-          sigPaint.color = _up;
-          final path = Path()
-            ..moveTo(cx, py - 8.0)
-            ..lineTo(cx - 5.5, py + 2.0)
-            ..lineTo(cx + 5.5, py + 2.0)
-            ..close();
-          canvas.drawPath(path, sigPaint);
-        } else {
-          final py = yOf(c[i].high) - 12.0;
-          sigPaint.color = _down;
-          final path = Path()
-            ..moveTo(cx, py + 8.0)
-            ..lineTo(cx - 5.5, py - 2.0)
-            ..lineTo(cx + 5.5, py - 2.0)
-            ..close();
-          canvas.drawPath(path, sigPaint);
-        }
-      }
-      canvas.restore();
-
-      final lastWp = values.last;
-      if (lastWp.isFinite && inY(lastWp)) {
-        _txt(
-          canvas,
-          'WP',
-          Offset(math.max(2.0, w - 34), yOf(lastWp) - 14),
-          color: above.last ? _up : _down,
           size: 9.5,
           bold: true,
         );

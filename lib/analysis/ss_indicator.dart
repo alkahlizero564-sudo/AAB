@@ -73,12 +73,13 @@ SsResult buildSs(List<Candle> candles) {
   if (n < 60) return SsResult(signals: signals);
 
   const hmaLen = 21;
+  const slopeLb = 2;
   const entWin = 20;
   const entMax = 0.89;
   const atrBand = 0.25;
-  const maxExt = 2.50;
+  const maxExt = 2.00;
   const erLen = 14;
-  const fishMin = 0.25;
+  const fishMin = 0.35;
   const minGap = 8;
 
   final closes = [for (final c in candles) c.close];
@@ -87,8 +88,8 @@ SsResult buildSs(List<Candle> candles) {
   final atrV = atr(candles, 14);
   final volEma = _ssEma(volumes, 20);
 
-  // تدفق الكفاءة الكسرية بتحويل فيشر
-  final raw = List<double>.filled(n, 0.0);
+  // تدفق الكفاءة الكسرية بتحويل فيشر (بداية نظيفة بـ NaN وحماية للأصول بلا حجم تداول)
+  final raw = List<double>.filled(n, double.nan);
   for (var i = erLen + 1; i < n; i++) {
     final net = candles[i].close - candles[i - erLen].close;
     var tot = 0.0;
@@ -96,11 +97,10 @@ SsResult buildSs(List<Candle> candles) {
       tot += (candles[k].close - candles[k - 1].close).abs();
     }
     final erSigned = tot > 0 ? (net / tot) : 0.0;
-    final vr = (volEma[i].isFinite && volEma[i] > 0)
-        ? (candles[i].volume / volEma[i])
+    final scale = (volEma[i].isFinite && volEma[i] > 0)
+        ? (0.65 + 0.35 * _ssTanh(0.6 * (candles[i].volume / volEma[i])))
         : 1.0;
-    final volBoost = _ssTanh(0.6 * vr);
-    final x = (erSigned * (0.65 + 0.35 * volBoost)).clamp(-0.96, 0.96);
+    final x = (erSigned * scale).clamp(-0.96, 0.96);
     raw[i] = 0.5 * math.log((1.0 + x) / (1.0 - x));
   }
   final fish = _ssEma(raw, 4);
@@ -113,7 +113,7 @@ SsResult buildSs(List<Candle> candles) {
   for (var i = startI; i < n; i++) {
     final a = atrV[i];
     if (!hma[i].isFinite ||
-        !hma[i - 1].isFinite ||
+        !hma[i - slopeLb].isFinite ||
         !a.isFinite ||
         a <= 0 ||
         !fish[i].isFinite) {
@@ -155,7 +155,7 @@ SsResult buildSs(List<Candle> candles) {
     if (state <= 0 &&
         dist > atrBand * a &&
         dist < maxExt * a &&
-        hma[i] > hma[i - 1] &&
+        hma[i] > hma[i - slopeLb] &&
         fish[i] > fishMin) {
       state = 1;
       signals[i] = 1;
@@ -163,7 +163,7 @@ SsResult buildSs(List<Candle> candles) {
     } else if (state >= 0 &&
         -dist > atrBand * a &&
         -dist < maxExt * a &&
-        hma[i] < hma[i - 1] &&
+        hma[i] < hma[i - slopeLb] &&
         fish[i] < -fishMin) {
       state = -1;
       signals[i] = -1;

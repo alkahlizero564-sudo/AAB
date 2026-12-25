@@ -56,6 +56,15 @@ void main() {
       final restored = ChartLayers()..fromJson(layers.toJson());
       expect(restored.ss, isTrue);
     });
+
+    test('produces signals on zero-volume candles', () {
+      final zeroVolBars = [
+        for (final c in _candles(const Duration(hours: 4), count: 260))
+          Candle(c.time, c.open, c.high, c.low, c.close, 0.0),
+      ];
+      final ss = buildSs(zeroVolBars);
+      expect(ss.signals.where((v) => v != 0), isNotEmpty);
+    });
   });
 }
 
