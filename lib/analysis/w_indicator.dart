@@ -45,6 +45,7 @@ WResult buildW(List<Candle> candles) {
 
   var prevFast = double.nan;
   var prevSlow = double.nan;
+  var prevBlend = double.nan;
   var state = 0;
 
   for (var i = 0; i < n; i++) {
@@ -57,31 +58,33 @@ WResult buildW(List<Candle> candles) {
       continue;
     }
 
-    // الخط الأخضر السريع: دمج موزون بكفاءة ER + إسقاط زخم FR - EPRO
+    // الخط الأخضر السريع (منخفض التأخير): دمج ER + إسقاط زخم + تسريع سرعة Blend
     final ef = erFr[i].isFinite ? erFr[i] : 0.3;
     final ee = erEpro[i].isFinite ? erEpro[i] : 0.3;
-    final wFr = 0.2 + ef * ef;
-    final wEp = 0.2 + ee * ee;
-    final wHh = 0.3 + 0.5 * (ef + ee);
-    final blend = (wFr * fr[i] + wEp * epro[i] + wHh * hh[i]) / (wFr + wEp + wHh);
-    final lead = 0.45 * a * _wTanh((fr[i] - epro[i]) / a);
-    final fastTarget = blend + lead;
-    prevFast = prevFast.isFinite ? (0.35 * fastTarget + 0.65 * prevFast) : fastTarget;
+    final wFr = 0.30 + ef * ef;
+    final wHh = 0.30 + 0.5 * (ef + ee);
+    final wEp = 0.05 + 0.4 * ee * ee;
+    final blend = (wFr * fr[i] + wHh * hh[i] + wEp * epro[i]) / (wFr + wHh + wEp);
+    final vel = prevBlend.isFinite ? (blend - prevBlend) : 0.0;
+    prevBlend = blend;
+    final lead = 0.55 * a * _wTanh((fr[i] - epro[i]) / a);
+    final fastTarget = blend + lead + 0.45 * vel;
+    prevFast = prevFast.isFinite ? (0.45 * fastTarget + 0.55 * prevFast) : fastTarget;
     fastLine[i] = prevFast;
 
-    // الخط الأحمر البطيء: جاذبية الإجماع التكيفية نحو EPRO في التذبذب
+    // الخط الأحمر البطيء: جاذبية الإجماع الأسرع استجابة نحو EPRO في التذبذب
     final vals = [hh[i], fr[i], epro[i]]..sort();
     final med = vals[1];
     final spread = (vals[2] - vals[0]) / a;
     final consensus = math.exp(-0.9 * spread);
     final slowTarget = consensus * (0.55 * fr[i] + 0.45 * med) +
         (1.0 - consensus) * epro[i];
-    final alpha = 0.12 + 0.48 * consensus;
+    final alpha = 0.20 + 0.50 * consensus;
     prevSlow = prevSlow.isFinite ? (alpha * slowTarget + (1.0 - alpha) * prevSlow) : slowTarget;
     slowLine[i] = prevSlow;
 
     if (i >= 45) {
-      final band = 0.05 * a;
+      final band = 0.06 * a;
       if (state <= 0 && fastLine[i] > slowLine[i] + band) {
         state = 1;
         signals[i] = 1;
