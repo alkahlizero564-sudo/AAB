@@ -786,10 +786,12 @@ class _NativeChartState extends State<NativeChart>
                 right: _Painter.axisW + 8,
                 bottom: _Painter.timeH + 8,
                 child: Material(
-                  color: AppColors.card.withOpacity(0.92),
-                  shape: const StadiumBorder(
-                    side: BorderSide(color: AppColors.border),
+                  color: AppColors.card.withOpacity(0.94),
+                  shape: StadiumBorder(
+                    side: BorderSide(color: AppColors.gold.withOpacity(0.55)),
                   ),
+                  elevation: 2,
+                  shadowColor: Colors.black54,
                   child: InkWell(
                     customBorder: const StadiumBorder(),
                     onTap: () => _goHome(),
@@ -804,19 +806,89 @@ class _NativeChartState extends State<NativeChart>
                           Text(
                             'آخر سعر',
                             style: TextStyle(
-                              color: AppColors.text,
+                              color: AppColors.gold,
                               fontSize: 11,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           SizedBox(width: 4),
                           Icon(
                             Icons.keyboard_double_arrow_right,
                             size: 16,
-                            color: AppColors.accent,
+                            color: AppColors.gold,
                           ),
                         ],
                       ),
                     ),
+                  ),
+                ),
+              ),
+            // أزرار تحكم سريعة بالتكبير/التصغير وإعادة الضبط
+            if (cross == null)
+              Positioned(
+                left: 6,
+                bottom: _Painter.timeH + 8,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: AppColors.card.withOpacity(0.86),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: AppColors.border.withOpacity(0.9),
+                      width: 0.8,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black38, blurRadius: 6),
+                    ],
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => setState(() {
+                          _stopFling();
+                          visible = (visible * 0.82).clamp(20.0, 320.0).toDouble();
+                        }),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 15,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => setState(() {
+                          _stopFling();
+                          visible = (visible * 1.22).clamp(20.0, 320.0).toDouble();
+                        }),
+                        child: const Padding(
+                          padding: EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.remove_rounded,
+                            size: 15,
+                            color: AppColors.muted,
+                          ),
+                        ),
+                      ),
+                      if ((yZoom - 1.0).abs() > 0.05 ||
+                          (visible - _defVisible(widget.tf)).abs() > 4 ||
+                          shift.abs() > 4)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => _goHome(resetZoom: true),
+                          child: const Padding(
+                            padding: EdgeInsets.all(6),
+                            child: Icon(
+                              Icons.center_focus_strong_rounded,
+                              size: 14,
+                              color: AppColors.gold,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
