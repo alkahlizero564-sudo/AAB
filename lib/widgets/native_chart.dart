@@ -4559,10 +4559,11 @@ class _Painter extends CustomPainter {
       canvas.restore();
     }
 
-    // FR — خط واحد أخضر فوق EPRO وأحمر تحته، بلا أسهم أو علامات تداول.
+    // FR — خط واحد أخضر في النظام الصاعد وأحمر في الهابط (مع هامش ارتداد مضاد للتذبذب).
     if (L.fr && frResult != null && eproResult != null) {
       final xValues = frResult.average;
       final eValues = eproResult.average;
+      final frRegime = buildFrRegime(c, epro: eproResult, fr: frResult);
       final abovePath = Path();
       final belowPath = Path();
       int? priorI;
@@ -4580,8 +4581,9 @@ class _Painter extends CustomPainter {
           belowOpen = false;
           continue;
         }
+        final nowAbove = frRegime[i] > 0 || (frRegime[i] == 0 && xValue >= eValue);
         if (priorI == null) {
-          if (xValue >= eValue) {
+          if (nowAbove) {
             abovePath.moveTo(xOf(i.toDouble()), yOf(xValue));
             aboveOpen = true;
           } else {
@@ -4589,8 +4591,8 @@ class _Painter extends CustomPainter {
             belowOpen = true;
           }
         } else {
-          final prevAbove = priorX >= priorE;
-          final nowAbove = xValue >= eValue;
+          final prevAbove =
+              frRegime[priorI] > 0 || (frRegime[priorI] == 0 && priorX >= priorE);
           final px = xOf(priorI.toDouble()), py = yOf(priorX);
           final cx = xOf(i.toDouble()), cy = yOf(xValue);
           if (prevAbove == nowAbove) {
@@ -4608,7 +4610,10 @@ class _Painter extends CustomPainter {
           } else {
             final prevGap = priorX - priorE;
             final gap = xValue - eValue;
-            final fraction = (prevGap / (prevGap - gap)).clamp(0.0, 1.0);
+            final denom = prevGap - gap;
+            final fraction = denom.abs() > 1e-12
+                ? (prevGap / denom).clamp(0.0, 1.0)
+                : 0.5;
             final crossX = px + (cx - px) * fraction;
             final crossY = py + (cy - py) * fraction;
             if (prevAbove) {

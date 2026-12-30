@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import '../models.dart';
+import 'epro_indicator.dart';
+import 'indicators.dart';
 
 const int frInitPeriod = 12;
 const int frEfficiencyPeriod = 5;
@@ -102,4 +104,56 @@ double _frTanh(double value) {
   if (value <= -20) return -1;
   final exp = math.exp(2 * value);
   return (exp - 1) / (exp + 1);
+}
+
+/// يحسب حالة تقاطع FR مع EPRO (+1 صاعد، -1 هابط، 0 غير مهيأ) مع هامش ارتداد
+/// متكيف مع الكفاءة وبوابة مضادة للتذبذب لمنع وميض اللون في الأسواق العرضية.
+/// لا ينظر إلى المستقبل ويستبعد الشمعة الحية ما لم يُمرر [includeLastCandle].
+List<int> buildFrRegime(
+  List<Candle> candles, {
+  EproResult? epro,
+  FrResult? fr,
+  bool includeLastCandle = false,
+}) {
+  final n = candles.length;
+  final regime = List<int>.filled(n, 0);
+  final end = includeLastCandle ? n : math.max(0, n - 1).toInt();
+  if (end < eproInitPeriod) return regime;
+
+  final e = epro ?? buildEpro(candles, includeLastCandle: includeLastCandle);
+  final f = fr ?? buildFr(candles, includeLastCandle: includeLastCandle);
+  final atrV = atr(candles, 14);
+
+  var state = 0;
+  for (var i = 0; i < end; i++) {
+    final fv = f.average[i];
+    final ev = e.average[i];
+    if (!fv.isFinite || !ev.isFinite) continue;
+
+    if (state == 0) {
+      state = fv >= ev ? 1 : -1;
+      regime[i] = state;
+      continue;
+    }
+
+    final a = atrV[i].isFinite && atrV[i] > 0
+        ? atrV[i]
+        : (candles[i].high - candles[i].low).abs() + 1e-9;
+    final erE = e.efficiencyRatio[i].isFinite
+        ? e.efficiencyRatio[i].clamp(0.0, 1.0)
+        : 0.3;
+    final erF = f.efficiencyRatio[i].isFinite
+        ? f.efficiencyRatio[i].clamp(0.0, 1.0)
+        : 0.3;
+    final avgEr = 0.5 * (erE + erF);
+    final band = (0.10 + 0.25 * (1.0 - avgEr)) * a;
+
+    if (state <= 0 && fv > ev + band && avgEr >= 0.16) {
+      state = 1;
+    } else if (state >= 0 && fv < ev - band && avgEr >= 0.16) {
+      state = -1;
+    }
+    regime[i] = state;
+  }
+  return regime;
 }

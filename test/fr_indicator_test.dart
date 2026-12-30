@@ -68,6 +68,21 @@ void main() {
         expect(layers.toJson().containsKey('xpro'), isFalse);
       },
     );
+
+    test('buildFrRegime is causal, excludes live tail, and filters small chop', () {
+      final bars = [
+        for (var i = 0; i < 60; i++)
+          _candle(100.0 + (i < 35 ? i * 0.4 : 14.0 + math.sin(i * 1.3) * 0.15)),
+      ];
+      final reg1 = buildFrRegime(bars);
+      final changed = [...bars]..[59] = _candle(99999);
+      final reg2 = buildFrRegime(changed);
+
+      expect(reg1[59], equals(0));
+      expect(reg2[59], equals(0));
+      expect(reg1[58], equals(reg2[58]));
+      expect(reg1[58], equals(1));
+    });
   });
 }
 

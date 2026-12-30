@@ -46,6 +46,7 @@ WResult buildW(List<Candle> candles) {
   var prevFast = double.nan;
   var prevSlow = double.nan;
   var prevBlend = double.nan;
+  var smoothVel = 0.0;
   var state = 0;
   var lastSigI = -999;
 
@@ -59,28 +60,30 @@ WResult buildW(List<Candle> candles) {
       continue;
     }
 
-    // الخط الأخضر السريع (منخفض التأخير): دمج ER + إسقاط زخم + تسريع سرعة Blend
-    final ef = erFr[i].isFinite ? erFr[i] : 0.3;
-    final ee = erEpro[i].isFinite ? erEpro[i] : 0.3;
+    // الخط الأخضر السريع: دمج ER + سرعة منعمّة (تمنع قفزات الشمعة الواحدة) + إسقاط زخم
+    final ef = erFr[i].isFinite ? erFr[i].clamp(0.0, 1.0) : 0.3;
+    final ee = erEpro[i].isFinite ? erEpro[i].clamp(0.0, 1.0) : 0.3;
+    final avgEr = 0.5 * (ef + ee);
     final wFr = 0.30 + ef * ef;
-    final wHh = 0.30 + 0.5 * (ef + ee);
+    final wHh = 0.30 + avgEr;
     final wEp = 0.05 + 0.4 * ee * ee;
     final blend = (wFr * fr[i] + wHh * hh[i] + wEp * epro[i]) / (wFr + wHh + wEp);
-    final vel = prevBlend.isFinite ? (blend - prevBlend) : 0.0;
+    final rawVel = prevBlend.isFinite ? (blend - prevBlend) : 0.0;
     prevBlend = blend;
-    final lead = 0.55 * a * _wTanh((fr[i] - epro[i]) / a);
-    final fastTarget = blend + lead + 0.45 * vel;
-    prevFast = prevFast.isFinite ? (0.45 * fastTarget + 0.55 * prevFast) : fastTarget;
+    smoothVel = 0.5 * rawVel + 0.5 * smoothVel;
+    final lead = 0.45 * a * _wTanh((fr[i] - epro[i]) / a);
+    final fastTarget = blend + lead + 0.30 * smoothVel;
+    prevFast = prevFast.isFinite ? (0.42 * fastTarget + 0.58 * prevFast) : fastTarget;
     fastLine[i] = prevFast;
 
-    // الخط الأحمر البطيء: جاذبية الإجماع الأسرع استجابة نحو EPRO في التذبذب
+    // الخط الأحمر البطيء: مرجع إجماع أكثر استقراراً يمنع التقاطعات المزدوجة
     final vals = [hh[i], fr[i], epro[i]]..sort();
     final med = vals[1];
     final spread = (vals[2] - vals[0]) / a;
     final consensus = math.exp(-0.9 * spread);
     final slowTarget = consensus * (0.55 * fr[i] + 0.45 * med) +
         (1.0 - consensus) * epro[i];
-    final alpha = 0.20 + 0.50 * consensus;
+    final alpha = 0.14 + 0.28 * consensus;
     prevSlow = prevSlow.isFinite ? (alpha * slowTarget + (1.0 - alpha) * prevSlow) : slowTarget;
     slowLine[i] = prevSlow;
 
