@@ -224,11 +224,30 @@ class KingCtx {
     }
   }
 
+  /// يجد أول مؤشر في [piv] يحقق `j >= minJ` عبر البحث الثنائي (لأن [piv] مرتبة تصاعدياً).
+  int _lowerBoundPivot(int minJ) {
+    var lo = 0;
+    var hi = piv.length;
+    while (lo < hi) {
+      final mid = lo + ((hi - lo) >> 1);
+      if (piv[mid].$2 < minJ) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
+  }
+
   List<double> extra(KingScorer k, int i, int d, String src) {
-    final a = k.at[i].isNaN ? 1.0 : k.at[i], px = c[i].close;
+    final rawA = (i >= 0 && i < k.at.length) ? k.at[i] : double.nan;
+    final a = (rawA.isFinite && rawA > 0) ? rawA : 1.0;
+    final px = c[i].close;
     var behind = 10.0, ahead = 10.0;
-    for (final (lv, j) in piv) {
-      if (j < i - 300 || j + 3 > i) continue;
+    final maxJ = i - 3;
+    for (var pIdx = _lowerBoundPivot(i - 300); pIdx < piv.length; pIdx++) {
+      final (lv, j) = piv[pIdx];
+      if (j > maxJ) break;
       final dd = (px - lv) * d / a;
       if (dd >= 0) {
         behind = math.min(behind, dd);
@@ -238,32 +257,46 @@ class KingCtx {
     }
     final rd = k.rdF;
     var age = 0;
-    for (var t = i; t > 0 && rd[t] == rd[i] && rd[i] != 0; t--) {
-      age++;
+    final curRd = rd[i];
+    if (curRd != 0) {
+      for (var t = i; t > 0 && rd[t] == curRd && age < 200; t--) {
+        age++;
+      }
     }
     final s200 = sma200[c[i].time.millisecondsSinceEpoch ~/ 86400000];
     final dUp = s200 == null ? 0.0 : (px > s200 ? 1.0 : -1.0);
     final rib = k.rib;
-    final wide = !rib.first[i].isNaN && (rib.first[i] - rib.last[i]) * d / a >= 2;
+    final rFirst = rib.isNotEmpty ? rib.first[i] : double.nan;
+    final rLast = rib.isNotEmpty ? rib.last[i] : double.nan;
+    final wide = rFirst.isFinite && rLast.isFinite && (rFirst - rLast) * d / a >= 2;
     final held = st.isHeld(i, d), hot = st.isHot(i, d);
     final x = <double>[
       sc.score(i, d, src), st.of(i, d).toDouble(), st.isNear(i, d) ? 1 : 0, hot ? 1 : 0, held ? 1 : 0,
       sm.contains((i, d)) ? 1 : 0, (wide || held || hot) ? 1 : 0, km.contains((i, d)) ? 1 : 0,
-      dUp * d, behind, ahead, math.min(age, 200).toDouble(), (dUp > 0 && d > 0) ? 1 : 0,
+      dUp * d, behind, ahead, age.toDouble(), (dUp > 0 && d > 0) ? 1 : 0,
     ];
     for (var q = 0; q < x.length; q++) {
-      x[q] = (x[q] * 10000).roundToDouble() / 10000;
+      final v = x[q].isFinite ? x[q] : 0.0;
+      x[q] = (v * 10000).roundToDouble() / 10000;
     }
     return x;
   }
 }
 
-/// يقيّم أي إشارة بنموذج King (نفس المعلومات الـ 54).
+/// يقيّم أي إشارة بنموذج King (نفس المعلومات الـ 54) مع ذاكرة تخزين مؤقت لمنع إعادة الحساب.
 class KingEval {
   final KingScorer sc;
   final KingCtx ctx;
-  const KingEval(this.sc, this.ctx);
-  double score(int i, int dir, double entry, double sl, String src) => sc.score(i, dir, entry, sl, src, ctx);
+  final Map<(int, int, double, double, String), double> _cache = {};
+  KingEval(this.sc, this.ctx);
+  double score(int i, int dir, double entry, double sl, String src) {
+    final key = (i, dir, entry, sl, src);
+    final hit = _cache[key];
+    if (hit != null) return hit;
+    final val = sc.score(i, dir, entry, sl, src, ctx);
+    if (_cache.length < 4096) _cache[key] = val;
+    return val;
+  }
 }
 
 /// فلتر الذكاء على مؤشر آخر: يُبقي الإشارات التي يضعها King في أعلى [top]% (0 = بدون فلتر).
@@ -317,9 +350,10 @@ Forecast kingFilterForecast(Forecast f, KingEval? e, int top, {bool Function(int
   );
 }
 
-/// حد الثقة لكل خيار عرض: أعلى 15% / 30% / 50% / 70% من إشارات التدريب.
-/// بهدف 1R على بيانات لم يرها (كل الأسواق): 62.4% / 59.5% / 57.8% / 56.5% تقريباً (كل الإشارات 55.4%).
+/// حد الثقة لكل خيار عرض: أعلى 7% / 15% / 30% / 50% / 70% من إشارات التدريب.
+/// بهدف 1R على بيانات لم يرها (كل الأسواق): 64.2% / 62.4% / 59.5% / 57.8% / 56.5% تقريباً (كل الإشارات 55.4%).
 double kingThreshold(int top) => switch (top) {
+      7 => kingQ93,
       15 => kingQ85,
       50 => kingQ50,
       70 => kingQ30,
@@ -346,11 +380,12 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   final st = stars ?? buildStar(c, mp);
   final smR = sm ?? buildSm(c, mp, stars: st);
   final ctx = KingCtx(c, st, smR, km ?? buildKm(c, smR), daily: daily);
+  final eval = KingEval(sc, ctx);
   bool far(int i, int d, double e) => nearOnly && kingEntryDist(c, sc.at, i, d, e) >= 0.75;
   final conf = <(int, int), double>{};
   final sigs = <PastSignal>[], src = <String>[];
   for (final (q, s) in mp.signals.indexed) {
-    final p = sc.score(s.i, s.dir, s.entry, s.sl, mp.sources[q], ctx);
+    final p = eval.score(s.i, s.dir, s.entry, s.sl, mp.sources[q]);
     if (p.isNaN) continue;
     conf[(s.i, s.dir)] = p;
     if ((stick?.call(s.i, s.dir) ?? false) || (p >= thr && !far(s.i, s.dir, s.entry))) {
@@ -360,7 +395,7 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   }
   final pend = <PendingSetup>[], pSrc = <String>[];
   for (final (q, p) in mp.pending.indexed) {
-    final pr = sc.score(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q], ctx);
+    final pr = eval.score(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q]);
     if (pr.isNaN) continue;
     conf[(p.i, p.dir)] = pr;
     if (pr >= thr && !far(p.i, p.dir, p.trigger)) {
@@ -370,5 +405,5 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   }
   final openDirs = {for (final x in sigs) if (x.exitI < 0) x.dir};
   final keep = [for (var q = 0; q < pend.length; q++) if (!openDirs.contains(pend[q].dir)) q];
-  return KingResult(AllResult(sigs, src, [for (final q in keep) pend[q]], [for (final q in keep) pSrc[q]], 'King'), conf, KingEval(sc, ctx));
+  return KingResult(AllResult(sigs, src, [for (final q in keep) pend[q]], [for (final q in keep) pSrc[q]], 'King'), conf, eval);
 }
