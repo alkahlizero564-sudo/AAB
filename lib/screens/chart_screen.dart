@@ -1877,7 +1877,67 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
           );
 
+          final kingHistory = st.kingHealthNow;
           final kingOpts = optBox([
+            const Text(
+              'فلتر King',
+              style: TextStyle(
+                color: AppColors.text,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Text(
+                  'اعرض أعلى:',
+                  style: TextStyle(color: AppColors.text, fontSize: 11.5),
+                ),
+                const Spacer(),
+                _seg(
+                  const [('15', '15%'), ('30', '30%'), ('50', '50%'), ('70', '70%')],
+                  st.kingTop.toString(),
+                  (v) {
+                    st.setKingTop(int.parse(v));
+                    liveCache.remove('King');
+                    setSheet(() {});
+                  },
+                ),
+              ],
+            ),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'الدخول قريب فقط (< 0.75 ATR)',
+                    style: TextStyle(color: AppColors.text, fontSize: 11.5),
+                  ),
+                ),
+                Switch.adaptive(
+                  value: st.kingNearOnly,
+                  activeColor: AppColors.gold,
+                  onChanged: (v) {
+                    st.setKingNearOnly(v);
+                    liveCache.remove('King');
+                    setSheet(() {});
+                  },
+                ),
+              ],
+            ),
+            Text(
+              kingHistory == null
+                  ? (st.healthLoading
+                        ? 'جارٍ حساب الأداء التاريخي لهذا الرمز والفريم…'
+                        : 'لا تتوفر عينة أداء تاريخية كافية لهذا الرمز والفريم.')
+                  : '${kingHistory.dot} ${kingHistory.summary}',
+              style: const TextStyle(
+                color: AppColors.muted,
+                fontSize: 10.5,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 8),
             const Text(
               'نجوم King = قوة الإشارة',
               style: TextStyle(
@@ -1920,7 +1980,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 ),
               ),
             const Text(
-              'كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
+              'قيم مرجعية من اختبار تاريخي خارج العينة (هدف 1R؛ الفريمات الصغيرة بعد السبريد)، وليست توقعاً لهذا السوق أو ضماناً لنتيجة مستقبلية.',
               style: TextStyle(
                 color: AppColors.muted,
                 fontSize: 11,

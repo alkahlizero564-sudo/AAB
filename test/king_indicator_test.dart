@@ -29,6 +29,18 @@ void main() {
       expect(kingThreshold(70), equals(kingQ30));
     });
 
+    test('kingRequiredThreshold applies the same ADX gate as buildKing', () {
+      expect(kingRequiredThreshold(30, adx: 19.99), equals(kingQ93));
+      expect(kingRequiredThreshold(15, adx: 12), equals(kingQ93));
+      expect(kingRequiredThreshold(30, adx: 20), equals(kingQ70));
+      expect(kingRequiredThreshold(30, adx: double.nan), equals(kingQ70));
+      expect(
+        kingRequiredThreshold(30, adx: 12, regimeGate: false),
+        equals(kingQ70),
+      );
+      expect(kingRequiredThreshold(7, adx: 12), equals(kingQ93));
+    });
+
     test('kingStars classifies confidence boundaries correctly', () {
       expect(kingStars(kingQ70 - 1e-6), equals(0));
       expect(kingStars(kingQ70), equals(1));
@@ -125,8 +137,13 @@ void main() {
 
       final raw = buildKing(bars, mp, top: 70, regimeGate: false);
       final gated = buildKing(bars, mp, top: 70, regimeGate: true);
+      final defaultKing = buildKing(bars, mp, top: 70);
 
       expect(gated.res.signals.length, lessThanOrEqualTo(raw.res.signals.length));
+      expect(
+        [for (final s in defaultKing.res.signals) (s.i, s.dir)],
+        equals([for (final s in gated.res.signals) (s.i, s.dir)]),
+      );
       // Confidence map is identical regardless of gating.
       expect(gated.conf, equals(raw.conf));
     });
