@@ -66,24 +66,32 @@ List<IndHealth> computeHealth(List<Candle> c,
   final km = buildKm(c, sm);
   final dm = buildDm(c, sym, aab: f, alka: k, zero: z, daily: daily);
   final st = buildSt(c, mp).res;
-  // King: كل خيارات العرض (15/30/50/70) × (دخول قريب فقط: لا/نعم) من تقييم واحد
+  // King: كل خيارات العرض (15/30/50/70) × (دخول قريب فقط: لا/نعم) من تقييم واحد.
+  // نطبق ADX gate هنا أيضاً كي تعكس الأرقام الإشارات التي يعرضها King فعلياً.
   final stars = buildStar(c, mp);
   final kg = buildKing(c, mp, top: 70, stars: stars, sm: sm, km: km, daily: daily);
+  final ev = kg.eval;
+  double reqThreshold(int i, int top) {
+    final adx = ev == null || i < 0 || i >= ev.sc.adx.length
+        ? null
+        : ev.sc.adx[i];
+    return kingRequiredThreshold(top, adx: adx);
+  }
   final at = atr(c, 14);
   final kingH = <IndHealth>[];
   for (final top in const [15, 30, 50, 70]) {
     for (final nearOnly in const [false, true]) {
-      final thr = kingThreshold(top);
       final l = [
         for (final s in mp.signals)
-          if (kg.of(s.i, s.dir) >= thr && (!nearOnly || kingEntryDist(c, at, s.i, s.dir, s.entry) < 0.75)) s
+          if (kg.of(s.i, s.dir) >= reqThreshold(s.i, top) &&
+              (!nearOnly || kingEntryDist(c, at, s.i, s.dir, s.entry) < 0.75))
+            s
       ];
       final closed = l.where((s) => s.result != 0).toList();
       kingH.add(h(l, closed.where((s) => s.result > 0).length, closed.length));
     }
   }
   // فلتر الذكاء على SM و AAB: [SM 30%، SM 15%، AAB 30%، AAB 15%]
-  final ev = kg.eval;
   IndHealth hk(List<PastSignal> l, List<String> src, int top) {
     final thr = kingThreshold(top);
     final kept = [for (final (q, s) in l.indexed) if (ev != null && ev.score(s.i, s.dir, s.entry, s.sl, src[q]) >= thr) s];

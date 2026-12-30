@@ -360,6 +360,14 @@ double kingThreshold(int top) => switch (top) {
       _ => kingQ70,
     };
 
+/// عتبة King الفعلية بعد مرشح النظام: أعلى 7% عندما يكون ADX أقل من 20.
+/// تُستخدم أيضاً في حسابات الأداء حتى تقيس الإحصاءات نفس الإشارات المعروضة.
+double kingRequiredThreshold(int top, {double? adx, bool regimeGate = true}) {
+  final threshold = kingThreshold(top);
+  if (!regimeGate || threshold >= kingQ93) return threshold;
+  return adx != null && adx.isFinite && adx < 20.0 ? kingQ93 : threshold;
+}
+
 /// بُعد سعر الدخول عن قاع (للشراء) / قمة (للبيع) آخر 5 شموع بوحدات ATR.
 double kingEntryDist(List<Candle> c, List<double> at, int i, int d, double entry) {
   if (i < 4 || i >= c.length || at[i].isNaN || !(at[i] > 0)) return 1;
@@ -382,7 +390,6 @@ KingResult buildKing(List<Candle> c, AllResult mp,
     bool nearOnly = false,
     bool regimeGate = true,
     bool Function(int i, int dir)? stick}) {
-  final thr = kingThreshold(top);
   if (c.length < 260) return KingResult.empty;
   final sc = KingScorer(c);
   final st = stars ?? buildStar(c, mp);
@@ -391,9 +398,8 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   final eval = KingEval(sc, ctx);
   bool far(int i, int d, double e) => nearOnly && kingEntryDist(c, sc.at, i, d, e) >= 0.75;
   double reqThr(int i) {
-    if (!regimeGate || thr >= kingQ93 || i < 0 || i >= sc.adx.length) return thr;
-    final a = sc.adx[i];
-    return (a.isFinite && a < 20.0) ? kingQ93 : thr;
+    final a = i >= 0 && i < sc.adx.length ? sc.adx[i] : null;
+    return kingRequiredThreshold(top, adx: a, regimeGate: regimeGate);
   }
   final conf = <(int, int), double>{};
   final sigs = <PastSignal>[], src = <String>[];

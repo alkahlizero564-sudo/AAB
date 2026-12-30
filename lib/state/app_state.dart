@@ -566,6 +566,9 @@ class AppState extends ChangeNotifier {
     settings = await AppSettings.load();
     settingsLoaded = true;
     final p = await SharedPreferences.getInstance();
+    final savedKingTop = p.getInt('king_top') ?? 30;
+    kingTop = const [15, 30, 50, 70].contains(savedKingTop) ? savedKingTop : 30;
+    kingNearOnly = p.getBool('king_near_only') ?? false;
     favorites = (p.getStringList('favs') ?? []).toSet();
     symbol = symbolByCode(p.getString('symbol') ?? allSymbols.first.code);
     tf = p.getString('tf') ?? '5m';
@@ -1149,17 +1152,27 @@ class AppState extends ChangeNotifier {
 
   /// أقل عدد نجوم يظهر في مؤشر النجوم (0 = كل إشارات Mp).
   void setKingTop(int v) {
+    if (!const [15, 30, 50, 70].contains(v) || kingTop == v) return;
     kingTop = v;
+    unawaited(_saveKingPreferences());
     _rebuildKing();
     _holdAll();
     notifyListeners();
   }
 
   void setKingNearOnly(bool v) {
+    if (kingNearOnly == v) return;
     kingNearOnly = v;
+    unawaited(_saveKingPreferences());
     _rebuildKing();
     _holdAll();
     notifyListeners();
+  }
+
+  Future<void> _saveKingPreferences() async {
+    final p = await SharedPreferences.getInstance();
+    await p.setInt('king_top', kingTop);
+    await p.setBool('king_near_only', kingNearOnly);
   }
 
   void _rebuildKing() {
