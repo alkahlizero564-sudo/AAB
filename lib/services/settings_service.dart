@@ -13,7 +13,7 @@ class AppSettings {
   bool liveWs;
   bool useAi;
   bool metalTp07; // الذهب والمعادن: الهدف الأول 0.7R تلقائياً (الأدق بالقياس)
-  double alkaTp1; // هدف Alka الأول بوحدات R (الافتراضي 1R: الأفضل بعد السبريد)
+  double alkaTp1; // هدف Alka/King الأول بوحدات R (الافتراضي 1.25R: أفضل توازن بين EV والتراجع ونسبة النجاح)
   bool extraSameDir; // خيار: إشارات إضافية في نفس الاتجاه بعد TP1 للصفقة المفتوحة
   bool autoHideWeak; // إخفاء إشارات المؤشر الضعيف حالياً على السوق (🔴) تلقائياً
   bool loEma50Filter; // فلتر اتجاه EMA 50 لإشارات LO
@@ -35,7 +35,7 @@ class AppSettings {
     this.liveWs = true,
     this.useAi = true,
     this.metalTp07 = false,
-    this.alkaTp1 = 1.0,
+    this.alkaTp1 = 1.25,
     this.autoHideWeak = true,
     this.loEma50Filter = true,
     this.extraSameDir = false,
@@ -82,9 +82,9 @@ class AppSettings {
       ceMult: p.getDouble('ceMult') ?? 3.0,
       liveWs: p.getBool('liveWs') ?? true,
       useAi: p.getBool('useAi') ?? true,
-      // الإصدار 2 للأهداف: الهدف الأول 1R (اختبار حساب حقيقي بعد السبريد: أفضل من 0.35R و0.7R، ومطابق لتدريب King)
+      // الإصدار 3 للأهداف: الهدف الأول 1.25R (أعلى EV وعائد إجمالي وPF وأقل تراجع من 1.0R على 36 ألف شمعة حقيقية)
       metalTp07: (p.getInt('tpv') ?? 1) >= 2 ? (p.getBool('metalTp07') ?? false) : false,
-      alkaTp1: (p.getInt('tpv') ?? 1) >= 2 ? (p.getDouble('alkaTp1') ?? 1.0) : 1.0,
+      alkaTp1: (p.getInt('tpv') ?? 1) >= 3 ? (p.getDouble('alkaTp1') ?? 1.25) : 1.25,
       autoHideWeak: p.getBool('autoHideWeak') ?? true,
       loEma50Filter: p.getBool('loEma50Filter') ?? true,
       extraSameDir: p.getBool('extraSameDir') ?? false,
@@ -113,7 +113,7 @@ class AppSettings {
     await p.setBool('useAi', useAi);
     await p.setBool('metalTp07', metalTp07);
     await p.setDouble('alkaTp1', alkaTp1);
-    await p.setInt('tpv', 2);
+    await p.setInt('tpv', 3);
     await p.setBool('autoHideWeak', autoHideWeak);
     await p.setBool('loEma50Filter', loEma50Filter);
     await p.remove('twoEngines');
