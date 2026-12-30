@@ -15,6 +15,7 @@ import '../analysis/ss_indicator.dart';
 import '../analysis/nx_indicator.dart';
 import '../analysis/w_indicator.dart';
 import '../analysis/t_indicator.dart';
+import '../analysis/hx_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -80,6 +81,7 @@ class ChartLayers {
   bool ss = false; // SS: إشارات بيع وشراء نظيفة بأسهم متوهجة بدون زحمة
   bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
   bool w = false; // W: خطان متحركان (أخضر وأحمر) من HH وFR وEPRO
+  bool hx = false; // HX: خطان متحركان (أخضر وأحمر) من HH وFR وEPRO وإشارات تقاطع
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -156,6 +158,7 @@ class ChartLayers {
     'ss': ss,
     'nx': nx,
     'w': w,
+    'hx': hx,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -226,6 +229,7 @@ class ChartLayers {
     ss = b('ss', ss);
     nx = b('nx', nx);
     w = b('w', w);
+    hx = b('hx', hx);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -284,6 +288,7 @@ class ChartLayers {
     bool? ss,
     bool? nx,
     bool? w,
+    bool? hx,
     bool? hh,
     bool? gf,
     bool? po,
@@ -338,6 +343,7 @@ class ChartLayers {
     ..ss = ss ?? this.ss
     ..nx = nx ?? this.nx
     ..w = w ?? this.w
+    ..hx = hx ?? this.hx
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1275,6 +1281,7 @@ class _Painter extends CustomPainter {
     final ssResult = L.ss ? buildSs(c) : null;
     final nxResult = L.nx ? buildNx(c) : null;
     final wResult = L.w ? buildW(c) : null;
+    final hxResult = L.hx ? buildHx(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -5196,6 +5203,122 @@ class _Painter extends CustomPainter {
           'W',
           Offset(math.max(2.0, w - 30), yOf(lastFast) - 14),
           color: (slow.last.isFinite && lastFast >= slow.last) ? _up : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
+    }
+
+    // HX: خطان متحركان من HH وFR وEPRO (أخضر سريع وأحمر أساس) وإشارات تقاطع شراء/بيع.
+    if (L.hx && hxResult != null && hxResult.redLine.isNotEmpty) {
+      final redValues = hxResult.redLine;
+      final greenValues = hxResult.greenLine;
+      final hxSignals = hxResult.signals;
+
+      final greenCore = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.1
+        ..color = _up;
+      final redCore = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeWidth = 2.1
+        ..color = _down;
+
+      final greenPath = Path();
+      final redPath = Path();
+      var greenOpen = false;
+      var redOpen = false;
+      for (var j = math.max(0, i0).toInt();
+          j <= i1 && j < redValues.length && j < greenValues.length;
+          j++) {
+        final gv = greenValues[j];
+        if (gv.isFinite) {
+          final pt = Offset(xOf(j.toDouble()), yOf(gv));
+          if (greenOpen) {
+            greenPath.lineTo(pt.dx, pt.dy);
+          } else {
+            greenPath.moveTo(pt.dx, pt.dy);
+            greenOpen = true;
+          }
+        } else {
+          greenOpen = false;
+        }
+
+        final rv = redValues[j];
+        if (rv.isFinite) {
+          final pt = Offset(xOf(j.toDouble()), yOf(rv));
+          if (redOpen) {
+            redPath.lineTo(pt.dx, pt.dy);
+          } else {
+            redPath.moveTo(pt.dx, pt.dy);
+            redOpen = true;
+          }
+        } else {
+          redOpen = false;
+        }
+      }
+
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      canvas.drawPath(redPath, redCore);
+      canvas.drawPath(greenPath, greenCore);
+
+      final sigFill = Paint()..style = PaintingStyle.fill;
+      final ringStroke = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.6;
+
+      for (var j = math.max(0, i0).toInt();
+          j <= i1 && j < hxSignals.length && j < c.length;
+          j++) {
+        final s = hxSignals[j];
+        if (s == 0) continue;
+        final isBuy = s > 0;
+        final col = isBuy ? _up : _down;
+        final cx = xOf(j.toDouble());
+
+        if (j < greenValues.length && greenValues[j].isFinite) {
+          final cy = yOf(greenValues[j]);
+          sigFill.color = Colors.white;
+          canvas.drawCircle(Offset(cx, cy), 3.4, sigFill);
+          ringStroke.color = col;
+          canvas.drawCircle(Offset(cx, cy), 3.4, ringStroke);
+        }
+
+        final anchorPrice = isBuy ? c[j].low : c[j].high;
+        if (!anchorPrice.isFinite) continue;
+        final py = yOf(anchorPrice) + (isBuy ? 14.0 : -14.0);
+
+        sigFill.color = col;
+        final arrow = Path();
+        if (isBuy) {
+          arrow
+            ..moveTo(cx, py - 5.8)
+            ..lineTo(cx - 5.2, py + 4.0)
+            ..lineTo(cx + 5.2, py + 4.0)
+            ..close();
+        } else {
+          arrow
+            ..moveTo(cx, py + 5.8)
+            ..lineTo(cx - 5.2, py - 4.0)
+            ..lineTo(cx + 5.2, py - 4.0)
+            ..close();
+        }
+        canvas.drawPath(arrow, sigFill);
+      }
+      canvas.restore();
+
+      final lastGreen = greenValues.last;
+      if (lastGreen.isFinite && inY(lastGreen)) {
+        _txt(
+          canvas,
+          'HX',
+          Offset(math.max(2.0, w - 34), yOf(lastGreen) - 14),
+          color: (redValues.last.isFinite && lastGreen >= redValues.last)
+              ? _up
+              : _down,
           size: 9.5,
           bold: true,
         );
