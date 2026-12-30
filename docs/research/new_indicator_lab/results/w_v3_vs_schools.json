@@ -1,0 +1,127 @@
+{
+  "params": [
+    0.7,
+    0.75,
+    0.16,
+    0.08,
+    0.06,
+    0.08
+  ],
+  "comparison": [
+    {
+      "school": "SMC (Sweep+BOS+FVG)",
+      "is": {
+        "rr_pf": 0.749,
+        "rr_ret": -46.52,
+        "rr_dd": 59.57,
+        "fl_pf": 2.409,
+        "fl_ret": 248.47,
+        "tr_rr": 203,
+        "tr_fl": 112,
+        "avg_lag": 16.07
+      },
+      "oos": {
+        "rr_pf": 1.187,
+        "rr_ret": 12.94,
+        "rr_dd": 29.24,
+        "fl_pf": 1.948,
+        "fl_ret": 42.75,
+        "tr_rr": 162,
+        "tr_fl": 78,
+        "avg_lag": 15.34
+      }
+    },
+    {
+      "school": "EMA (20/50 Cross)",
+      "is": {
+        "rr_pf": 1.008,
+        "rr_ret": -24.65,
+        "rr_dd": 57.64,
+        "fl_pf": 1.679,
+        "fl_ret": 1070.86,
+        "tr_rr": 419,
+        "tr_fl": 566,
+        "avg_lag": 17.33
+      },
+      "oos": {
+        "rr_pf": 1.164,
+        "rr_ret": 16.17,
+        "rr_dd": 32.43,
+        "fl_pf": 1.173,
+        "fl_ret": 18.45,
+        "tr_rr": 285,
+        "tr_fl": 392,
+        "avg_lag": 16.79
+      }
+    },
+    {
+      "school": "W_v3 (Champion)",
+      "is": {
+        "rr_pf": 0.92,
+        "rr_ret": -41.44,
+        "rr_dd": 73.75,
+        "fl_pf": 1.488,
+        "fl_ret": 334.29,
+        "tr_rr": 443,
+        "tr_fl": 922,
+        "avg_lag": 14.76
+      },
+      "oos": {
+        "rr_pf": 1.098,
+        "rr_ret": 4.99,
+        "rr_dd": 39.55,
+        "fl_pf": 1.015,
+        "fl_ret": -25.68,
+        "tr_rr": 368,
+        "tr_fl": 688,
+        "avg_lag": 14.35
+      }
+    },
+    {
+      "school": "Supertrend (10,3.0)",
+      "is": {
+        "rr_pf": 0.796,
+        "rr_ret": -70.9,
+        "rr_dd": 77.66,
+        "fl_pf": 1.549,
+        "fl_ret": 246.76,
+        "tr_rr": 479,
+        "tr_fl": 676,
+        "avg_lag": 16.19
+      },
+      "oos": {
+        "rr_pf": 1.036,
+        "rr_ret": -2.57,
+        "rr_dd": 44.38,
+        "fl_pf": 1.035,
+        "fl_ret": -14.12,
+        "tr_rr": 359,
+        "tr_fl": 486,
+        "avg_lag": 15.94
+      }
+    },
+    {
+      "school": "WP (Smooth Gravity)",
+      "is": {
+        "rr_pf": 0.896,
+        "rr_ret": -61.98,
+        "rr_dd": 77.84,
+        "fl_pf": 1.279,
+        "fl_ret": 384.35,
+        "tr_rr": 638,
+        "tr_fl": 2034,
+        "avg_lag": 11.0
+      },
+      "oos": {
+        "rr_pf": 0.898,
+        "rr_ret": -40.48,
+        "rr_dd": 62.28,
+        "fl_pf": 0.941,
+        "fl_ret": -49.58,
+        "tr_rr": 481,
+        "tr_fl": 1557,
+        "avg_lag": 10.24
+      }
+    }
+  ]
+}

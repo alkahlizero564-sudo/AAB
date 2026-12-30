@@ -47,6 +47,7 @@ WResult buildW(List<Candle> candles) {
   var prevSlow = double.nan;
   var prevBlend = double.nan;
   var state = 0;
+  var lastSigI = -999;
 
   for (var i = 0; i < n; i++) {
     final a = atrV[i];
@@ -83,14 +84,17 @@ WResult buildW(List<Candle> candles) {
     prevSlow = prevSlow.isFinite ? (alpha * slowTarget + (1.0 - alpha) * prevSlow) : slowTarget;
     slowLine[i] = prevSlow;
 
-    if (i >= 45) {
-      final band = 0.06 * a;
+    // فلتر منع التذبذب: كفاءة ER >= 0.20، هامش ارتداد 0.18×ATR، وتباعد 10 شمعات
+    if (i >= 45 && (erFr[i].isFinite ? erFr[i] : 0.0) >= 0.20 && (i - lastSigI) >= 10) {
+      final band = 0.18 * a;
       if (state <= 0 && fastLine[i] > slowLine[i] + band) {
         state = 1;
         signals[i] = 1;
+        lastSigI = i;
       } else if (state >= 0 && fastLine[i] < slowLine[i] - band) {
         state = -1;
         signals[i] = -1;
+        lastSigI = i;
       }
     }
   }

@@ -46,16 +46,20 @@ void main() {
       }
     });
 
-    test('strictly alternates BUY and SELL crossover signals', () {
+    test('strictly alternates BUY and SELL crossover signals with 10-bar min gap', () {
       final bars = _candles(const Duration(hours: 4), count: 320);
       final w = buildW(bars);
 
       var lastSign = 0;
-      for (final s in w.signals) {
+      var lastI = -999;
+      for (var i = 0; i < w.signals.length; i++) {
+        final s = w.signals[i];
         if (s == 0) continue;
         expect(s == 1 || s == -1, isTrue);
         expect(s, isNot(equals(lastSign)));
+        expect(i - lastI, greaterThanOrEqualTo(10));
         lastSign = s;
+        lastI = i;
       }
     });
 
