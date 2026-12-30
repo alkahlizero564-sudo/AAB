@@ -372,8 +372,16 @@ double kingEntryDist(List<Candle> c, List<double> at, int i, int d, double entry
 
 /// King: إشارات Mp التي يضعها الذكاء الاصطناعي في أعلى [top]% ثقة (الافتراضي 30%).
 /// [nearOnly]: يعرض فقط الإشارات التي دخولها قريب (< 0.75 ATR من قاع/قمة آخر 5 شموع).
+/// [regimeGate]: يرفع حد القبول تلقائياً إلى أعلى 7% (`kingQ93`) في الأسواق العرضية (`ADX < 20`).
 KingResult buildKing(List<Candle> c, AllResult mp,
-    {int top = 30, StarResult? stars, AllResult? sm, AllResult? km, List<Candle>? daily, bool nearOnly = false, bool Function(int i, int dir)? stick}) {
+    {int top = 30,
+    StarResult? stars,
+    AllResult? sm,
+    AllResult? km,
+    List<Candle>? daily,
+    bool nearOnly = false,
+    bool regimeGate = true,
+    bool Function(int i, int dir)? stick}) {
   final thr = kingThreshold(top);
   if (c.length < 260) return KingResult.empty;
   final sc = KingScorer(c);
@@ -382,13 +390,18 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   final ctx = KingCtx(c, st, smR, km ?? buildKm(c, smR), daily: daily);
   final eval = KingEval(sc, ctx);
   bool far(int i, int d, double e) => nearOnly && kingEntryDist(c, sc.at, i, d, e) >= 0.75;
+  double reqThr(int i) {
+    if (!regimeGate || thr >= kingQ93 || i < 0 || i >= sc.adx.length) return thr;
+    final a = sc.adx[i];
+    return (a.isFinite && a < 20.0) ? kingQ93 : thr;
+  }
   final conf = <(int, int), double>{};
   final sigs = <PastSignal>[], src = <String>[];
   for (final (q, s) in mp.signals.indexed) {
     final p = eval.score(s.i, s.dir, s.entry, s.sl, mp.sources[q]);
     if (p.isNaN) continue;
     conf[(s.i, s.dir)] = p;
-    if ((stick?.call(s.i, s.dir) ?? false) || (p >= thr && !far(s.i, s.dir, s.entry))) {
+    if ((stick?.call(s.i, s.dir) ?? false) || (p >= reqThr(s.i) && !far(s.i, s.dir, s.entry))) {
       sigs.add(s);
       src.add(mp.sources[q]);
     }
@@ -398,7 +411,7 @@ KingResult buildKing(List<Candle> c, AllResult mp,
     final pr = eval.score(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q]);
     if (pr.isNaN) continue;
     conf[(p.i, p.dir)] = pr;
-    if (pr >= thr && !far(p.i, p.dir, p.trigger)) {
+    if (pr >= reqThr(p.i) && !far(p.i, p.dir, p.trigger)) {
       pend.add(p);
       pSrc.add(mp.pendingSrc[q]);
     }

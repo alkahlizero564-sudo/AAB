@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:aab/analysis/all_indicator.dart';
+import 'package:aab/analysis/forecast.dart';
 import 'package:aab/analysis/king_indicator.dart';
 import 'package:aab/analysis/king_model.dart';
 import 'package:aab/analysis/star_indicator.dart';
@@ -100,6 +101,34 @@ void main() {
       expect(p1.isFinite, isTrue);
       expect(p1, inInclusiveRange(0.0, 1.0));
       expect(p2, equals(p1));
+    });
+
+    test('buildKing regimeGate is enabled by default and never expands signal set', () {
+      final bars = _candles(const Duration(hours: 4), count: 320);
+      final sigs = [
+        for (var i = 220; i < 310; i += 5)
+          PastSignal(
+            i,
+            i.isEven ? 1 : -1,
+            bars[i].close,
+            bars[i].close - (i.isEven ? 2.0 : -2.0),
+            bars[i].close + (i.isEven ? 2.0 : -2.0),
+            bars[i].close + (i.isEven ? 4.0 : -4.0),
+            1,
+            i + 3,
+            'test',
+            false,
+          ),
+      ];
+      final srcs = List<String>.filled(sigs.length, 'Alka');
+      final mp = AllResult(sigs, srcs, const [], const [], 'Mp');
+
+      final raw = buildKing(bars, mp, top: 70, regimeGate: false);
+      final gated = buildKing(bars, mp, top: 70, regimeGate: true);
+
+      expect(gated.res.signals.length, lessThanOrEqualTo(raw.res.signals.length));
+      // Confidence map is identical regardless of gating.
+      expect(gated.conf, equals(raw.conf));
     });
   });
 }
