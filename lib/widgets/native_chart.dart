@@ -16,6 +16,7 @@ import '../analysis/nx_indicator.dart';
 import '../analysis/w_indicator.dart';
 import '../analysis/t_indicator.dart';
 import '../analysis/hx_indicator.dart';
+import '../analysis/is_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -82,6 +83,7 @@ class ChartLayers {
   bool nx = false; // NX: مسار المنشور الطيفي المتنفس وبوابات الألماس
   bool w = false; // W: خطان متحركان (أخضر وأحمر) من HH وFR وEPRO
   bool hx = false; // HX: خطان متحركان (أخضر وأحمر) من HH وFR وEPRO وإشارات تقاطع
+  bool isLine = false; // IS: خطان متحركان (أخضر سريع + أحمر مرجعي) من HH وFR وEPRO
   bool po = false; // PO: خط POC متحرك مع إشارات إعادة الاختبار
   bool nova = false; // NOVA FLOW: قناة مستمرة للتوازن والضغط
   bool edgeCore = false; // GH v14: زخم مطبّع بالتذبذب مع فلترة أقوى
@@ -159,6 +161,7 @@ class ChartLayers {
     'nx': nx,
     'w': w,
     'hx': hx,
+    'is': isLine,
     'lo': lo,
     'quantum': quantum,
     'or': or,
@@ -230,6 +233,7 @@ class ChartLayers {
     nx = b('nx', nx);
     w = b('w', w);
     hx = b('hx', hx);
+    isLine = b('is', isLine);
     lo = b('lo', lo);
     quantum = b('quantum', quantum);
     or = b('or', or);
@@ -289,6 +293,7 @@ class ChartLayers {
     bool? nx,
     bool? w,
     bool? hx,
+    bool? isLine,
     bool? hh,
     bool? gf,
     bool? po,
@@ -344,6 +349,7 @@ class ChartLayers {
     ..nx = nx ?? this.nx
     ..w = w ?? this.w
     ..hx = hx ?? this.hx
+    ..isLine = isLine ?? this.isLine
     ..lo = lo ?? this.lo
     ..quantum = quantum ?? this.quantum
     ..or = or ?? this.or
@@ -1282,6 +1288,7 @@ class _Painter extends CustomPainter {
     final nxResult = L.nx ? buildNx(c) : null;
     final wResult = L.w ? buildW(c) : null;
     final hxResult = L.hx ? buildHx(c) : null;
+    final isResult = L.isLine ? buildIs(c) : null;
     GfSignal? latestVisibleGf;
     if (L.gf && gf != null) {
       for (final signal in gf!.signals) {
@@ -5319,6 +5326,126 @@ class _Painter extends CustomPainter {
           color: (redValues.last.isFinite && lastGreen >= redValues.last)
               ? _up
               : _down,
+    // IS: خطان متحركان (أخضر سريع + أحمر مرجعي) من HH وFR وEPRO.
+    // تقاطع الأخضر فوق الأحمر = صعود، وتحت الأحمر = هبوط.
+    if (L.isLine && isResult != null && isResult.green.isNotEmpty) {
+      final gVals = isResult.green;
+      final rVals = isResult.red;
+      final sigs = isResult.signal;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+
+      final ribbonPaint = Paint()..style = PaintingStyle.fill;
+      final greenPath = Path();
+      final redPath = Path();
+      var gOpen = false;
+      var rOpen = false;
+
+      final startIdx = math.max(i0, 0).toInt();
+      final endIdx = math.min(i1, math.min(gVals.length, rVals.length) - 1);
+
+      for (var i = startIdx; i <= endIdx; i++) {
+        final gv = gVals[i];
+        final rv = rVals[i];
+        final x = xOf(i.toDouble());
+
+        if (i > startIdx &&
+            gVals[i - 1].isFinite &&
+            rVals[i - 1].isFinite &&
+            gv.isFinite &&
+            rv.isFinite) {
+          final x0 = xOf((i - 1).toDouble());
+          final quad = Path()
+            ..moveTo(x0, yOf(gVals[i - 1]))
+            ..lineTo(x, yOf(gv))
+            ..lineTo(x, yOf(rv))
+            ..lineTo(x0, yOf(rVals[i - 1]))
+            ..close();
+          ribbonPaint.color = (gv >= rv ? _up : _down).withValues(alpha: 0.12);
+          canvas.drawPath(quad, ribbonPaint);
+        }
+
+        if (gv.isFinite) {
+          final y = yOf(gv);
+          if (!gOpen) {
+            greenPath.moveTo(x, y);
+            gOpen = true;
+          } else {
+            greenPath.lineTo(x, y);
+          }
+        } else {
+          gOpen = false;
+        }
+
+        if (rv.isFinite) {
+          final y = yOf(rv);
+          if (!rOpen) {
+            redPath.moveTo(x, y);
+            rOpen = true;
+          } else {
+            redPath.lineTo(x, y);
+          }
+        } else {
+          rOpen = false;
+        }
+      }
+
+      canvas.drawPath(
+        redPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 2.2
+          ..color = _down,
+      );
+      canvas.drawPath(
+        greenPath,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..strokeWidth = 2.3
+          ..color = _up,
+      );
+
+      final triPaint = Paint()..style = PaintingStyle.fill;
+      for (var i = startIdx; i <= endIdx && i < sigs.length; i++) {
+        final s = sigs[i];
+        if (s == 0 || !gVals[i].isFinite) continue;
+        final x = xOf(i.toDouble());
+        if (s == 1) {
+          final y = yOf(c[i].low) + 10;
+          triPaint.color = _up;
+          final tri = Path()
+            ..moveTo(x, y - 5)
+            ..lineTo(x + 5, y + 4)
+            ..lineTo(x - 5, y + 4)
+            ..close();
+          canvas.drawPath(tri, triPaint);
+        } else if (s == -1) {
+          final y = yOf(c[i].high) - 10;
+          triPaint.color = _down;
+          final tri = Path()
+            ..moveTo(x, y + 5)
+            ..lineTo(x + 5, y - 4)
+            ..lineTo(x - 5, y - 4)
+            ..close();
+          canvas.drawPath(tri, triPaint);
+        }
+      }
+      canvas.restore();
+
+      var lastIdx = gVals.length - 1;
+      while (lastIdx >= 0 && !gVals[lastIdx].isFinite) {
+        lastIdx--;
+      }
+      if (lastIdx >= 0 && inY(gVals[lastIdx])) {
+        _txt(
+          canvas,
+          'IS',
+          Offset(math.max(2.0, w - 34), yOf(gVals[lastIdx]) - 14),
+          color: gVals[lastIdx] >= rVals[lastIdx] ? _up : _down,
           size: 9.5,
           bold: true,
         );
