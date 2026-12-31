@@ -2812,14 +2812,14 @@ class _ChartScreenState extends State<ChartScreen> {
     ),
   );
 
-  /// كل طبقات الشارت وإعداداته في قائمة واحدة مرتبة.
+  /// كل طبقات الشارت وإعداداته في قائمة واحدة مرتبة (بتصميم موحّد مع لوحة المؤشرات ومنصة الشارت).
   void _showLayers() {
     showModalBottomSheet(
       context: context,
       backgroundColor: AppColors.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
       ),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -2828,111 +2828,198 @@ class _ChartScreenState extends State<ChartScreen> {
             setSheet(() {});
           }
 
-          Widget head(String t, IconData i) => Padding(
-            padding: const EdgeInsets.only(top: 14, bottom: 8),
+          Widget head(String t, String sub, IconData i) => Padding(
+            padding: const EdgeInsets.only(top: 16, bottom: 8),
             child: Row(
               children: [
-                Icon(i, size: 16, color: AppColors.gold),
+                Icon(i, size: 17, color: AppColors.gold),
                 const SizedBox(width: 6),
                 Text(
                   t,
                   style: const TextStyle(
                     color: AppColors.text,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w900,
                     fontSize: 13.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.muted,
+                      fontSize: 10.5,
+                    ),
                   ),
                 ),
               ],
             ),
           );
-          // بلاطة تشغيل/إطفاء: أيقونة + اسم + وصف قصير
+
+          // بطاقة طبقة متوهجة مع مفتاح تشغيل متحرك (مطابقة لبطاقات المؤشرات)
           Widget tile(
             IconData icon,
             String name,
             String sub,
             bool on,
             VoidCallback toggle,
-          ) => Material(
-            color: on ? AppColors.gold.withOpacity(0.12) : AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
+          ) => AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            decoration: BoxDecoration(
+              gradient: on
+                  ? const LinearGradient(
+                      colors: [Color(0xFF241F12), AppColors.card],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    )
+                  : null,
+              color: on ? null : AppColors.card,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
                 color: on ? AppColors.gold : AppColors.border,
-                width: on ? 1.3 : 0.8,
+                width: on ? 1.4 : 0.8,
               ),
+              boxShadow: on
+                  ? [
+                      BoxShadow(
+                        color: AppColors.gold.withOpacity(0.15),
+                        blurRadius: 12,
+                      ),
+                    ]
+                  : null,
             ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => upd(toggle),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        color: on ? AppColors.gold : AppColors.surface,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        icon,
-                        size: 17,
-                        color: on ? AppColors.onAccent : AppColors.muted,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => upd(toggle),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: on ? AppColors.gold : AppColors.text,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (sub.isNotEmpty)
-                            Text(
-                              sub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: AppColors.muted,
-                                fontSize: 10,
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: on
+                                  ? AppColors.gold.withOpacity(0.18)
+                                  : AppColors.surface,
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: on
+                                    ? AppColors.gold.withOpacity(0.5)
+                                    : AppColors.border,
+                                width: 0.7,
                               ),
                             ),
+                            child: Icon(
+                              icon,
+                              size: 15,
+                              color: on ? AppColors.gold : AppColors.muted,
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: on ? AppColors.gold : AppColors.text,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          // مفتاح تشغيل صغير متحرك
+                          AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            width: 34,
+                            height: 19,
+                            padding: const EdgeInsets.all(2),
+                            alignment: on
+                                ? AlignmentDirectional.centerStart
+                                : AlignmentDirectional.centerEnd,
+                            decoration: BoxDecoration(
+                              color: on ? AppColors.gold : AppColors.surface,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: on ? AppColors.gold : AppColors.border,
+                              ),
+                            ),
+                            child: Container(
+                              width: 14,
+                              height: 14,
+                              decoration: BoxDecoration(
+                                color: on ? AppColors.onAccent : AppColors.muted,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
                         ],
                       ),
-                    ),
-                  ],
+                      const Spacer(),
+                      if (sub.isNotEmpty)
+                        Text(
+                          sub,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: on
+                                ? AppColors.text.withOpacity(0.85)
+                                : AppColors.muted,
+                            fontSize: 10.5,
+                            fontWeight: on ? FontWeight.w600 : FontWeight.w400,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
           );
+
           Widget grid(List<Widget> c) => GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 8,
             crossAxisSpacing: 8,
-            childAspectRatio: 3.0,
+            childAspectRatio: 2.25,
             children: c,
           );
+
           final st = context.read<AppState>();
-          final onCount = _indicators(st).where((x) => x.on).length;
+          final onIndCount = _indicators(st).where((x) => x.on).length;
+          final activeLayerCount = [
+            layers.vol,
+            layers.algo,
+            layers.fc,
+            layers.pats,
+            layers.sr,
+            layers.ema,
+            layers.zones,
+            layers.levels,
+            layers.vp,
+            layers.poc,
+            layers.vwap,
+            layers.fib,
+            layers.ce,
+            st.settings.extraSameDir,
+          ].where((b) => b).length;
+
           return DraggableScrollableSheet(
             expand: false,
-            initialChildSize: 0.78,
+            initialChildSize: 0.80,
             maxChildSize: 0.95,
             builder: (_, ctl) => ListView(
               controller: ctl,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
               children: [
                 Center(
                   child: Container(
@@ -2945,83 +3032,181 @@ class _ChartScreenState extends State<ChartScreen> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.layers_rounded, size: 20, color: AppColors.gold),
-                    SizedBox(width: 8),
-                    Text(
+                    const Icon(
+                      Icons.layers_rounded,
+                      size: 22,
+                      color: AppColors.gold,
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
                       'طبقات الشارت',
                       style: TextStyle(
                         color: AppColors.text,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.gold.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'مشغّل: $activeLayerCount',
+                        style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (activeLayerCount > 0)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          minimumSize: const Size(0, 30),
+                        ),
+                        onPressed: () => upd(() {
+                          layers
+                            ..vol = false
+                            ..algo = false
+                            ..fc = false
+                            ..pats = false
+                            ..sr = false
+                            ..ema = false
+                            ..zones = false
+                            ..levels = false
+                            ..vp = false
+                            ..poc = false
+                            ..vwap = false
+                            ..fib = false
+                            ..ce = false;
+                        }),
+                        child: const Text(
+                          'إطفاء الكل',
+                          style: TextStyle(
+                            color: AppColors.muted,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
-                // المؤشرات لها لوحتها الخاصة
-                const SizedBox(height: 12),
-                Material(
-                  color: AppColors.card,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: const BorderSide(color: AppColors.gold, width: 1),
+                const SizedBox(height: 4),
+                Text(
+                  '${st.symbol.code} • ${st.tf.toUpperCase()} — خصّص مظهر الشارت والمستويات والأدوات المساعدة.',
+                  style: const TextStyle(
+                    color: AppColors.muted,
+                    fontSize: 11,
+                    height: 1.4,
                   ),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      Navigator.of(ctx).pop();
-                      _showIndicators();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.auto_graph_rounded,
-                            color: AppColors.gold,
-                            size: 22,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'المؤشرات والتوصيات',
-                                  style: TextStyle(
-                                    color: AppColors.text,
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                                Text(
-                                  'King، الإجماع، Fast، MTF وغيرها — المشغّل الآن: $onCount',
-                                  style: const TextStyle(
-                                    color: AppColors.muted,
-                                    fontSize: 10.5,
-                                  ),
-                                ),
-                              ],
+                ),
+                const SizedBox(height: 10),
+                // بطاقة الانتقال السريع إلى لوحة المؤشرات
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF241F12), AppColors.card],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.gold.withOpacity(0.65),
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.gold.withOpacity(0.10),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        _showIndicators();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: AppColors.gold.withOpacity(0.18),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Icon(
+                                Icons.auto_graph_rounded,
+                                color: AppColors.gold,
+                                size: 20,
+                              ),
                             ),
-                          ),
-                          const Icon(
-                            Icons.chevron_left_rounded,
-                            color: AppColors.gold,
-                          ),
-                        ],
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'المؤشرات والتوصيات',
+                                    style: TextStyle(
+                                      color: AppColors.text,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                  Text(
+                                    'King، W، EPRO، FR، الإجماع وغيرها — المشغّل الآن: $onIndCount',
+                                    style: const TextStyle(
+                                      color: AppColors.muted,
+                                      fontSize: 10.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.gold.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: const Icon(
+                                Icons.chevron_left_rounded,
+                                color: AppColors.gold,
+                                size: 18,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-                // أوضاع جاهزة بلمسة واحدة
-                const SizedBox(height: 12),
+                // أوضاع جاهزة بلمسة واحدة (مطابقة لأزرار الأوضاع الجاهزة في المؤشرات)
+                const SizedBox(height: 10),
                 Row(
                   children: [
-                    for (final (name, icon, apply)
-                        in <(String, IconData, VoidCallback)>[
+                    for (final (name, sub, icon, apply)
+                        in <(String, String, IconData, VoidCallback)>[
                           (
                             'نظيف',
+                            'شموع فقط',
                             Icons.cleaning_services_outlined,
                             () {
                               layers
@@ -3030,6 +3215,7 @@ class _ChartScreenState extends State<ChartScreen> {
                                 ..zones = false
                                 ..levels = false
                                 ..vp = false
+                                ..poc = false
                                 ..vwap = false
                                 ..fib = false
                                 ..ce = false
@@ -3039,6 +3225,7 @@ class _ChartScreenState extends State<ChartScreen> {
                           ),
                           (
                             'ترند',
+                            'EMA + دعم',
                             Icons.trending_up_rounded,
                             () {
                               layers
@@ -3054,6 +3241,7 @@ class _ChartScreenState extends State<ChartScreen> {
                           ),
                           (
                             'مناطق',
+                            'OB + Fib',
                             Icons.crop_square_rounded,
                             () {
                               layers
@@ -3069,6 +3257,7 @@ class _ChartScreenState extends State<ChartScreen> {
                           ),
                           (
                             'حجم',
+                            'VP + VWAP',
                             Icons.stacked_bar_chart_rounded,
                             () {
                               layers
@@ -3091,9 +3280,9 @@ class _ChartScreenState extends State<ChartScreen> {
                             color: AppColors.card,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(11),
-                              side: const BorderSide(
-                                color: AppColors.border,
-                                width: 0.8,
+                              side: BorderSide(
+                                color: AppColors.gold.withOpacity(0.45),
+                                width: 0.9,
                               ),
                             ),
                             child: InkWell(
@@ -3101,19 +3290,29 @@ class _ChartScreenState extends State<ChartScreen> {
                               onTap: () => upd(apply),
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
+                                  vertical: 8,
+                                  horizontal: 4,
                                 ),
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Icon(icon, size: 19, color: AppColors.gold),
+                                    Icon(icon, size: 18, color: AppColors.gold),
                                     const SizedBox(height: 3),
                                     Text(
                                       name,
                                       style: const TextStyle(
                                         color: AppColors.text,
                                         fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    Text(
+                                      sub,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: AppColors.muted,
+                                        fontSize: 9.5,
                                       ),
                                     ),
                                   ],
@@ -3125,46 +3324,77 @@ class _ChartScreenState extends State<ChartScreen> {
                       ),
                   ],
                 ),
-                head('شكل الشارت', Icons.candlestick_chart_rounded),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    _seg(
-                      const [
-                        ('candle', 'شموع'),
-                        ('ha', 'Heikin Ashi'),
-                        ('line', 'خطي'),
-                      ],
-                      layers.type,
-                      (v) => upd(() => layers.type = v),
-                    ),
-                    _seg(
-                      const [
-                        ('rsi', 'RSI سريع (7)'),
-                        ('macd', 'MACD'),
-                        ('macd_fast', 'سريع مفلتر'),
-                        ('or_flow', 'OR Flow'),
-                        ('none', 'بدون'),
-                      ],
-                      layers.sub,
-                      (v) => upd(() => layers.sub = v),
-                    ),
-                  ],
-                ),
-                if (layers.sub == 'macd_fast')
-                  const Padding(
-                    padding: EdgeInsetsDirectional.only(
-                      start: 6,
-                      top: 3,
-                      bottom: 7,
-                    ),
-                    child: Text(
-                      'تجريبي 8/21/5: تقاطع فقط + اتجاه EMA50 + حد زخم ATR + تهدئة 5 شمعات؛ الأسهم لا تظهر على آخر شمعة غير مكتملة.',
-                      style: TextStyle(color: AppColors.muted, fontSize: 10.5),
+                head('شكل الشارت', 'نوع الرسم واللوحة السفلية', Icons.candlestick_chart_rounded),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppColors.gold.withOpacity(0.35),
+                      width: 0.8,
                     ),
                   ),
-                const SizedBox(height: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'نوع الشموع',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _seg(
+                        const [
+                          ('candle', 'شموع'),
+                          ('ha', 'Heikin Ashi'),
+                          ('line', 'خطي'),
+                        ],
+                        layers.type,
+                        (v) => upd(() => layers.type = v),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'اللوحة السفلية',
+                        style: TextStyle(
+                          color: AppColors.muted,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      _seg(
+                        const [
+                          ('rsi', 'RSI سريع (7)'),
+                          ('macd', 'MACD'),
+                          ('macd_fast', 'سريع مفلتر'),
+                          ('or_flow', 'OR Flow'),
+                          ('none', 'بدون'),
+                        ],
+                        layers.sub,
+                        (v) => upd(() => layers.sub = v),
+                      ),
+                      if (layers.sub == 'macd_fast')
+                        const Padding(
+                          padding: EdgeInsetsDirectional.only(
+                            start: 4,
+                            top: 6,
+                          ),
+                          child: Text(
+                            'تجريبي 8/21/5: تقاطع فقط + اتجاه EMA50 + حد زخم ATR + تهدئة 5 شمعات؛ الأسهم لا تظهر على آخر شمعة غير مكتملة.',
+                            style: TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
                 grid([
                   tile(
                     Icons.bar_chart_rounded,
@@ -3195,7 +3425,7 @@ class _ChartScreenState extends State<ChartScreen> {
                     () => layers.pats = !layers.pats,
                   ),
                 ]),
-                head('خطوط ومستويات', Icons.straighten_rounded),
+                head('خطوط ومستويات', 'الدعوم والسيولة والمتوسطات', Icons.straighten_rounded),
                 grid([
                   tile(
                     Icons.align_vertical_center_rounded,
@@ -3261,7 +3491,7 @@ class _ChartScreenState extends State<ChartScreen> {
                     () => layers.ce = !layers.ce,
                   ),
                 ]),
-                head('خيارات الصفقات', Icons.tune_rounded),
+                head('خيارات الصفقات', 'إعدادات الإشارات الإضافية', Icons.tune_rounded),
                 grid([
                   tile(
                     Icons.add_circle_outline_rounded,
