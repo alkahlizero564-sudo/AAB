@@ -14,6 +14,7 @@ import '../analysis/we_indicator.dart';
 import '../analysis/ss_indicator.dart';
 import '../analysis/nx_indicator.dart';
 import '../analysis/w_indicator.dart';
+import '../analysis/t_indicator.dart';
 import '../analysis/gf_indicator.dart';
 import '../analysis/poc_indicator.dart';
 import '../analysis/lo_indicator.dart';
@@ -116,6 +117,7 @@ class ChartLayers {
   bool za = false; // مؤشر ZA: عبور الإغلاق مع بوابة الاتجاه وفق ملف الفريم.
   bool maestro = false; // المايسترو: Flow Core v8 مع خريطة Entry/SL/TP
   bool wa = false; // WA (KAE): مؤشر الامتصاص والتمدد الحركي
+  bool t = false; // T: مؤشر سحب السيولة والارتداد مع أهداف TP1/TP2 ووقف بنيوي
   bool structureDots = true; // عرض نقاط انتقال هيكل السوق
   bool rsiGrade7 = true; // إشارات RSI السريع بدرجات A–E
   String type = 'candle'; // candle | ha (Heikin Ashi) | line
@@ -185,6 +187,7 @@ class ChartLayers {
     'za': za,
     'maestro': maestro,
     'wa': wa,
+    't': t,
     'structureDots': structureDots,
     'rsiGrade7': rsiGrade7,
     'type': type,
@@ -254,6 +257,7 @@ class ChartLayers {
     za = b('za', za);
     maestro = b('maestro', maestro);
     wa = b('wa', wa);
+    t = b('t', t);
     structureDots = b('structureDots', structureDots);
     // ترقية إعداد قديم: فعّل النسخة السريعة مرة عند إزالة خيار التقليدي.
     rsiGrade7 = j.containsKey('rsiGrade14') ? true : b('rsiGrade7', rsiGrade7);
@@ -301,6 +305,7 @@ class ChartLayers {
     bool? star,
     bool? maestro,
     bool? wa,
+    bool? t,
   }) => ChartLayers()
     ..fib = fib
     ..vp = vp
@@ -363,6 +368,7 @@ class ChartLayers {
     ..za = za
     ..maestro = maestro ?? this.maestro
     ..wa = wa ?? this.wa
+    ..t = t ?? this.t
     ..structureDots = structureDots
     ..rsiGrade7 = rsiGrade7
     ..tz = tz
@@ -1287,6 +1293,7 @@ class _Painter extends CustomPainter {
         : const <NovaChannelPoint>[];
     final novaSignalsOnChart = L.nova ? novaSignals(c) : const <NovaSignal>[];
     final waSignalsOnChart = L.wa ? computeKae(c).signals : const <KaeSignal>[];
+    final tSignalsOnChart = L.t ? buildT(c).signals : const <TSignal>[];
     final edgeSignalsOnChart = L.edgeCore
         ? edgeCoreSignals(c, higher: higher)
         : const <EdgeCoreSignal>[];
@@ -1298,6 +1305,10 @@ class _Painter extends CustomPainter {
     KaeSignal? latestVisibleWa;
     for (final signal in waSignalsOnChart) {
       if (signal.index >= i0 && signal.index <= i1) latestVisibleWa = signal;
+    }
+    TSignal? latestVisibleT;
+    for (final signal in tSignalsOnChart) {
+      if (signal.index >= i0 && signal.index <= i1) latestVisibleT = signal;
     }
     EdgeCoreSignal? latestVisibleEdge;
     for (final signal in edgeSignalsOnChart) {
@@ -1435,6 +1446,16 @@ class _Painter extends CustomPainter {
         latestVisibleCd!.entry,
         latestVisibleCd!.stopLoss,
         latestVisibleCd!.tp3,
+      ]) {
+        hi = math.max(hi, price);
+        lo = math.min(lo, price);
+      }
+    }
+    if (latestVisibleT != null) {
+      for (final double price in <double>[
+        latestVisibleT!.entry,
+        latestVisibleT!.stopLoss,
+        latestVisibleT!.tp2,
       ]) {
         hi = math.max(hi, price);
         lo = math.min(lo, price);
@@ -1900,6 +1921,101 @@ class _Painter extends CustomPainter {
       waTarget(signal.stopLoss, 'SL', _down);
       waTarget(signal.tp1, 'TP1 1.2R', const Color(0xFF38BDF8));
       waTarget(signal.tp2, 'TP2 2.0R', const Color(0xFF22C55E), width: 1.4);
+    }
+
+    // إشارات T: سحب السيولة الناضجة والارتداد مع مستويات الدخول والوقف وTP1 (1.0R) وTP2 (2.0R).
+    if (L.t) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, w, h));
+      for (final signal in tSignalsOnChart) {
+        if (signal.index < i0 || signal.index > i1) continue;
+        final buy = signal.isBuy;
+        final x = xOf(signal.index.toDouble());
+        final poolStartX = math.max(
+          0.0,
+          xOf(math.max(i0, signal.poolStartIndex).toDouble()),
+        );
+        final poolColor = buy
+            ? const Color(0xFF38BDF8)
+            : const Color(0xFFFB923C);
+        if (inY(signal.sweptPoolPrice)) {
+          final py = yOf(signal.sweptPoolPrice);
+          canvas.drawLine(
+            Offset(poolStartX, py),
+            Offset(x, py),
+            Paint()
+              ..color = poolColor.withValues(alpha: 0.82)
+              ..strokeWidth = 1.6,
+          );
+          canvas.drawCircle(
+            Offset(x, py),
+            3.2,
+            Paint()..color = poolColor,
+          );
+        }
+
+        final y = yOf(buy ? c[signal.index].low : c[signal.index].high);
+        final color = buy ? const Color(0xFF00E676) : const Color(0xFFFF5252);
+        final marker = Path();
+        if (buy) {
+          marker
+            ..moveTo(x, y + 14)
+            ..lineTo(x - 6.5, y + 24)
+            ..lineTo(x + 6.5, y + 24)
+            ..close();
+        } else {
+          marker
+            ..moveTo(x, y - 14)
+            ..lineTo(x - 6.5, y - 24)
+            ..lineTo(x + 6.5, y - 24)
+            ..close();
+        }
+        canvas.drawPath(marker, Paint()..color = color.withValues(alpha: 0.96));
+        _txt(
+          canvas,
+          buy ? 'T BUY' : 'T SELL',
+          Offset(math.max(2.0, x - 24), buy ? y + 26 : y - 38),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.94),
+        );
+      }
+      canvas.restore();
+    }
+
+    if (L.t && latestVisibleT != null) {
+      final signal = latestVisibleT!;
+      final startX = math.max(0.0, xOf(signal.index.toDouble()));
+      void tTarget(
+        double price,
+        String label,
+        Color color, {
+        double width = 1.1,
+      }) {
+        if (!inY(price)) return;
+        final y = yOf(price);
+        final pen = Paint()
+          ..color = color.withValues(alpha: 0.92)
+          ..strokeWidth = width;
+        _dashed(canvas, startX, w, y, pen, dash: 5, gap: 3);
+        _txt(
+          canvas,
+          'T $label',
+          Offset(math.max(2.0, w - 88), y - 13),
+          color: Colors.white,
+          size: 8.5,
+          bold: true,
+          bg: color.withValues(alpha: 0.92),
+          rtl: false,
+        );
+        _axis.add((y, sym.fmt(price), 'T $label', color));
+      }
+
+      tTarget(signal.entry, 'ENTRY', const Color(0xFFE8F1FF), width: 1.5);
+      tTarget(signal.stopLoss, 'SL', _down);
+      tTarget(signal.tp1, 'TP1 1.0R', const Color(0xFF38BDF8));
+      tTarget(signal.tp2, 'TP2 2.0R', const Color(0xFF22C55E), width: 1.4);
     }
 
     // ── GH v14: خطة صفقة احترافية — مناطق واضحة ومستويات قابلة للقراءة.

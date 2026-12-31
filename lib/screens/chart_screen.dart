@@ -751,6 +751,14 @@ class _ChartScreenState extends State<ChartScreen> {
       toggle: () => layers.w = !layers.w,
     ),
     (
+      name: 'T',
+      emoji: '💧',
+      desc: 'T (Liquidity Sweep): سحب مجمّعات السيولة الناضجة مع ارتداد وتوافق الاتجاه وكفاءة الحركة، مع وقف بنيوي وهدفين TP1 1.0R وTP2 2.0R.',
+      health: null,
+      on: layers.t,
+      toggle: () => layers.t = !layers.t,
+    ),
+    (
       name: 'GF',
       emoji: '🎯',
       desc: 'EPRO + HH + FR الفعلية؛ توافق ثلاثي مع كسر قمة/قاع مؤكد، دخول افتتاح الشمعة التالية، وقف و3 أهداف R. تجريبي وغير مضمون.',
@@ -1262,6 +1270,7 @@ class _ChartScreenState extends State<ChartScreen> {
                 'SS',
                 'NX',
                 'W',
+                'T',
                 'GF',
                 'AOR',
                 'AM',
