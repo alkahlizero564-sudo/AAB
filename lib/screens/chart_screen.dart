@@ -1669,15 +1669,37 @@ class _ChartScreenState extends State<ChartScreen> {
                   : '${result.signals.length} إشارة ضمن البيانات • الأداء غير مثبت';
             }
             if (x.name == 'ZA') {
-              return zaResultFor(st)?.status ?? 'جاري حساب ZA…';
+              return zaResultFor(st)?.status ??
+                  (x.on ? 'جاري حساب ZA…' : 'جاهز للتفعيل');
             }
             if (x.name == 'RSI سريع') {
               return rsiGradeStatus(st.candles);
             }
+            if (x.name == 'WA' ||
+                x.name == 'OR Flow' ||
+                x.name == 'HH' ||
+                x.name == 'FR' ||
+                x.name == 'WE' ||
+                x.name == 'SS' ||
+                x.name == 'NX' ||
+                x.name == 'W' ||
+                x.name == 'T' ||
+                x.name == 'HX' ||
+                x.name == 'IS' ||
+                x.name == 'GF' ||
+                x.name == 'GH' ||
+                x.name == 'CD' ||
+                x.name == 'المايسترو' ||
+                x.name == 'هيكل Z') {
+              if (st.candles.length < 60) {
+                return 'بانتظار شموع كافية على ${st.tf}';
+              }
+              return x.on ? 'مفعّل على الشارت' : 'جاهز للتفعيل';
+            }
             if (x.name == 'Z') {
               final zr = zResultFor(st);
-              if (zr == null) return 'جاري الحساب…';
-              if (zr.lean == 0) return 'جاري الحساب…';
+              if (zr == null) return x.on ? 'جاري الحساب…' : 'جاهز للتفعيل';
+              if (zr.lean == 0) return x.on ? 'لا إشارة واضحة الآن' : 'جاهز للتفعيل';
               if (zr.signal == 0 && zr.quality == 0) {
                 return 'لا إشارة الآن (الشروط غير متحققة)';
               }
@@ -1693,7 +1715,7 @@ class _ChartScreenState extends State<ChartScreen> {
             if (x.name == 'LT') return _ltStatus(st);
             if (x.name == 'TZ') {
               final td = trendZoneCached(st.candles);
-              if (td.zone.isEmpty) return 'جاري الحساب…';
+              if (td.zone.isEmpty) return 'جاهز للتفعيل';
               final fc = futureChannels(st.candles);
               final now = fc.isEmpty ? td.zone.last : fc.last.dir;
               return now > 0
@@ -1704,7 +1726,7 @@ class _ChartScreenState extends State<ChartScreen> {
             }
             if (x.name == 'Q') {
               final q = st.qR;
-              if (q == null) return 'جاري الحساب…';
+              if (q == null) return x.on ? 'جاري الحساب…' : 'جاهز للتفعيل';
               return 'السوق ${q.regimeAr} • ${q.leanUp
                   ? 'أقرب للصعود'
                   : q.leanDown
@@ -1713,12 +1735,14 @@ class _ChartScreenState extends State<ChartScreen> {
             }
             if (x.name == 'PQ') {
               return st.pqV == null || st.pqV!.closed == 0
-                  ? 'جاري الحساب…'
+                  ? (x.on ? 'جاري الحساب…' : 'جاهز للتفعيل')
                   : 'الآن ${(st.pqV!.winRate * 100).toStringAsFixed(0)}% من ${st.pqV!.closed}';
             }
             if (x.name == 'MTF' && !st.mtfOn) return 'شغّله ليظهر أداؤه الآن';
             if (x.name == 'Fast' && !st.fastOn) return 'شغّله ليظهر أداؤه الآن';
-            if (h == null) return 'جاري الحساب…';
+            if (h == null) {
+              return x.on ? 'مفعّل على الشارت' : 'جاهز للتفعيل';
+            }
             if (h.trades < 20) return 'عينة صغيرة (${h.trades} صفقة)';
             return 'الآن ${(h.winRate * 100).toStringAsFixed(0)}% من ${h.trades} صفقة';
           }

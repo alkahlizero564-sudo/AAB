@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'analysis/ob_stars.dart';
-import 'models.dart';
 import 'screens/home_shell.dart';
 import 'state/app_state.dart';
 import 'state/premarket_state.dart';
@@ -37,93 +35,9 @@ class App extends StatelessWidget {
       scrollBehavior: const _SmoothScroll(),
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,
-        child: Stack(
-          children: [
-            child!,
-            const Positioned(left: 12, bottom: 90, child: _TestButton()),
-          ],
-        ),
+        child: child!,
       ),
       home: const HomeShell(),
-    );
-  }
-}
-
-/// زر اختبار مؤقت (يُحذف بعد الانتهاء).
-class _TestButton extends StatelessWidget {
-  const _TestButton();
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.amber,
-      elevation: 4,
-      shape: const CircleBorder(),
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () {
-          final ctx = navKey.currentContext;
-          if (ctx == null) return;
-          final st = ctx.read<AppState>();
-          showDialog(context: ctx, builder: (_) => _TestDialog(st));
-        },
-        child: const Padding(
-          padding: EdgeInsets.all(12),
-          child: Icon(Icons.science, color: Colors.black),
-        ),
-      ),
-    );
-  }
-}
-
-class _TestDialog extends StatefulWidget {
-  final AppState st;
-  const _TestDialog(this.st);
-
-  @override
-  State<_TestDialog> createState() => _TestDialogState();
-}
-
-class _TestDialogState extends State<_TestDialog> {
-  late final Future<List<Candle>> _data;
-
-  @override
-  void initState() {
-    super.initState();
-    _data = widget.st.fetchLong(count: 3000).catchError((_) => widget.st.candles);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final st = widget.st;
-    return AlertDialog(
-      title: const Text('OB نجوم'),
-      content: FutureBuilder<List<Candle>>(
-        future: _data,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const SizedBox(
-                height: 60, child: Center(child: CircularProgressIndicator()));
-          }
-          final c = snap.data ?? const <Candle>[];
-          if (c.length < 300) {
-            return const Text('الشموع قليلة. افتح الشارت وانتظر التحميل ثم أعد المحاولة.');
-          }
-          return SingleChildScrollView(
-            child: Text(
-              '${st.symbol.code} | ${st.tf} | ${c.length} شمعة\n\n'
-              '${obStarReport(c)}',
-              style: const TextStyle(fontSize: 13),
-            ),
-          );
-        },
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('إغلاق'),
-        ),
-      ],
     );
   }
 }
