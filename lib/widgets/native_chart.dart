@@ -1067,7 +1067,7 @@ class _Painter extends CustomPainter {
     Color(0xFFFF1744),
   ];
 
-  static const _up = AppColors.up, _down = AppColors.down;
+  static const _up = AppColors.tvUp, _down = AppColors.tvDown;
 
   /// علامات النجوم: «ضغط» و«قاع أعلى»/«قمة أدنى» و«+» للإشارة الإضافية
   String _starTag(StarResult r, int i, int d, bool extra) => [
@@ -1254,7 +1254,7 @@ class _Painter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     _axis.clear();
     sm?.moving = false;
-    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.bg);
+    canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.tvBg);
     final n = c.length;
     if (n < 2) {
       _txt(
@@ -1549,7 +1549,7 @@ class _Painter extends CustomPainter {
         ..shader = const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFF111117), AppColors.bg],
+          colors: [Color(0xFF161B29), AppColors.tvBg],
         ).createShader(Rect.fromLTWH(0, 0, w, fullH)),
     );
     // ── منطقة الاتجاه (هيكل السوق): صندوق بين آخر قمة وآخر قاع، لونه أخضر (صاعد) / أحمر (هابط) / رمادي (متذبذب)
@@ -5326,6 +5326,12 @@ class _Painter extends CustomPainter {
           color: (redValues.last.isFinite && lastGreen >= redValues.last)
               ? _up
               : _down,
+          size: 9.5,
+          bold: true,
+        );
+      }
+    }
+
     // IS: خطان متحركان (أخضر سريع + أحمر مرجعي) من HH وFR وEPRO.
     // تقاطع الأخضر فوق الأحمر = صعود، وتحت الأحمر = هبوط.
     if (L.isLine && isResult != null && isResult.green.isNotEmpty) {

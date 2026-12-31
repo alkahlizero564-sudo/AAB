@@ -18,6 +18,20 @@ class AppColors {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
+
+  // لوحة TradingView Pro Dark لمنصة الشارت ولوحة المؤشرات
+  static const tvBg = Color(0xFF131722);
+  static const tvSurface = Color(0xFF10141F);
+  static const tvPanel = Color(0xFF171C28);
+  static const tvCard = Color(0xFF1E2433);
+  static const tvBorder = Color(0xFF2A3347);
+  static const tvBorderSoft = Color(0xFF1F2738);
+  static const tvBlue = Color(0xFF2962FF);
+  static const tvBlueLight = Color(0xFF60A5FA);
+  static const tvUp = Color(0xFF089981);
+  static const tvDown = Color(0xFFF23645);
+  static const tvMuted = Color(0xFF8492A6);
+  static const tvDim = Color(0xFF5C677D);
 }
 
 ThemeData buildTheme() {

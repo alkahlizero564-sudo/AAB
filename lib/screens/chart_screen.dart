@@ -860,6 +860,8 @@ class _ChartScreenState extends State<ChartScreen> {
       health: null,
       on: layers.hx,
       toggle: () => layers.hx = !layers.hx,
+    ),
+    (
       name: 'IS',
       emoji: '〰️',
       desc: 'خطان متحركان (أخضر سريع + أحمر مرجعي) مبنيان من HH وFR وEPRO؛ تقاطع الأخضر فوق الأحمر صعود وتحته هبوط مع هامش ارتداد 0.06 ATR.',
@@ -1241,70 +1243,89 @@ class _ChartScreenState extends State<ChartScreen> {
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Material(
-        color: AppColors.card,
-        shape: RoundedRectangleBorder(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(9),
-          side: const BorderSide(color: AppColors.gold, width: 0.9),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.tvBlue.withValues(alpha: 0.30),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ],
         ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _showIndicators,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 9),
-            child: Row(
-              children: [
-                const Icon(Icons.tune_rounded, size: 16, color: AppColors.gold),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: on.isEmpty
-                      ? const Text(
-                          'المؤشرات — اختر مؤشراً',
-                          style: TextStyle(
-                            color: AppColors.muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        )
-                      : Text.rich(
-                          TextSpan(children: spans),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: AppColors.text,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                ),
-                if (on.isNotEmpty) ...[
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5.5,
-                      vertical: 1,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.gold.withOpacity(0.18),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      '${on.length}',
-                      style: const TextStyle(
-                        color: AppColors.gold,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                      ),
+        child: Material(
+          color: AppColors.tvBlue,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(9),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _showIndicators,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              child: Row(
+                children: [
+                  const Text(
+                    'ƒx',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
                     ),
                   ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: on.isEmpty
+                        ? const Text(
+                            'المؤشرات',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        : Text.rich(
+                            TextSpan(children: spans),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                  ),
+                  if (on.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        '${on.length}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 2),
+                  const Icon(
+                    Icons.keyboard_arrow_up_rounded,
+                    size: 18,
+                    color: Colors.white,
+                  ),
                 ],
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.keyboard_arrow_up_rounded,
-                  size: 18,
-                  color: AppColors.gold,
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -1323,10 +1344,11 @@ class _ChartScreenState extends State<ChartScreen> {
 
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.tvBg,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        side: BorderSide(color: AppColors.tvBorder, width: 0.8),
       ),
       builder: (_) => StatefulBuilder(
         builder: (ctx, setSheet) {
@@ -1785,179 +1807,193 @@ class _ChartScreenState extends State<ChartScreen> {
                     _ => ('خريطة', AppColors.muted),
                   };
             return AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
+              duration: const Duration(milliseconds: 160),
+              margin: const EdgeInsets.only(bottom: 6),
               decoration: BoxDecoration(
                 gradient: x.on
-                    ? const LinearGradient(
-                        colors: [Color(0xFF282213), AppColors.card],
-                        begin: Alignment.topRight,
-                        end: Alignment.bottomLeft,
+                    ? LinearGradient(
+                        colors: [
+                          AppColors.tvBlue.withValues(alpha: 0.16),
+                          AppColors.tvPanel,
+                        ],
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
                       )
                     : null,
-                color: x.on ? null : AppColors.card,
-                borderRadius: BorderRadius.circular(14),
+                color: x.on ? null : AppColors.tvPanel,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: x.on ? AppColors.gold : AppColors.border,
-                  width: x.on ? 1.4 : 0.8,
+                  color: x.on
+                      ? AppColors.tvBlue.withValues(alpha: 0.72)
+                      : AppColors.tvBorderSoft,
+                  width: x.on ? 1.2 : 0.8,
                 ),
-                boxShadow: x.on
-                    ? [
-                        BoxShadow(
-                          color: AppColors.gold.withOpacity(0.16),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                    : null,
               ),
               child: Material(
                 color: Colors.transparent,
                 child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(10),
                   onTap: () {
                     setState(x.toggle);
                     liveCache.remove(x.name);
                     setSheet(() {});
                   },
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8.5,
+                    ),
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Text(x.emoji, style: const TextStyle(fontSize: 13.5)),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                x.name,
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: BoxDecoration(
+                            color: x.on ? AppColors.tvBlueLight : col,
+                            shape: BoxShape.circle,
+                            boxShadow: x.on
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.tvBlue.withValues(
+                                        alpha: 0.6,
+                                      ),
+                                      blurRadius: 6,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      x.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: x.on
+                                            ? const Color(0xFF93C5FD)
+                                            : AppColors.text,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  if (hasAcc) ...[
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: barCol.withValues(alpha: 0.16),
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                      child: Text(
+                                        '${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
+                                        style: TextStyle(
+                                          color: barCol,
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 5,
+                                      vertical: 1,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.tvSurface,
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      fTxt,
+                                      style: TextStyle(
+                                        color: fCol,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                x.desc,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: x.on ? AppColors.gold : AppColors.text,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w900,
+                                style: const TextStyle(
+                                  color: AppColors.tvMuted,
+                                  fontSize: 10.5,
+                                  height: 1.25,
                                 ),
                               ),
-                            ),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: 34,
-                              height: 19,
-                              padding: const EdgeInsets.all(2),
-                              alignment: x.on
-                                  ? AlignmentDirectional.centerStart
-                                  : AlignmentDirectional.centerEnd,
-                              decoration: BoxDecoration(
-                                color: x.on
-                                    ? AppColors.gold
-                                    : AppColors.surface,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: x.on
-                                      ? AppColors.gold
-                                      : AppColors.border,
-                                ),
-                              ),
-                              child: Container(
-                                width: 13,
-                                height: 13,
-                                decoration: BoxDecoration(
-                                  color: x.on
-                                      ? AppColors.onAccent
-                                      : AppColors.muted,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 5),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: fCol.withOpacity(0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            fTxt,
-                            style: TextStyle(
-                              color: fCol,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 5),
-                        Expanded(
-                          child: Text(
-                            x.desc,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.muted,
-                              fontSize: 10.5,
-                              height: 1.32,
-                            ),
-                          ),
-                        ),
-                        if (hasAcc) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(3),
-                                  child: LinearProgressIndicator(
-                                    value: ((a - 50) / 20)
-                                        .clamp(0.02, 1.0)
-                                        .toDouble(),
-                                    minHeight: 4.5,
-                                    backgroundColor: AppColors.surface,
-                                    valueColor: AlwaysStoppedAnimation(barCol),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
+                              const SizedBox(height: 2),
                               Text(
-                                '${a.toStringAsFixed(a == a.roundToDouble() ? 0 : 1)}%',
-                                style: TextStyle(
-                                  color: barCol,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: 5),
-                        Row(
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: col,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Expanded(
-                              child: Text(
                                 live(x),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: col,
-                                  fontSize: 10,
+                                  color: col == AppColors.muted
+                                      ? AppColors.tvDim
+                                      : col,
+                                  fontSize: 9.5,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 34,
+                          height: 19,
+                          padding: const EdgeInsets.all(2),
+                          alignment: x.on
+                              ? AlignmentDirectional.centerStart
+                              : AlignmentDirectional.centerEnd,
+                          decoration: BoxDecoration(
+                            color: x.on
+                                ? AppColors.tvBlue
+                                : const Color(0xFF273043),
+                            borderRadius: BorderRadius.circular(99),
+                            border: Border.all(
+                              color: x.on
+                                  ? AppColors.tvBlue
+                                  : const Color(0xFF35415A),
                             ),
-                          ],
+                            boxShadow: x.on
+                                ? [
+                                    BoxShadow(
+                                      color: AppColors.tvBlue.withValues(
+                                        alpha: 0.45,
+                                      ),
+                                      blurRadius: 8,
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Container(
+                            width: 13,
+                            height: 13,
+                            decoration: BoxDecoration(
+                              color: x.on
+                                  ? Colors.white
+                                  : const Color(0xFF94A3B8),
+                              shape: BoxShape.circle,
+                            ),
+                          ),
                         ),
                       ],
                     ),
@@ -1967,13 +2003,8 @@ class _ChartScreenState extends State<ChartScreen> {
             );
           }
 
-          Widget grid(List<String> names) => GridView.count(
-            crossAxisCount: 2,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 8,
-            crossAxisSpacing: 8,
-            childAspectRatio: 1.28,
+          Widget grid(List<String> names) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (final n in names)
                 if (byName[n] != null) card(byName[n]!),
@@ -2119,17 +2150,18 @@ class _ChartScreenState extends State<ChartScreen> {
             builder: (_, ctl) => Column(
               children: [
                 // رأس ثابت: مقبض + عنوان + بحث + فلاتر
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                Container(
+                  color: AppColors.tvSurface,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                   child: Column(
                     children: [
                       Center(
                         child: Container(
-                          width: 38,
+                          width: 36,
                           height: 4,
                           decoration: BoxDecoration(
-                            color: AppColors.border,
-                            borderRadius: BorderRadius.circular(2),
+                            color: const Color(0xFF334155),
+                            borderRadius: BorderRadius.circular(99),
                           ),
                         ),
                       ),
@@ -2139,14 +2171,19 @@ class _ChartScreenState extends State<ChartScreen> {
                           Container(
                             width: 30,
                             height: 30,
+                            alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: AppColors.gold.withOpacity(0.14),
-                              borderRadius: BorderRadius.circular(9),
+                              color: AppColors.tvBlue.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(8),
                             ),
-                            child: const Icon(
-                              Icons.auto_graph_rounded,
-                              color: AppColors.gold,
-                              size: 18,
+                            child: const Text(
+                              'ƒx',
+                              style: TextStyle(
+                                color: AppColors.tvBlueLight,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                                fontStyle: FontStyle.italic,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2158,7 +2195,7 @@ class _ChartScreenState extends State<ChartScreen> {
                                   'المؤشرات',
                                   style: TextStyle(
                                     color: AppColors.text,
-                                    fontSize: 16.5,
+                                    fontSize: 16,
                                     fontWeight: FontWeight.w900,
                                     height: 1.15,
                                   ),
@@ -2166,7 +2203,7 @@ class _ChartScreenState extends State<ChartScreen> {
                                 Text(
                                   '${st.symbol.code} • ${st.tf.toUpperCase()}',
                                   style: const TextStyle(
-                                    color: AppColors.muted,
+                                    color: AppColors.tvMuted,
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
                                   ),
@@ -2181,13 +2218,13 @@ class _ChartScreenState extends State<ChartScreen> {
                             ),
                             decoration: BoxDecoration(
                               color: onCount > 0
-                                  ? AppColors.gold.withOpacity(0.16)
-                                  : AppColors.card,
-                              borderRadius: BorderRadius.circular(9),
+                                  ? AppColors.tvBlue.withValues(alpha: 0.16)
+                                  : AppColors.tvPanel,
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: onCount > 0
-                                    ? AppColors.gold.withOpacity(0.5)
-                                    : AppColors.border,
+                                    ? AppColors.tvBlue.withValues(alpha: 0.55)
+                                    : AppColors.tvBorder,
                                 width: 0.8,
                               ),
                             ),
@@ -2195,8 +2232,8 @@ class _ChartScreenState extends State<ChartScreen> {
                               'مشغّل: $onCount',
                               style: TextStyle(
                                 color: onCount > 0
-                                    ? AppColors.gold
-                                    : AppColors.muted,
+                                    ? AppColors.tvBlueLight
+                                    : AppColors.tvMuted,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -2221,13 +2258,21 @@ class _ChartScreenState extends State<ChartScreen> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.down.withOpacity(0.12),
+                                  color: AppColors.tvDown.withValues(
+                                    alpha: 0.14,
+                                  ),
                                   borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: AppColors.tvDown.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    width: 0.8,
+                                  ),
                                 ),
                                 child: const Text(
                                   'إيقاف الكل',
                                   style: TextStyle(
-                                    color: AppColors.down,
+                                    color: AppColors.tvDown,
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -2240,7 +2285,7 @@ class _ChartScreenState extends State<ChartScreen> {
                       const SizedBox(height: 10),
                       // حقل البحث
                       SizedBox(
-                        height: 38,
+                        height: 36,
                         child: TextField(
                           controller: searchCtl,
                           onChanged: (v) => setSheet(() => query = v),
@@ -2251,13 +2296,13 @@ class _ChartScreenState extends State<ChartScreen> {
                           decoration: InputDecoration(
                             hintText: 'ابحث باسم المؤشر أو وظيفته…',
                             hintStyle: const TextStyle(
-                              color: AppColors.muted,
+                              color: AppColors.tvDim,
                               fontSize: 12,
                             ),
                             prefixIcon: const Icon(
                               Icons.search_rounded,
                               size: 18,
-                              color: AppColors.muted,
+                              color: AppColors.tvDim,
                             ),
                             suffixIcon: query.isEmpty
                                 ? null
@@ -2266,7 +2311,7 @@ class _ChartScreenState extends State<ChartScreen> {
                                     icon: const Icon(
                                       Icons.close_rounded,
                                       size: 17,
-                                      color: AppColors.muted,
+                                      color: AppColors.tvMuted,
                                     ),
                                     onPressed: () {
                                       searchCtl.clear();
@@ -2274,30 +2319,30 @@ class _ChartScreenState extends State<ChartScreen> {
                                     },
                                   ),
                             filled: true,
-                            fillColor: AppColors.card,
+                            fillColor: AppColors.tvPanel,
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 10,
                               vertical: 0,
                             ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(9),
                               borderSide: const BorderSide(
-                                color: AppColors.border,
+                                color: AppColors.tvBorder,
                                 width: 0.8,
                               ),
                             ),
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(9),
                               borderSide: const BorderSide(
-                                color: AppColors.border,
+                                color: AppColors.tvBorder,
                                 width: 0.8,
                               ),
                             ),
                             focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(11),
+                              borderRadius: BorderRadius.circular(9),
                               borderSide: const BorderSide(
-                                color: AppColors.gold,
-                                width: 1.1,
+                                color: AppColors.tvBlue,
+                                width: 1.2,
                               ),
                             ),
                           ),
@@ -2306,7 +2351,7 @@ class _ChartScreenState extends State<ChartScreen> {
                       const SizedBox(height: 8),
                       // شرائح الفلترة السريعة
                       SizedBox(
-                        height: 30,
+                        height: 29,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: chips.length,
@@ -2315,7 +2360,7 @@ class _ChartScreenState extends State<ChartScreen> {
                             final (id, label) = chips[i];
                             final selected = filter == id;
                             return InkWell(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(7),
                               onTap: () => setSheet(() => filter = id),
                               child: AnimatedContainer(
                                 duration: const Duration(milliseconds: 160),
@@ -2325,13 +2370,14 @@ class _ChartScreenState extends State<ChartScreen> {
                                 ),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  gradient: selected ? AppColors.goldGrad : null,
-                                  color: selected ? null : AppColors.card,
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: selected
+                                      ? AppColors.tvBlue
+                                      : AppColors.tvPanel,
+                                  borderRadius: BorderRadius.circular(7),
                                   border: Border.all(
                                     color: selected
-                                        ? AppColors.gold
-                                        : AppColors.border,
+                                        ? AppColors.tvBlue
+                                        : AppColors.tvBorder,
                                     width: 0.8,
                                   ),
                                 ),
@@ -2339,8 +2385,8 @@ class _ChartScreenState extends State<ChartScreen> {
                                   label,
                                   style: TextStyle(
                                     color: selected
-                                        ? AppColors.onAccent
-                                        : AppColors.muted,
+                                        ? Colors.white
+                                        : AppColors.tvMuted,
                                     fontSize: 11,
                                     fontWeight: selected
                                         ? FontWeight.w800
@@ -2651,6 +2697,63 @@ class _ChartScreenState extends State<ChartScreen> {
                         if (filteredNames.contains('ZA')) zaOpts,
                       ],
                     ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 9, 14, 12),
+                  decoration: const BoxDecoration(
+                    color: AppColors.tvSurface,
+                    border: Border(
+                      top: BorderSide(color: AppColors.tvBorderSoft, width: 1),
+                    ),
+                  ),
+                  child: SafeArea(
+                    top: false,
+                    child: Row(
+                      children: [
+                        Text.rich(
+                          TextSpan(
+                            style: const TextStyle(
+                              color: AppColors.tvMuted,
+                              fontSize: 12,
+                            ),
+                            children: [
+                              const TextSpan(text: 'مفعّل الآن: '),
+                              TextSpan(
+                                text: '$onCount',
+                                style: const TextStyle(
+                                  color: AppColors.text,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const TextSpan(text: ' مؤشرات'),
+                            ],
+                          ),
+                        ),
+                        const Spacer(),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.tvBlue,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 8,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          onPressed: () => Navigator.of(ctx).pop(),
+                          child: const Text(
+                            'تطبيق',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
