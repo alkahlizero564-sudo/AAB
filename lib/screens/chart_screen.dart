@@ -623,6 +623,101 @@ class _ChartScreenState extends State<ChartScreen> {
     ),
   );
 
+  Widget _activeIndicatorsBar(AppState st) {
+    final active = _indicators(st).where((x) => x.on).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 2, 8, 4),
+      child: SizedBox(
+        height: 28,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          children: [
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: _showIndicators,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.gold.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: AppColors.gold.withOpacity(0.55),
+                    width: 0.9,
+                  ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.add_rounded, size: 14, color: AppColors.gold),
+                    const SizedBox(width: 3),
+                    Text(
+                      active.isEmpty ? 'المؤشرات' : 'المؤشرات (${active.length})',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.gold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            for (final x in active) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () => setState(x.toggle),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.card,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: AppColors.gold.withOpacity(0.45),
+                      width: 0.8,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: x.health?.light == 'red'
+                              ? AppColors.down
+                              : AppColors.up,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        x.name,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.close_rounded,
+                        size: 13,
+                        color: AppColors.muted,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _tfItem(AppState st, String t) {
     final on = st.tf == t;
     return InkWell(
@@ -3273,6 +3368,7 @@ class _ChartScreenState extends State<ChartScreen> {
               ),
             ),
           ),
+        if (!fs) _activeIndicatorsBar(st),
         Expanded(
           child: Stack(
             children: [
