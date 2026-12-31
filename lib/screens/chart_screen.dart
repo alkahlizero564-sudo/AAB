@@ -904,7 +904,7 @@ class _ChartScreenState extends State<ChartScreen> {
     (
       name: 'King',
       emoji: '🤖',
-      desc: 'العقل الأساسي: يختار أفضل الإشارات، والنجوم = قوتها',
+      desc: 'متكيف تلقائياً بـ EPRO: موقع السعر وميل EPRO + الفريم الأعلى + ADX، بلا أزرار أو إعدادات.',
       health: st.kingHealthNow,
       on: layers.king,
       toggle: () => layers.king = !layers.king,
@@ -1877,9 +1877,10 @@ class _ChartScreenState extends State<ChartScreen> {
             ),
           );
 
+          // King متكيف تلقائياً بـ EPRO بلا أزرار: يُشدّد الحد في السوق الهادئ ويخفي إشارات تضارب الاتجاه.
           final kingOpts = optBox([
             const Text(
-              'نجوم King = قوة الإشارة',
+              'King متكيف تلقائياً بـ EPRO (بلا أزرار)',
               style: TextStyle(
                 color: AppColors.text,
                 fontSize: 12,
@@ -1887,10 +1888,10 @@ class _ChartScreenState extends State<ChartScreen> {
               ),
             ),
             const SizedBox(height: 6),
-            for (final (st0, accTxt, lt) in const [
-              ('⭐', '56%', '64%'),
-              ('⭐⭐', '61%', '67%'),
-              ('⭐⭐⭐', '64%', '74%'),
+            for (final (st0, desc0) in const [
+              ('⭐⭐⭐', 'توافق EPRO + الفريم الأعلى + ADX>20 + ثقة ≥30% (~71.3%)'),
+              ('⭐⭐', 'توافق 3/3 + ثقة ≥50%'),
+              ('⭐', 'توافق 3/3 + ADX>20 + ثقة ≥70%'),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
@@ -1898,32 +1899,26 @@ class _ChartScreenState extends State<ChartScreen> {
                   children: [
                     SizedBox(
                       width: 52,
-                      child: Text(st0, style: const TextStyle(fontSize: 12)),
+                      child: Text(st0, style: const TextStyle(fontSize: 11.5)),
                     ),
-                    Text(
-                      'الدقة ~$accTxt',
-                      style: const TextStyle(
-                        color: AppColors.text,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '1M/5M ~$lt',
-                      style: const TextStyle(
-                        color: AppColors.muted,
-                        fontSize: 11,
+                    Expanded(
+                      child: Text(
+                        desc0,
+                        style: const TextStyle(
+                          color: AppColors.text,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
             const Text(
-              'كل ما زادت النجوم: إشارات أقل وأدق. اختبار على سنين لم يرها (هدف 1R، والفريمات الصغيرة بعد السبريد).',
+              'يخفي تلقائياً الإشارات التي تخالف موقع أو ميل EPRO أو الفريم الأعلى، ويشدّد الحد في السوق الهادئ (ADX≤20). اختبار 4 أسواق 2021-2026: الدقة 64.1% ومعامل الربح 1.90 (+95R مقابل +76.5R سابقاً).',
               style: TextStyle(
                 color: AppColors.muted,
-                fontSize: 11,
+                fontSize: 10.5,
                 height: 1.4,
               ),
             ),

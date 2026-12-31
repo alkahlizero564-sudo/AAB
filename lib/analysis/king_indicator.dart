@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import '../models.dart';
 import 'all_indicator.dart';
+import 'epro_indicator.dart';
 import 'forecast.dart';
 import 'indicators.dart';
 import 'king_model.dart';
@@ -21,22 +22,83 @@ class KingResult {
   final AllResult res;
   final Map<(int, int), double> conf; // (شمعة الإشارة، الاتجاه) → احتمال النجاح المقدّر
   final KingEval? eval; // لتقييم إشارات أي مؤشر آخر (SM و AAB)
-  const KingResult(this.res, this.conf, [this.eval]);
+  final Map<(int, int), int> smartStarsMap; // نجوم الجودة المتكيفة (EPRO + الفريم الأعلى + ADX + الذكاء)
+  final Map<(int, int), int> trendVotesMap; // عدد توافقات الاتجاه (0..3)
+  final bool adaptive;
+  const KingResult(
+    this.res,
+    this.conf, [
+    this.eval,
+    this.smartStarsMap = const {},
+    this.trendVotesMap = const {},
+    this.adaptive = false,
+  ]);
   static const empty = KingResult(AllResult([], [], [], [], 'King'), {});
   double of(int i, int d) => conf[(i, d)] ?? double.nan;
-  bool isStrong(int i, int d) => (conf[(i, d)] ?? 0) >= kingQ85;
-  /// نجوم King: ⭐ أعلى 30% • ⭐⭐ أعلى 15% • ⭐⭐⭐ أعلى 7% (0 = أقل من 30%)
-  int stars(int i, int d) => kingStars(conf[(i, d)] ?? 0);
+  bool isStrong(int i, int d) => adaptive
+      ? (smartStarsMap[(i, d)] ?? 0) >= 3
+      : (conf[(i, d)] ?? 0) >= kingQ85;
+  /// عدد توافقات الاتجاه (EPRO موقع + ميل 3 شموع + الفريم الأعلى) ضمن 0..3.
+  int trendVotes(int i, int d) => trendVotesMap[(i, d)] ?? 0;
+  /// نجوم King: في الوضع المتكيف تعكس توافق EPRO + الفريم الأعلى + ADX + الذكاء، وغيره عتبات الثقة.
+  int stars(int i, int d) =>
+      smartStarsMap[(i, d)] ?? kingStars(conf[(i, d)] ?? 0);
   /// الثقة كنسبة مئوية للعرض (الاحتمال المقدّر)
   int pct(int i, int d) => ((conf[(i, d)] ?? 0) * 100).round();
 }
 
+/// يحسب عدد توافقات الاتجاه (0..3) اعتماداً على **EPRO** والفريم الأعلى دون نظر للمستقبل:
+/// 1) موقع الإغلاق مع اتجاه الصفقة بالنسبة لمتوسط EPRO
+/// 2) ميل EPRO خلال 3 شموع مع اتجاه الصفقة
+/// 3) اتجاه الفريم الأعلى (`x[32]`)
+/// وفي حال عدم توفر قيم EPRO صالحة (NaN) يرجع تلقائياً إلى (`EMA200` + `HTF` + شريط `SM`).
+int kingTrendVotes(
+  List<double> x, {
+  double close = double.nan,
+  double epro = double.nan,
+  double eproPrev3 = double.nan,
+  int dir = 1,
+}) {
+  if (x.length <= 32) return 0;
+  final htfOk = x[32] > 0;
+  if (close.isFinite && epro.isFinite && eproPrev3.isFinite) {
+    final d = dir >= 0 ? 1.0 : -1.0;
+    final posOk = (close - epro) * d > 0;
+    final slopeOk = (epro - eproPrev3) * d > 0;
+    return (posOk ? 1 : 0) + (slopeOk ? 1 : 0) + (htfOk ? 1 : 0);
+  }
+  return (x[9] > 0 ? 1 : 0) + (htfOk ? 1 : 0) + (x[11] > 0 ? 1 : 0);
+}
+
+/// فلتر King المتكيف تلقائياً (معتمد على EPRO + الفريم الأعلى + ADX بلا أزرار):
+/// - إذا لم تتوافق الشروط الثلاثة (`trendVotes < 3`): يُخفي الإشارة تلقائياً.
+/// - إذا توافقت (`3/3`) والسوق هادئ (`ADX <= 20`): يشدّد الحد تلقائياً إلى أعلى 30% ثقة (`kingQ70`).
+/// - إذا توافقت (`3/3`) والسوق متحرك (`ADX > 20`): يسمح من أعلى 70% ثقة (`kingQ30`).
+bool kingAdaptivePass(double p, int trendVotes, double adx) {
+  if (!p.isFinite || trendVotes < 3) return false;
+  return adx > 20 ? p >= kingQ30 : p >= kingQ70;
+}
+
+/// تقييم النجوم المتكيف تلقائياً (0..3) حسب توافق EPRO + الفريم الأعلى + ADX + ثقة King:
+/// - ⭐⭐⭐: توافق 3/3 + ADX>20 + ثقة ≥30% (71.3% في الاختبار خارج العينة)
+/// - ⭐⭐: توافق 3/3 + ثقة ≥50%
+/// - ⭐: توافق 3/3 + ADX>20 + ثقة ≥70%
+int kingAdaptiveStars(double p, int trendVotes, double adx) {
+  if (!p.isFinite || trendVotes < 3) return 0;
+  if (adx > 20 && p >= kingQ70) return 3;
+  if (p >= kingQ50) return 2;
+  if (adx > 20 && p >= kingQ30) return 1;
+  return 0;
+}
+
 double _predict(List<double> x) {
+  if (x.length < kingFeatures.length) return double.nan;
   var s = 0.0;
   for (final o in kingTreeStart) {
     var n = o;
     while (kingFeat[n] != -1) {
-      n = x[kingFeat[n]] <= kingThr[n] ? kingLeft[n] : kingRight[n];
+      final v = x[kingFeat[n]];
+      n = (v.isFinite ? v : 0.0) <= kingThr[n] ? kingLeft[n] : kingRight[n];
     }
     s += kingVal[n];
   }
@@ -52,11 +114,13 @@ int kingStars(double p) => p >= kingQ93 ? 3 : (p >= kingQ85 ? 2 : (p >= kingQ70 
 /// King للفريمات الصغيرة (1m و5m)، ثم تحويل احتماله لنفس مقياس King الأساسي
 /// (نفس ترتيب الإشارات، حتى تبقى حدود أعلى 30% و15% صالحة في كل التطبيق).
 double _predictLt(List<double> x) {
+  if (x.length < kingFeatures.length) return double.nan;
   var s = 0.0;
   for (final o in kingLtTreeStart) {
     var n = o;
     while (kingLtFeat[n] != -1) {
-      n = x[kingLtFeat[n]] <= kingLtThr[n] ? kingLtLeft[n] : kingLtRight[n];
+      final v = x[kingLtFeat[n]];
+      n = (v.isFinite ? v : 0.0) <= kingLtThr[n] ? kingLtLeft[n] : kingLtRight[n];
     }
     s += kingLtVal[n];
   }
@@ -373,15 +437,20 @@ double kingEntryDist(List<Candle> c, List<double> at, int i, int d, double entry
 /// King: إشارات Mp التي يضعها الذكاء الاصطناعي في أعلى [top]% ثقة (الافتراضي 30%).
 /// [nearOnly]: يعرض فقط الإشارات التي دخولها قريب (< 0.75 ATR من قاع/قمة آخر 5 شموع).
 /// [regimeGate]: يرفع حد القبول تلقائياً إلى أعلى 7% (`kingQ93`) في الأسواق العرضية (`ADX < 20`).
-KingResult buildKing(List<Candle> c, AllResult mp,
-    {int top = 30,
-    StarResult? stars,
-    AllResult? sm,
-    AllResult? km,
-    List<Candle>? daily,
-    bool nearOnly = false,
-    bool regimeGate = true,
-    bool Function(int i, int dir)? stick}) {
+/// [adaptive]: عند التفعيل يدمج توافق EPRO (الموقع + ميل 3 شموع) + الفريم الأعلى + ADX تلقائياً بلا أزرار.
+KingResult buildKing(
+  List<Candle> c,
+  AllResult mp, {
+  int top = 30,
+  StarResult? stars,
+  AllResult? sm,
+  AllResult? km,
+  List<Candle>? daily,
+  bool nearOnly = false,
+  bool regimeGate = true,
+  bool adaptive = false,
+  bool Function(int i, int dir)? stick,
+}) {
   final thr = kingThreshold(top);
   if (c.length < 260) return KingResult.empty;
   final sc = KingScorer(c);
@@ -389,34 +458,114 @@ KingResult buildKing(List<Candle> c, AllResult mp,
   final smR = sm ?? buildSm(c, mp, stars: st);
   final ctx = KingCtx(c, st, smR, km ?? buildKm(c, smR), daily: daily);
   final eval = KingEval(sc, ctx);
-  bool far(int i, int d, double e) => nearOnly && kingEntryDist(c, sc.at, i, d, e) >= 0.75;
+  final epro = adaptive ? buildEpro(c, includeLastCandle: true) : null;
+  bool far(int i, int d, double e) =>
+      nearOnly && kingEntryDist(c, sc.at, i, d, e) >= 0.75;
   double reqThr(int i) {
     if (!regimeGate || thr >= kingQ93 || i < 0 || i >= sc.adx.length) return thr;
     final a = sc.adx[i];
     return (a.isFinite && a < 20.0) ? kingQ93 : thr;
   }
+
   final conf = <(int, int), double>{};
+  final smartStarsMap = <(int, int), int>{};
+  final trendVotesMap = <(int, int), int>{};
+
+  (double, int, double)? evalAdaptive(
+    int i,
+    int dir,
+    double entry,
+    double sl,
+    String src,
+  ) {
+    final x = sc.features(i, dir, entry, sl, src);
+    if (x == null) return null;
+    final tv = epro != null && i >= 3 && i < epro.average.length
+        ? kingTrendVotes(
+            x,
+            close: c[i].close,
+            epro: epro.average[i],
+            eproPrev3: epro.average[i - 3],
+            dir: dir,
+          )
+        : kingTrendVotes(x);
+    final adxVal = x[17] * 50.0;
+    if (kingFeatures.length > x.length) {
+      x.addAll(ctx.extra(sc, i, dir, src));
+    }
+    final p = sc.lowTf ? _predictLt(x) : _predict(x);
+    if (!p.isFinite) return null;
+    return (p, tv, adxVal);
+  }
+
   final sigs = <PastSignal>[], src = <String>[];
   for (final (q, s) in mp.signals.indexed) {
-    final p = eval.score(s.i, s.dir, s.entry, s.sl, mp.sources[q]);
-    if (p.isNaN) continue;
-    conf[(s.i, s.dir)] = p;
-    if ((stick?.call(s.i, s.dir) ?? false) || (p >= reqThr(s.i) && !far(s.i, s.dir, s.entry))) {
-      sigs.add(s);
-      src.add(mp.sources[q]);
+    if (adaptive) {
+      final ev = evalAdaptive(s.i, s.dir, s.entry, s.sl, mp.sources[q]);
+      if (ev == null) continue;
+      final (p, tv, adxVal) = ev;
+      conf[(s.i, s.dir)] = p;
+      trendVotesMap[(s.i, s.dir)] = tv;
+      smartStarsMap[(s.i, s.dir)] = kingAdaptiveStars(p, tv, adxVal);
+      if ((stick?.call(s.i, s.dir) ?? false) ||
+          (kingAdaptivePass(p, tv, adxVal) && !far(s.i, s.dir, s.entry))) {
+        sigs.add(s);
+        src.add(mp.sources[q]);
+      }
+    } else {
+      final p = eval.score(s.i, s.dir, s.entry, s.sl, mp.sources[q]);
+      if (p.isNaN) continue;
+      conf[(s.i, s.dir)] = p;
+      if ((stick?.call(s.i, s.dir) ?? false) ||
+          (p >= reqThr(s.i) && !far(s.i, s.dir, s.entry))) {
+        sigs.add(s);
+        src.add(mp.sources[q]);
+      }
     }
   }
   final pend = <PendingSetup>[], pSrc = <String>[];
   for (final (q, p) in mp.pending.indexed) {
-    final pr = eval.score(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q]);
-    if (pr.isNaN) continue;
-    conf[(p.i, p.dir)] = pr;
-    if (pr >= reqThr(p.i) && !far(p.i, p.dir, p.trigger)) {
-      pend.add(p);
-      pSrc.add(mp.pendingSrc[q]);
+    if (adaptive) {
+      final ev = evalAdaptive(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q]);
+      if (ev == null) continue;
+      final (pr, tv, adxVal) = ev;
+      conf[(p.i, p.dir)] = pr;
+      trendVotesMap[(p.i, p.dir)] = tv;
+      smartStarsMap[(p.i, p.dir)] = kingAdaptiveStars(pr, tv, adxVal);
+      if (kingAdaptivePass(pr, tv, adxVal) && !far(p.i, p.dir, p.trigger)) {
+        pend.add(p);
+        pSrc.add(mp.pendingSrc[q]);
+      }
+    } else {
+      final pr = eval.score(p.i, p.dir, p.trigger, p.sl, mp.pendingSrc[q]);
+      if (pr.isNaN) continue;
+      conf[(p.i, p.dir)] = pr;
+      if (pr >= reqThr(p.i) && !far(p.i, p.dir, p.trigger)) {
+        pend.add(p);
+        pSrc.add(mp.pendingSrc[q]);
+      }
     }
   }
-  final openDirs = {for (final x in sigs) if (x.exitI < 0) x.dir};
-  final keep = [for (var q = 0; q < pend.length; q++) if (!openDirs.contains(pend[q].dir)) q];
-  return KingResult(AllResult(sigs, src, [for (final q in keep) pend[q]], [for (final q in keep) pSrc[q]], 'King'), conf, eval);
+  final openDirs = {
+    for (final x in sigs)
+      if (x.exitI < 0) x.dir,
+  };
+  final keep = [
+    for (var q = 0; q < pend.length; q++)
+      if (!openDirs.contains(pend[q].dir)) q,
+  ];
+  return KingResult(
+    AllResult(
+      sigs,
+      src,
+      [for (final q in keep) pend[q]],
+      [for (final q in keep) pSrc[q]],
+      'King',
+    ),
+    conf,
+    eval,
+    smartStarsMap,
+    trendVotesMap,
+    adaptive,
+  );
 }

@@ -1165,7 +1165,7 @@ class AppState extends ChangeNotifier {
   void _rebuildKing() {
     final mp = mpR;
     if (mp == null) return;
-    final kn = 'King|$kingTop|$kingNearOnly';
+    final kn = 'King|adaptive|$kingTop|$kingNearOnly';
     kingR = buildKing(
       candles,
       mp,
@@ -1175,6 +1175,7 @@ class AppState extends ChangeNotifier {
       km: kmR,
       daily: daily,
       nearOnly: kingNearOnly,
+      adaptive: true,
       stick: _keep(kn),
     );
     _remember(kn, kingR?.res.signals);
@@ -1310,9 +1311,12 @@ class AppState extends ChangeNotifier {
     final kr = kingR;
     if (kr != null)
       kingR = KingResult(
-        _mem.hold('King|$kingTop|$kingNearOnly', c, kr.res),
+        _mem.hold('King|adaptive|$kingTop|$kingNearOnly', c, kr.res),
         kr.conf,
         kr.eval,
+        kr.smartStarsMap,
+        kr.trendVotesMap,
+        kr.adaptive,
       );
     final vr = voteR;
     if (vr != null) voteR = _mem.hold('VOTE', c, vr);
