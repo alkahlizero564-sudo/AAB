@@ -47,13 +47,29 @@ FrResult buildFr(List<Candle> candles, {bool includeLastCandle = false}) {
     );
   }
 
-  final closes = [for (var i = 0; i < end; i++) candles[i].close];
-  if (closes.any((value) => !value.isFinite)) {
+  double? firstValid;
+  for (var i = 0; i < end; i++) {
+    final value = candles[i].close;
+    if (value.isFinite) {
+      firstValid = value;
+      break;
+    }
+  }
+  if (firstValid == null) {
     return FrResult(
       average: average,
       efficiencyRatio: efficiency,
       medianAbsChange: scale,
     );
+  }
+  var lastValid = firstValid;
+  final closes = List<double>.filled(end, firstValid);
+  for (var i = 0; i < end; i++) {
+    final value = candles[i].close;
+    if (value.isFinite) {
+      lastValid = value;
+    }
+    closes[i] = lastValid;
   }
 
   for (var i = frEfficiencyPeriod; i < end; i++) {

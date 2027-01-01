@@ -60,6 +60,24 @@ void main() {
       expect(oldSettings.epro, isFalse);
       expect(oldSettings.d, isTrue);
     });
+
+    test('handles isolated non-finite closes without wiping the series', () {
+      final candles = [for (var i = 1; i <= 40; i++) _candle(i, 100.0 + i)];
+      candles[0] = _candle(0, double.nan);
+      candles[15] = _candle(15, double.nan);
+      candles[32] = _candle(32, double.infinity);
+
+      final result = buildEpro(candles, includeLastCandle: true);
+      for (var i = eproInitPeriod - 1; i < candles.length; i++) {
+        expect(result.average[i].isFinite, isTrue);
+        expect(result.efficiencyRatio[i].isFinite, isTrue);
+        expect(result.medianAbsChange[i].isFinite, isTrue);
+      }
+
+      final allNan = [for (var i = 0; i < 40; i++) _candle(i, double.nan)];
+      final emptyResult = buildEpro(allNan, includeLastCandle: true);
+      expect(emptyResult.average.every((v) => v.isNaN), isTrue);
+    });
   });
 }
 

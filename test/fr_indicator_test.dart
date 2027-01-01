@@ -83,6 +83,24 @@ void main() {
       expect(reg1[58], equals(reg2[58]));
       expect(reg1[58], equals(1));
     });
+
+    test('handles isolated non-finite closes without wiping the series', () {
+      final candles = [for (var i = 1; i <= 25; i++) _candle(100.0 + i)];
+      candles[0] = _candle(double.nan);
+      candles[8] = _candle(double.nan);
+      candles[18] = _candle(double.infinity);
+
+      final result = buildFr(candles, includeLastCandle: true);
+      for (var i = frInitPeriod - 1; i < candles.length; i++) {
+        expect(result.average[i].isFinite, isTrue);
+        expect(result.efficiencyRatio[i].isFinite, isTrue);
+        expect(result.medianAbsChange[i].isFinite, isTrue);
+      }
+
+      final allNan = [for (var i = 0; i < 25; i++) _candle(double.nan)];
+      final emptyResult = buildFr(allNan, includeLastCandle: true);
+      expect(emptyResult.average.every((v) => v.isNaN), isTrue);
+    });
   });
 }
 
