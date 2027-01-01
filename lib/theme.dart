@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// سمة "ذهبي فاخر" — داكن فقط.
+/// سمة "TradingView Pro Dark" — موحدة لكل واجهات التطبيق.
 class AppColors {
-  static const bg = Color(0xFF0A0A0C);
-  static const surface = Color(0xFF101013);
-  static const card = Color(0xFF15151A);
-  static const border = Color(0xFF2A2A33);
-  static const text = Color(0xFFF3EEE3);
-  static const muted = Color(0xFF9A948A);
-  static const up = Color(0xFF10B981); // زمردي
-  static const down = Color(0xFFE5484D); // ياقوتي
-  static const accent = Color(0xFFD4AF37); // ذهبي
-  static const gold = Color(0xFFE9C46A); // ذهبي فاتح
-  static const onAccent = Color(0xFF14110A); // نص فوق الذهبي
+  static const bg = Color(0xFF131722);
+  static const surface = Color(0xFF0F131D);
+  static const card = Color(0xFF171C28);
+  static const border = Color(0xFF283246);
+  static const text = Color(0xFFE6EDF3);
+  static const muted = Color(0xFF8492A6);
+  static const up = Color(0xFF089981); // أخضر تداول
+  static const down = Color(0xFFF23645); // أحمر تداول
+  static const accent = Color(0xFF2962FF); // أزرق كهربائي
+  static const gold = Color(0xFF60A5FA); // أزرق فاتح للعناصر البارزة
+  static const onAccent = Color(0xFFFFFFFF); // نص أبيض فوق الأزرق
   static const goldGrad = LinearGradient(
-    colors: [Color(0xFFF1D78A), Color(0xFFD4AF37), Color(0xFFA9822A)],
+    colors: [Color(0xFF3B82F6), Color(0xFF2962FF), Color(0xFF1D4ED8)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );

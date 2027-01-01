@@ -39,6 +39,7 @@ class HomeShell extends StatelessWidget {
       appBar: onChart
           ? null
           : AppBar(
+              backgroundColor: AppColors.surface,
               centerTitle: false,
               titleSpacing: 4,
               title: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -49,6 +50,13 @@ class HomeShell extends StatelessWidget {
                   decoration: BoxDecoration(
                     gradient: AppColors.goldGrad,
                     borderRadius: BorderRadius.circular(8),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.accent.withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: const Text('A',
                       style: TextStyle(
@@ -69,14 +77,14 @@ class HomeShell extends StatelessWidget {
                           style: TextStyle(
                               fontSize: 9.5,
                               letterSpacing: 2,
-                              color: AppColors.accent,
+                              color: AppColors.gold,
                               fontWeight: FontWeight.w700,
                               height: 1.1)),
                     ]),
               ]),
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(1),
-                child: Container(height: 0.7, color: AppColors.border),
+                child: Container(height: 0.8, color: AppColors.border),
               ),
               actions: [
                 Padding(
@@ -98,6 +106,7 @@ class HomeShell extends StatelessWidget {
               ],
             ),
       drawer: Drawer(
+        backgroundColor: AppColors.surface,
         child: SafeArea(
           child: Column(children: [
             Container(
@@ -105,7 +114,7 @@ class HomeShell extends StatelessWidget {
               padding: const EdgeInsets.all(20),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Color(0xFF2B2310), AppColors.surface],
+                  colors: [Color(0xFF17233B), AppColors.surface],
                   begin: Alignment.topRight,
                   end: Alignment.bottomLeft,
                 ),
