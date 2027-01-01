@@ -1,24 +1,21 @@
 import 'dart:math' as math;
 
 import '../models.dart';
-import 'epro_indicator.dart';
-import 'fr_indicator.dart';
-import 'indicators.dart';
 
 class WeResult {
-  /// درجة زخم وتوافق WE ضمن المجال [-100, 100] على كل شمعة.
+  /// درجة جودة الإعداد محوّلة إلى المجال [-100, 100].
   final List<double> score;
 
-  /// خط الاتجاه المتحرك التكيفي؛ يصعد مع الصعود ويهبط مع الهبوط بسلاسة.
+  /// EMA20 التي تُستخدم كخط WE ومرجع الخروج.
   final List<double> line;
 
-  /// خط وقف متحرك مساند (غير معروض حالياً على الشارت) يتحرك باتجاه الصفقة فقط.
+  /// خط الخروج المساند؛ يساوي EMA20 وفق قاعدة الخروج المعتمدة.
   final List<double> trail;
 
-  /// حالة الاتجاه الصاعد/الهابط المتزامنة 100% مع انعكاسات الخط والإشارات.
+  /// حالة الصفقة: true بعد دخول شراء، وتبقى حتى إغلاق أسفل EMA20.
   final List<bool> bullish;
 
-  /// إشارات دخول مؤكدة ومتناوبة عند تغيّر لون الخط: +1 شراء، -1 بيع، 0 بدون إشارة.
+  /// إشارات الدخول والخروج: +1 شراء، -1 خروج/بيع، 0 بلا إشارة.
   final List<int> signals;
 
   const WeResult({
@@ -30,20 +27,19 @@ class WeResult {
   });
 }
 
-/// يحسب مؤشر WE كخط متحرك انسيابي يتبع الاتجاه (صاعد مع الصعود وهابط مع الهبوط).
+/// WE — جودة اختراق الانضغاط (Squeeze Quality Score).
 ///
-/// يجمع بين:
-/// 1) خط موجة تكيفي (Impulse-Boosted Zero-Lag DEMA + SuperSmoother 6.5) يتحرك بسلاسة مع السعر ويخمّد ضوضاء الذيول.
-/// 2) درجة زخم وتوافق صافية (`score`) من ميل الخط وتموضع السعر وتوافق EPRO وFR وHH.
-/// 3) آلة حالة موحدة متناوبة تضمن تطابق لون الخط مع اتجاهه الحقيقي وتمنع الوميض الكاذب في التذبذب الضيق.
+/// إشارة الدخول: خروج من انضغاط Bollinger/Keltner مع إغلاق فوق أعلى قمة
+/// للعشرين شمعة السابقة، ودرجة جودة Q لا تقل عن 0.60. الخروج عند إغلاق
+/// أسفل EMA20. الإشارة تُحسب عند الإغلاق؛ التنفيذ الفعلي يكون في الشمعة التالية.
 WeResult buildWe(List<Candle> candles) {
   final n = candles.length;
   final score = List<double>.filled(n, double.nan);
   final line = List<double>.filled(n, double.nan);
   final trail = List<double>.filled(n, double.nan);
-  final bullish = List<bool>.filled(n, true);
+  final bullish = List<bool>.filled(n, false);
   final signals = List<int>.filled(n, 0);
-  if (n < 40) {
+  if (n == 0) {
     return WeResult(
       score: score,
       line: line,
@@ -53,203 +49,144 @@ WeResult buildWe(List<Candle> candles) {
     );
   }
 
-  final eproResult = buildEpro(candles, includeLastCandle: true);
-  final frResult = buildFr(candles, includeLastCandle: true);
-  final hh = hhSeries(candles);
-  final atrV = atr(candles, 14);
-
-  // تنقية الأسعار وقياس اقتناع جسم الشمعة لتخميد الذيول الكاذبة وتفادي NaN/Infinity.
-  final safeClose = List<double>.filled(n, 0.0);
-  final src = List<double>.filled(n, 0.0);
-  final bodyRatio = List<double>.filled(n, 0.5);
+  // تطهير مدخلات OHLCV حتى لا تنتشر NaN/Infinity إلى بقية السلسلة.
+  final close = List<double>.filled(n, 0.0);
+  final high = List<double>.filled(n, 0.0);
+  final low = List<double>.filled(n, 0.0);
+  final volume = List<double>.filled(n, 0.0);
   var lastClose = candles.first.close.isFinite ? candles.first.close : 0.0;
-  var lastSrc = lastClose;
   for (var i = 0; i < n; i++) {
     final c = candles[i];
-    if (c.close.isFinite) {
-      lastClose = c.close;
-      if (c.high.isFinite && c.low.isFinite) {
-        lastSrc = (2.0 * c.close + c.high + c.low) * 0.25;
-        final range = (c.high - c.low).abs();
-        bodyRatio[i] = range > 1e-12 && c.open.isFinite
-            ? ((c.close - c.open).abs() / range).clamp(0.0, 1.0).toDouble()
-            : 0.5;
-      } else {
-        lastSrc = c.close;
+    if (c.close.isFinite) lastClose = c.close;
+    close[i] = lastClose;
+    final h = c.high.isFinite ? c.high : lastClose;
+    final l = c.low.isFinite ? c.low : lastClose;
+    high[i] = math.max(math.max(h, l), lastClose).toDouble();
+    low[i] = math.min(math.min(h, l), lastClose).toDouble();
+    volume[i] = c.volume.isFinite && c.volume > 0 ? c.volume : 0.0;
+  }
+
+  // pandas ewm(adjust=False,min_periods=p) المستخدَم في اختبار Q.
+  final ema20 = _weEma(close, 20);
+  final ema50 = _weEma(close, 50);
+  final atr14 = _weAtr(high, low, close, 14);
+  final bbWidth = List<double>.filled(n, double.nan);
+  final squeeze = List<bool>.filled(n, false);
+  for (var i = 19; i < n; i++) {
+    var mean = 0.0;
+    for (var j = i - 19; j <= i; j++) {
+      mean += close[j];
+    }
+    mean /= 20.0;
+    var variance = 0.0;
+    for (var j = i - 19; j <= i; j++) {
+      final d = close[j] - mean;
+      variance += d * d;
+    }
+    bbWidth[i] = 4.0 * math.sqrt(variance / 20.0);
+    if (atr14[i].isFinite && atr14[i] > 0) {
+      squeeze[i] = bbWidth[i] < 3.0 * atr14[i];
+    }
+  }
+
+  // robust z-score للحجم اللوغاريتمي: median وMAD من الماضي فقط.
+  final logVolume = List<double>.filled(n, double.nan);
+  for (var i = 0; i < n; i++) {
+    if (volume[i] > 0) logVolume[i] = math.log(volume[i]);
+  }
+  final priorLogMedian = List<double>.filled(n, double.nan);
+  final historicalDeviation = List<double>.filled(n, double.nan);
+  for (var i = 0; i < n; i++) {
+    final first = math.max(0, i - 30).toInt();
+    final prior = <double>[];
+    for (var j = first; j < i; j++) {
+      if (logVolume[j].isFinite) prior.add(logVolume[j]);
+    }
+    if (prior.length >= 20) {
+      final med = _weMedian(prior);
+      priorLogMedian[i] = med;
+      if (i > 0 && logVolume[i - 1].isFinite) {
+        historicalDeviation[i] = (logVolume[i - 1] - med).abs();
       }
     }
-    safeClose[i] = lastClose;
-    src[i] = lastSrc;
   }
 
-  // كفاءة الحركة المحلية (10 شمعات) مدمجة مع كفاءة EPRO لتسريع الخط في الاتجاه وتهدئته في العرضي.
-  const erPeriod = 10;
-  final erSeries = List<double>.filled(n, 0.5);
-  for (var i = erPeriod; i < n; i++) {
-    final net = (src[i] - src[i - erPeriod]).abs();
-    var path = 0.0;
-    for (var j = i - erPeriod + 1; j <= i; j++) {
-      path += (src[j] - src[j - 1]).abs();
-    }
-    final localEr = path > 0 ? (net / path).clamp(0.0, 1.0).toDouble() : 0.0;
-    final eproEr = eproResult.efficiencyRatio[i];
-    erSeries[i] = eproEr.isFinite
-        ? (0.60 * localEr + 0.40 * eproEr.clamp(0.0, 1.0)).toDouble()
-        : localEr;
-  }
+  var inPosition = false;
+  for (var i = 0; i < n; i++) {
+    line[i] = ema20[i];
+    trail[i] = ema20[i];
 
-  // نواة خط متحرك تكيفي (Impulse-Boosted Zero-Lag DEMA) تتبع السعر صعوداً وهبوطاً.
-  final zl = List<double>.filled(n, src[0]);
-  var ema1 = src[0];
-  var ema2 = src[0];
-  for (var i = 1; i < n; i++) {
-    final er = erSeries[i];
-    final rawAtr = atrV[i];
-    final fallbackRange = (candles[i].high.isFinite && candles[i].low.isFinite)
-        ? (candles[i].high - candles[i].low).abs()
-        : 0.0;
-    final a = (rawAtr.isFinite && rawAtr > 0)
-        ? rawAtr
-        : (fallbackRange > 0
-              ? fallbackRange
-              : math.max(safeClose[i].abs() * 1e-4, 1e-6));
+    var quality = double.nan;
+    final depthIndex = i - 1;
+    if (depthIndex >= 19 && atr14[depthIndex].isFinite && atr14[depthIndex] > 0) {
+      final compressionDepth =
+          (1.0 - bbWidth[depthIndex] / (3.0 * atr14[depthIndex]))
+              .clamp(0.0, 1.0)
+              .toDouble();
+      final span = high[i] - low[i];
+      final clv = span > 0
+          ? ((2.0 * close[i] - high[i] - low[i]) / span)
+              .clamp(-1.0, 1.0)
+              .toDouble()
+          : 0.0;
+      final closeQuality = (1.0 + clv) * 0.5;
 
-    final stepImpulse = ((src[i] - src[i - 1]).abs() / a)
-        .clamp(0.0, 2.0)
-        .toDouble();
-    final impulseBoost = stepImpulse > 0.65 ? (stepImpulse - 0.65) * 0.22 : 0.0;
-    final wickDamp = er < 0.28 && bodyRatio[i] < 0.35 ? 0.72 : 1.0;
-
-    final alpha = ((0.08 + 0.28 * math.pow(er, 1.15) + impulseBoost) * wickDamp)
-        .clamp(0.06, 0.58)
-        .toDouble();
-    ema1 = alpha * src[i] + (1.0 - alpha) * ema1;
-    ema2 = alpha * ema1 + (1.0 - alpha) * ema2;
-    final gain = 1.0 + 0.15 * (impulseBoost > 0 ? 1.0 : er);
-    zl[i] = (1.0 + gain) * ema1 - gain * ema2;
-  }
-
-  // مرشح SuperSmoother ثنائي القطب لتنعيم حركة الخط دون تأخير ملحوظ.
-  const ssPeriod = 6.5;
-  final a1 = math.exp(-1.41421356 * math.pi / ssPeriod);
-  final b1 = 2.0 * a1 * math.cos(1.41421356 * math.pi / ssPeriod);
-  final c2Coef = b1;
-  final c3Coef = -(a1 * a1);
-  final c1Coef = 1.0 - c2Coef - c3Coef;
-
-  final wave = List<double>.from(zl);
-  for (var i = 2; i < n; i++) {
-    wave[i] =
-        c1Coef * 0.5 * (zl[i] + zl[i - 1]) +
-        c2Coef * wave[i - 1] +
-        c3Coef * wave[i - 2];
-  }
-
-  const warmup = 20;
-  const minSignalGap = 3;
-
-  var prevScore = double.nan;
-  var state = 0; // 1 = صاعد، -1 = هابط
-  var lastSignalIndex = -999;
-  var peakLine = -double.maxFinite;
-  var troughLine = double.maxFinite;
-  var activeTrail = double.nan;
-
-  for (var i = warmup; i < n; i++) {
-    final curLine = wave[i];
-    final prevLine = wave[i - 1];
-    final close = safeClose[i];
-    final rawAtr = atrV[i];
-    final fallbackRange = (candles[i].high.isFinite && candles[i].low.isFinite)
-        ? (candles[i].high - candles[i].low).abs()
-        : 0.0;
-    final a = (rawAtr.isFinite && rawAtr > 0)
-        ? rawAtr
-        : (fallbackRange > 0
-              ? fallbackRange
-              : math.max(curLine.abs() * 1e-4, 1e-6));
-    final er = erSeries[i];
-
-    // 1) درجة الزخم والتوافق (ميل الخط + تموضع السعر + EPRO/FR/HH) ضمن [-100, 100].
-    final slope2 = _weTanh((curLine - wave[i - 2]) / (0.85 * a));
-    final slope5 = _weTanh((curLine - wave[i - 5]) / (1.7 * a));
-    final slope9 = _weTanh((curLine - wave[i - 9]) / (2.6 * a));
-    final waveSlope = 0.50 * slope2 + 0.30 * slope5 + 0.20 * slope9;
-    final priceBias = _weTanh((close - curLine) / (1.05 * a));
-
-    var consSum = 0.0;
-    var consCount = 0;
-    for (final series in [eproResult.average, frResult.average, hh]) {
-      if (series[i].isFinite && i >= 38 && series[i - 5].isFinite) {
-        final d3 = _weTanh((series[i] - series[i - 3]) / (1.1 * a));
-        final d5 = _weTanh((series[i] - series[i - 5]) / (1.8 * a));
-        consSum += 0.55 * d3 + 0.45 * d5;
-        consCount++;
-      } else if (series[i].isFinite && series[i - 3].isFinite) {
-        consSum += _weTanh((series[i] - series[i - 3]) / (1.1 * a));
-        consCount++;
+      var volumeZ = 0.0;
+      final med = priorLogMedian[i];
+      if (logVolume[i].isFinite && med.isFinite) {
+        final deviations = <double>[];
+        // rolling(30) على الانحرافات التاريخية، شاملاً انحراف الشمعة السابقة.
+        final devStart = math.max(0, i - 29).toInt();
+        for (var j = devStart; j <= i; j++) {
+          if (historicalDeviation[j].isFinite) {
+            deviations.add(historicalDeviation[j]);
+          }
+        }
+        if (deviations.length >= 20) {
+          final mad = _weMedian(deviations);
+          if (mad > 0) {
+            volumeZ = ((logVolume[i] - med) / (1.4826 * mad))
+                .clamp(-4.0, 4.0)
+                .toDouble();
+          }
+        }
       }
+      final volumeQuality = (1.0 + _weTanh(volumeZ / 2.0)) * 0.5;
+
+      var trendQuality = 0.5;
+      if (atr14[i].isFinite && atr14[i] > 0 && ema20[i].isFinite &&
+          ema50[i].isFinite && i >= 3 && ema20[i - 3].isFinite) {
+        final trend = (0.60 * _weTanh((ema20[i] - ema50[i]) / atr14[i]) +
+                0.40 * _weTanh((ema20[i] - ema20[i - 3]) / (0.7 * atr14[i])))
+            .clamp(-1.0, 1.0)
+            .toDouble();
+        trendQuality = (1.0 + trend) * 0.5;
+      }
+
+      quality = 0.25 * compressionDepth +
+          0.25 * volumeQuality +
+          0.25 * closeQuality +
+          0.25 * trendQuality;
+      if (quality.isFinite) score[i] = (2.0 * quality - 1.0) * 100.0;
     }
-    final consensus = consCount > 0 ? consSum / consCount : waveSlope;
-    final rawScore =
-        100.0 *
-        (0.50 * waveSlope + 0.25 * priceBias + 0.25 * consensus) *
-        (0.35 + 0.65 * er);
-    final smoothedScore = prevScore.isFinite
-        ? 0.52 * rawScore + 0.48 * prevScore
-        : rawScore;
-    prevScore = smoothedScore.clamp(-100.0, 100.0).toDouble();
-    score[i] = prevScore;
 
-    // 2) تلوين الخط حسب اتجاهه الفعلي مع هامش ATR متكيف يمنع الوميض في التذبذب الضيق.
-    final lineRising = curLine > prevLine;
-    final lineFalling = curLine < prevLine;
-    final band = (0.12 + 0.30 * math.pow(1.0 - er, 1.3)) * a;
-    final trailDist = (0.90 + 0.60 * (1.0 - er)) * a;
+    final previousHigh = i >= 20
+        ? high.sublist(i - 20, i).reduce((a, b) => math.max(a, b).toDouble())
+        : double.nan;
+    final isRelease = i > 0 && squeeze[i - 1] && !squeeze[i];
+    final breakout = previousHigh.isFinite && close[i] > previousHigh;
+    final entry = isRelease && breakout && quality.isFinite && quality >= 0.60;
 
-    if (state == 0) {
-      state = curLine >= prevLine ? 1 : -1;
-      peakLine = curLine;
-      troughLine = curLine;
-      activeTrail = state == 1 ? curLine - trailDist : curLine + trailDist;
-    } else if (state == 1) {
-      if (curLine > peakLine) peakLine = curLine;
-      final candidateTrail = curLine - trailDist;
-      if (candidateTrail > activeTrail) activeTrail = candidateTrail;
-
-      final drop = peakLine - curLine;
-      final canFlip = (i - lastSignalIndex) >= minSignalGap;
-      if (canFlip && lineFalling && drop >= band && close <= curLine + 0.10 * a) {
-        state = -1;
+    if (inPosition) {
+      if (ema20[i].isFinite && close[i] < ema20[i]) {
+        inPosition = false;
         signals[i] = -1;
-        lastSignalIndex = i;
-        troughLine = curLine;
-        activeTrail = curLine + trailDist;
       }
-    } else {
-      if (curLine < troughLine) troughLine = curLine;
-      final candidateTrail = curLine + trailDist;
-      if (candidateTrail < activeTrail) activeTrail = candidateTrail;
-
-      final rise = curLine - troughLine;
-      final canFlip = (i - lastSignalIndex) >= minSignalGap;
-      if (canFlip && lineRising && rise >= band && close >= curLine - 0.10 * a) {
-        state = 1;
-        signals[i] = 1;
-        lastSignalIndex = i;
-        peakLine = curLine;
-        activeTrail = curLine - trailDist;
-      }
+    } else if (entry) {
+      inPosition = true;
+      signals[i] = 1;
     }
-
-    line[i] = curLine;
-    trail[i] = activeTrail;
-    bullish[i] = state == 1;
-  }
-
-  final firstBull = bullish[warmup];
-  for (var i = 0; i < warmup; i++) {
-    bullish[i] = firstBull;
+    bullish[i] = inPosition;
   }
 
   return WeResult(
@@ -261,9 +198,57 @@ WeResult buildWe(List<Candle> candles) {
   );
 }
 
+List<double> _weEma(List<double> values, int period) {
+  final out = List<double>.filled(values.length, double.nan);
+  if (values.isEmpty) return out;
+  final alpha = 2.0 / (period + 1.0);
+  var current = values.first;
+  for (var i = 0; i < values.length; i++) {
+    if (i > 0) current = alpha * values[i] + (1.0 - alpha) * current;
+    if (i >= period - 1) out[i] = current;
+  }
+  return out;
+}
+
+List<double> _weAtr(List<double> high, List<double> low, List<double> close, int period) {
+  final n = close.length;
+  final out = List<double>.filled(n, double.nan);
+  if (n < period) return out;
+  final tr = List<double>.filled(n, 0.0);
+  tr[0] = high[0] - low[0];
+  for (var i = 1; i < n; i++) {
+    tr[i] = math.max(
+      high[i] - low[i],
+      math.max((high[i] - close[i - 1]).abs(), (low[i] - close[i - 1]).abs()),
+    ).toDouble();
+  }
+  var current = 0.0;
+  for (var i = 0; i < period; i++) {
+    current += tr[i];
+  }
+  current /= period;
+  out[period - 1] = current;
+  for (var i = period; i < n; i++) {
+    current = (current * (period - 1) + tr[i]) / period;
+    out[i] = current;
+  }
+  return out;
+}
+
+double _weMedian(List<double> values) {
+  if (values.isEmpty) return double.nan;
+  final sorted = List<double>.from(values)..sort();
+  final middle = sorted.length ~/ 2;
+  return sorted.length.isOdd
+      ? sorted[middle]
+      : (sorted[middle - 1] + sorted[middle]) * 0.5;
+}
+
 double _weTanh(double value) {
-  if (value >= 20) return 1;
-  if (value <= -20) return -1;
-  final exp = math.exp(2 * value);
-  return (exp - 1) / (exp + 1);
+  if (value.isNaN) return 0.0;
+  if (!value.isFinite) return value.isNegative ? -1.0 : 1.0;
+  if (value >= 20.0) return 1.0;
+  if (value <= -20.0) return -1.0;
+  final exp = math.exp(2.0 * value);
+  return (exp - 1.0) / (exp + 1.0);
 }

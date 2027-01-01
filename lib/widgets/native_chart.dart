@@ -4856,6 +4856,7 @@ class _Painter extends CustomPainter {
       final values = weResult.line;
       final scores = weResult.score;
       final bullish = weResult.bullish;
+      final signals = weResult.signals;
       final haloPaint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
@@ -4931,6 +4932,47 @@ class _Painter extends CustomPainter {
         canvas.drawCircle(Offset(endX, endY), 6.0, dotPaint);
         dotPaint.color = endCol;
         canvas.drawCircle(Offset(endX, endY), 3.2, dotPaint);
+      }
+
+      // إشارات WE: سهم أخضر للدخول، وأحمر للخروج أسفل/أعلى الشمعة.
+      for (
+        var i = math.max(i0, 0).toInt();
+        i <= i1 && i < signals.length && i < c.length;
+        i++
+      ) {
+        final signal = signals[i];
+        if (signal == 0) continue;
+        final isBuy = signal > 0;
+        final x = xOf(i.toDouble());
+        final anchorPrice = isBuy ? c[i].low : c[i].high;
+        if (!anchorPrice.isFinite) continue;
+        final y = yOf(anchorPrice) + (isBuy ? 14.0 : -14.0);
+        final color = isBuy ? _up : _down;
+        dotPaint.color = color.withValues(alpha: 0.24);
+        canvas.drawCircle(Offset(x, y), 11.5, dotPaint);
+        dotPaint.color = color;
+        final arrow = Path();
+        if (isBuy) {
+          arrow
+            ..moveTo(x, y - 6.5)
+            ..lineTo(x - 6.5, y + 5.0)
+            ..lineTo(x + 6.5, y + 5.0);
+        } else {
+          arrow
+            ..moveTo(x, y + 6.5)
+            ..lineTo(x - 6.5, y - 5.0)
+            ..lineTo(x + 6.5, y - 5.0);
+        }
+        arrow.close();
+        canvas.drawPath(arrow, dotPaint);
+        _txt(
+          canvas,
+          isBuy ? 'BUY' : 'EXIT',
+          Offset(x + 8.0, y - 5.0),
+          color: color,
+          size: 8.0,
+          bold: true,
+        );
       }
       canvas.restore();
 

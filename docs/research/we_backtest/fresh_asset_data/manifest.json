@@ -1,0 +1,28 @@
+{
+  "source": "Binance Spot REST API /api/v3/klines",
+  "endpoint": "https://api.binance.com/api/v3/klines",
+  "interval": "4h",
+  "retrieved_utc": "2027-01-01T20:04:40.175226+00:00",
+  "start_open_time_utc": "2021-01-01T00:00:00Z",
+  "end_open_time_utc": "2026-12-05T16:00:00Z",
+  "pairs": {
+    "XRPUSDT": {
+      "rows": 12989,
+      "start": "2021-01-01 00:00:00+00:00",
+      "last_received": "2026-12-05 16:00:00+00:00",
+      "file": "XRPUSDT_4h.csv"
+    },
+    "ADAUSDT": {
+      "rows": 12989,
+      "start": "2021-01-01 00:00:00+00:00",
+      "last_received": "2026-12-05 16:00:00+00:00",
+      "file": "ADAUSDT_4h.csv"
+    },
+    "DOGEUSDT": {
+      "rows": 12989,
+      "start": "2021-01-01 00:00:00+00:00",
+      "last_received": "2026-12-05 16:00:00+00:00",
+      "file": "DOGEUSDT_4h.csv"
+    }
+  }
+}
