@@ -19,12 +19,10 @@ class DashboardScreen extends StatelessWidget {
     return RefreshIndicator(
       onRefresh: st.refresh,
       child: ListView(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
-          const WatchStrip(),
-          const SizedBox(height: 12),
-          _PriceHero(st: st),
+          _SummaryHero(st: st),
           const SizedBox(height: 12),
           if (st.error != null) ErrorBanner(st.error!),
           if (st.loading && sig == null)
@@ -32,8 +30,13 @@ class DashboardScreen extends StatelessWidget {
               padding: EdgeInsets.all(40),
               child: Center(child: CircularProgressIndicator()),
             ),
+          _SignalFeed(st: st),
+          const SizedBox(height: 6),
+          const WatchStrip(),
+          const SizedBox(height: 10),
+          _PriceHero(st: st),
+          const SizedBox(height: 12),
           if (st.mpR != null) ...[
-            _BestNow(st: st),
             _IndicatorsNow(st: st),
             _RecentTrades(st: st),
           ],
@@ -788,3 +791,299 @@ class _RecentTrades extends StatelessWidget {
     );
   }
 }
+
+/// بطاقة ملخص السوق المباشر (KPI 3 أعمدة) مطابق للتصميم المعتمد.
+class _SummaryHero extends StatelessWidget {
+  final AppState st;
+  const _SummaryHero({required this.st});
+
+  @override
+  Widget build(BuildContext context) {
+    final sig = st.signal;
+    final activeCount = st.mpR == null
+        ? 0
+        : _ranked(st)
+            .where((e) {
+              final d = _decOf(st, e.$1, e.$4);
+              return d != null && (d.state == 1 || d.state == 2);
+            })
+            .length;
+    final trendLabel = sig == null
+        ? 'محايد'
+        : sig.direction == Direction.buy
+            ? 'صاعد'
+            : sig.direction == Direction.sell
+                ? 'هابط'
+                : 'محايد';
+    final trendCol = sig == null
+        ? AppColors.muted
+        : sig.direction == Direction.buy
+            ? const Color(0xFF34D399)
+            : sig.direction == Direction.sell
+                ? const Color(0xFFFB7185)
+                : AppColors.muted;
+    final scoreStr = sig == null ? '—' : '${sig.score.abs().round()}%';
+
+    Widget kpi(String value, String label, Color col) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xA60F131D),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: AppColors.border, width: 0.6),
+            ),
+            child: Column(children: [
+              Text(value,
+                  maxLines: 1,
+                  style: TextStyle(color: col, fontSize: 15, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 2),
+              Text(label,
+                  maxLines: 1,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w600)),
+            ]),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(
+          colors: [Color(0x382962FF), Color(0xFF171C28)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.45), width: 0.9),
+      ),
+      child: Column(children: [
+        Row(children: [
+          const Expanded(
+            child: Text('ملخص السوق المباشر',
+                style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: AppColors.up.withValues(alpha: 0.16),
+              borderRadius: BorderRadius.circular(99),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                  width: 6,
+                  height: 6,
+                  decoration: const BoxDecoration(color: Color(0xFF34D399), shape: BoxShape.circle)),
+              const SizedBox(width: 5),
+              Text(
+                st.lastUpdate == null ? 'مباشر' : 'مباشر • ${DashboardScreen._hhmmss(st.lastUpdate!)}',
+                style: const TextStyle(color: Color(0xFF34D399), fontSize: 10, fontWeight: FontWeight.w800),
+              ),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          kpi(scoreStr, 'قوة الإشارة', const Color(0xFF34D399)),
+          const SizedBox(width: 7),
+          kpi('$activeCount', 'صفقات نشطة', AppColors.gold),
+          const SizedBox(width: 7),
+          kpi(trendLabel, 'الاتجاه العام', trendCol),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// قائمة بطاقات أقوى التوصيات الآن (بشريط لوني جانبي وشبكة 4 مستويات سعر).
+class _SignalFeed extends StatelessWidget {
+  final AppState st;
+  const _SignalFeed({required this.st});
+
+  @override
+  Widget build(BuildContext context) {
+    final sym = st.symbol;
+    final tfLabel = st.tf.toUpperCase();
+    final cards = <Widget>[];
+
+    for (final (name, emoji, acc, r) in _ranked(st)) {
+      final d = _decOf(st, name, r);
+      if (d == null || (d.state != 1 && d.state != 2)) continue;
+      final isBuy = d.dir > 0;
+      cards.add(_SignalLevelCard(
+        symTf: '${sym.code} • $tfLabel',
+        badge: isBuy
+            ? (d.state == 1 ? 'شراء مؤكد ▲' : 'شراء منتظر ▲')
+            : (d.state == 1 ? 'بيع مؤكد ▼' : 'بيع منتظر ▼'),
+        isBuy: isBuy,
+        entry: d.entry.isNaN ? '—' : sym.fmt(d.entry),
+        sl: d.sl.isNaN ? '—' : sym.fmt(d.sl),
+        tp1: d.tp1.isNaN ? '—' : sym.fmt(d.tp1),
+        tp2: d.tp2.isNaN ? '—' : sym.fmt(d.tp2),
+        source: 'المصدر: $emoji $name',
+        confidence: 'دقة ${acc.toStringAsFixed(acc == acc.roundToDouble() ? 0 : 1)}%',
+        onTap: () => st.setTab(1),
+      ));
+    }
+
+    // إذا لم تكن هناك إشارة مفعلة في _ranked نعرض إشارة المحرك الأساسية
+    if (cards.isEmpty && st.signal != null) {
+      final sig = st.signal!;
+      final isBuy = sig.direction == Direction.buy;
+      final isSell = sig.direction == Direction.sell;
+      cards.add(_SignalLevelCard(
+        symTf: '${sym.code} • $tfLabel',
+        badge: isBuy
+            ? 'شراء ▲'
+            : isSell
+                ? 'بيع ▼'
+                : 'مراقبة • محايد',
+        isBuy: isBuy,
+        neutral: !isBuy && !isSell,
+        entry: sig.entry.isNaN ? '—' : sym.fmt(sig.entry),
+        sl: sig.stopLoss.isNaN ? '—' : sym.fmt(sig.stopLoss),
+        tp1: sig.tp1.isNaN ? '—' : sym.fmt(sig.tp1),
+        tp2: sig.tp2.isNaN ? '—' : sym.fmt(sig.tp2),
+        source: 'المحرك الأساسي • درجة ${sig.grade}',
+        confidence: 'ثقة ${sig.score.abs().round()}%',
+        onTap: () => st.setTab(1),
+      ));
+    }
+
+    if (cards.isEmpty) return const SizedBox.shrink();
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Text('أقوى التوصيات الآن',
+            style: TextStyle(color: AppColors.muted, fontSize: 12, fontWeight: FontWeight.w800)),
+      ),
+      const SizedBox(height: 4),
+      for (final c in cards.take(4)) c,
+    ]);
+  }
+}
+
+class _SignalLevelCard extends StatelessWidget {
+  final String symTf, badge, entry, sl, tp1, tp2, source, confidence;
+  final bool isBuy, neutral;
+  final VoidCallback onTap;
+
+  const _SignalLevelCard({
+    required this.symTf,
+    required this.badge,
+    required this.isBuy,
+    required this.entry,
+    required this.sl,
+    required this.tp1,
+    required this.tp2,
+    required this.source,
+    required this.confidence,
+    required this.onTap,
+    this.neutral = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = neutral
+        ? AppColors.gold
+        : isBuy
+            ? AppColors.up
+            : AppColors.down;
+    final badgeFg = neutral
+        ? AppColors.gold
+        : isBuy
+            ? const Color(0xFF34D399)
+            : const Color(0xFFFB7185);
+
+    Widget lvl(String label, String val, Color col) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Column(children: [
+              Text(label,
+                  style: const TextStyle(color: Color(0xFF5C677D), fontSize: 9.5, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(val,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: col, fontSize: 11.5, fontWeight: FontWeight.w800)),
+            ]),
+          ),
+        );
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF1D2536), width: 0.8),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(children: [
+          PositionedDirectional(
+            top: 0,
+            bottom: 0,
+            start: 0,
+            child: Container(width: 3.5, color: accent),
+          ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(13, 9, 10, 9),
+                child: Column(children: [
+              Row(children: [
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(symTf,
+                      style: const TextStyle(color: AppColors.text, fontSize: 13.5, fontWeight: FontWeight.w900)),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(badge,
+                      style: TextStyle(color: badgeFg, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                ),
+              ]),
+              const SizedBox(height: 7),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Row(children: [
+                  lvl('دخول', entry, AppColors.text),
+                  const SizedBox(width: 5),
+                  lvl('وقف', sl, const Color(0xFFFB7185)),
+                  const SizedBox(width: 5),
+                  lvl('TP1', tp1, const Color(0xFF34D399)),
+                  const SizedBox(width: 5),
+                  lvl('TP2', tp2, const Color(0xFF34D399)),
+                ]),
+              ),
+              const SizedBox(height: 7),
+              Row(children: [
+                Expanded(
+                  child: Text(source,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w600)),
+                ),
+                Text(confidence,
+                    style: const TextStyle(color: AppColors.gold, fontSize: 10.5, fontWeight: FontWeight.w800)),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+        ]),
+      ),
+    );
+  }
+}
+

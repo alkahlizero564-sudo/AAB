@@ -401,46 +401,95 @@ class _Row extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.fromLTRB(10, 9, 4, 9),
         decoration: BoxDecoration(
-          color: sel ? AppColors.accent.withOpacity(0.08) : null,
-          border: first ? null : Border(top: BorderSide(color: AppColors.border.withOpacity(0.5), width: 0.6)),
+          color: sel ? AppColors.accent.withValues(alpha: 0.12) : null,
+          border: first ? null : const Border(top: BorderSide(color: Color(0xFF1D2536), width: 0.7)),
         ),
         child: Row(children: [
-          SymbolBadge(s.code, size: 34),
-          const SizedBox(width: 11),
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: sel ? AppColors.accent : const Color(0xFF1D2332),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: sel ? AppColors.accent : AppColors.border,
+                width: 0.8,
+              ),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                s.code.length >= 2 ? s.code.substring(0, 2) : s.code,
+                style: TextStyle(
+                  color: sel ? Colors.white : AppColors.text,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
-                Text(s.code,
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: sel ? AppColors.gold : AppColors.text)),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(s.code,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13.5,
+                        color: sel ? AppColors.gold : AppColors.text,
+                      )),
+                ),
                 if (sel) ...[
                   const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                    decoration: BoxDecoration(color: AppColors.gold.withOpacity(0.18), borderRadius: BorderRadius.circular(6)),
-                    child: const Text('الحالي', style: TextStyle(color: AppColors.gold, fontSize: 9.5, fontWeight: FontWeight.w800)),
+                    decoration: BoxDecoration(
+                      color: AppColors.accent.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    child: const Text('الحالي',
+                        style: TextStyle(color: AppColors.gold, fontSize: 9.5, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ]),
-              Text(s.name, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+              const SizedBox(height: 1),
+              Text(s.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
             ]),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: (open ? AppColors.up : AppColors.muted).withOpacity(0.12),
-              borderRadius: BorderRadius.circular(7),
+              color: (open ? AppColors.up : AppColors.muted).withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(5),
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 6, height: 6, decoration: BoxDecoration(color: open ? AppColors.up : AppColors.muted, shape: BoxShape.circle)),
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: open ? const Color(0xFF34D399) : AppColors.muted,
+                  shape: BoxShape.circle,
+                ),
+              ),
               const SizedBox(width: 4),
               Text(open ? 'مفتوح' : 'مغلق',
-                  style: TextStyle(color: open ? AppColors.up : AppColors.muted, fontSize: 10.5, fontWeight: FontWeight.w700)),
+                  style: TextStyle(
+                    color: open ? const Color(0xFF34D399) : AppColors.muted,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  )),
             ]),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
             tooltip: 'افتح الشارت',
-            icon: const Icon(Icons.candlestick_chart_outlined, color: AppColors.muted, size: 20),
+            icon: const Icon(Icons.candlestick_chart_outlined, color: AppColors.muted, size: 19),
             onPressed: () {
               st.setSymbol(s);
               st.setTab(1);

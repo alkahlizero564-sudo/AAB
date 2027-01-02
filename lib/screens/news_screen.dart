@@ -43,8 +43,23 @@ class _NewsScreenState extends State<NewsScreen> {
   }
 }
 
-class _NewsList extends StatelessWidget {
+class _NewsList extends StatefulWidget {
   const _NewsList();
+
+  @override
+  State<_NewsList> createState() => _NewsListState();
+}
+
+class _NewsListState extends State<_NewsList> {
+  int _filter = 0;
+  static const _labels = ['الكل', 'الذهب', 'عملات', 'كريبتو', 'مؤشرات'];
+  static const _keys = <List<String>>[
+    [],
+    ['gold', 'xau', 'ذهب', 'silver', 'metal'],
+    ['usd', 'eur', 'gbp', 'jpy', 'fed', 'dollar', 'forex', 'دولار', 'يورو', 'فائدة'],
+    ['btc', 'eth', 'crypto', 'bitcoin', 'بيتكوين', 'كريبتو'],
+    ['nasdaq', 'sp500', 'dow', 'stock', 'index', 'مؤشر', 'أسهم'],
+  ];
 
   String _ago(DateTime t) {
     final d = DateTime.now().difference(t);
@@ -57,32 +72,82 @@ class _NewsList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final st = context.watch<AppState>();
+    final keys = _keys[_filter];
+    final items = keys.isEmpty
+        ? st.news
+        : st.news.where((n) {
+            final txt = '${n.title} ${n.summary} ${n.source}'.toLowerCase();
+            return keys.any(txt.contains);
+          }).toList();
+
     return RefreshIndicator(
       onRefresh: st.loadNews,
       child: ListView(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
           Row(children: [
-            const Icon(Icons.circle, size: 9, color: AppColors.up),
+            const Icon(Icons.circle, size: 8, color: Color(0xFF34D399)),
             const SizedBox(width: 6),
             const Text('أخبار السوق لحظة بلحظة',
-                style: TextStyle(fontWeight: FontWeight.bold)),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
             const Spacer(),
             if (st.newsLoading)
               const SizedBox(
-                  width: 16,
-                  height: 16,
+                  width: 15,
+                  height: 15,
                   child: CircularProgressIndicator(strokeWidth: 2)),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 30,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _labels.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (_, i) {
+                final on = _filter == i;
+                return GestureDetector(
+                  onTap: () => setState(() => _filter = i),
+                  child: Container(
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.symmetric(horizontal: 11),
+                    decoration: BoxDecoration(
+                      color: on ? AppColors.accent : AppColors.card,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(
+                        color: on ? AppColors.accent : AppColors.border,
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Text(
+                      _labels[i],
+                      style: TextStyle(
+                        color: on ? Colors.white : AppColors.muted,
+                        fontSize: 11,
+                        fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 10),
           if (st.newsError != null && st.news.isEmpty) ErrorBanner(st.newsError!),
-          for (final n in st.news)
+          if (items.isEmpty && !st.newsLoading)
             Container(
-              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(24),
+              alignment: Alignment.center,
+              child: const Text('لا توجد أخبار ضمن هذا التصنيف حالياً',
+                  style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ),
+          for (final n in items)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
               decoration: BoxDecoration(
                 color: AppColors.card,
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: AppColors.border, width: 0.8),
               ),
               child: Material(
