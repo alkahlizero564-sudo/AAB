@@ -143,10 +143,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _switch(String title, String? sub, bool v, ValueChanged<bool> on) => SwitchListTile(
         contentPadding: EdgeInsets.zero,
         dense: true,
-        activeColor: AppColors.onAccent,
-        activeTrackColor: AppColors.gold,
-        title: Text(title, style: const TextStyle(fontSize: 13, color: AppColors.text, fontWeight: FontWeight.w600)),
-        subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 11, color: AppColors.muted, height: 1.4)),
+        activeColor: Colors.white,
+        activeTrackColor: AppColors.accent,
+        inactiveTrackColor: const Color(0xFF273043),
+        title: Text(title, style: const TextStyle(fontSize: 13, color: AppColors.text, fontWeight: FontWeight.w700)),
+        subtitle: sub == null ? null : Text(sub, style: const TextStyle(fontSize: 11, color: AppColors.muted, height: 1.35)),
         value: v,
         onChanged: on,
       );
@@ -155,7 +156,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         decoration: BoxDecoration(
           color: AppColors.card,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: AppColors.border, width: 0.8),
         ),
         child: Material(
@@ -169,14 +170,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             iconColor: AppColors.gold,
             collapsedIconColor: AppColors.muted,
             leading: Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: AppColors.gold.withOpacity(0.14), borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: AppColors.gold, size: 19),
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: AppColors.accent.withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Icon(icon, color: AppColors.gold, size: 17),
             ),
-            title: Text(title, style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 14)),
+            title: Text(title, style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
             subtitle: Text(sub,
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
             expandedCrossAxisAlignment: CrossAxisAlignment.start,
             children: kids,
           ),

@@ -78,34 +78,98 @@ class _NewsList extends StatelessWidget {
           const SizedBox(height: 12),
           if (st.newsError != null && st.news.isEmpty) ErrorBanner(st.newsError!),
           for (final n in st.news)
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () => launchUrl(Uri.parse(n.url),
-                  mode: LaunchMode.externalApplication),
-              child: Panel(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(n.title,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 14, height: 1.4)),
-                  if (n.summary.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(n.summary,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: AppColors.muted, fontSize: 12, height: 1.4)),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(children: [
-                    Text(n.source,
-                        style: const TextStyle(
-                            color: AppColors.accent, fontSize: 11)),
-                    const Spacer(),
-                    Text(_ago(n.time),
-                        style: const TextStyle(
-                            color: AppColors.muted, fontSize: 11)),
-                  ]),
-                ]),
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border, width: 0.8),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => launchUrl(Uri.parse(n.url),
+                      mode: LaunchMode.externalApplication),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: AppColors.accent.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              n.source,
+                              style: const TextStyle(
+                                color: AppColors.gold,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            _ago(n.time),
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ]),
+                        const SizedBox(height: 8),
+                        Text(
+                          n.title,
+                          style: const TextStyle(
+                            color: AppColors.text,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13.5,
+                            height: 1.38,
+                          ),
+                        ),
+                        if (n.summary.isNotEmpty) ...[
+                          const SizedBox(height: 5),
+                          Text(
+                            n.summary,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.muted,
+                              fontSize: 11.5,
+                              height: 1.38,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 7),
+                        const Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              'اقرأ الخبر',
+                              style: TextStyle(
+                                color: AppColors.gold,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(width: 3),
+                            Icon(
+                              Icons.open_in_new_rounded,
+                              size: 12,
+                              color: AppColors.gold,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
         ],

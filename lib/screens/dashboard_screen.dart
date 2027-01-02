@@ -97,60 +97,176 @@ class _PriceHero extends StatelessWidget {
     }
     final col = chg >= 0 ? AppColors.up : AppColors.down;
     final closes = [for (final k in c.skip(math.max(0, c.length - 90))) k.close];
+    final sig = st.signal;
+    final trendLabel = sig == null
+        ? 'محايد'
+        : sig.direction == Direction.buy
+            ? 'صاعد ▲'
+            : sig.direction == Direction.sell
+                ? 'هابط ▼'
+                : 'محايد';
+    final trendCol = sig == null
+        ? AppColors.muted
+        : sig.direction == Direction.buy
+            ? AppColors.up
+            : sig.direction == Direction.sell
+                ? AppColors.down
+                : AppColors.muted;
+    final activeTrades = st.mpR == null
+        ? 0
+        : st.mpR!.signals.where((s) => s.exitI < 0).length;
+
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         gradient: const LinearGradient(
-          colors: [Color(0xFF1A1710), Color(0xFF111114)],
+          colors: [Color(0xFF1A2540), AppColors.card],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
-        border: Border.all(color: AppColors.accent.withOpacity(0.35), width: 0.8),
+        border: Border.all(
+          color: AppColors.accent.withValues(alpha: 0.45),
+          width: 0.9,
+        ),
       ),
       child: Column(children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const SymbolButton(),
             const Spacer(),
             Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
               Text(price.isNaN ? '—' : st.symbol.fmt(price),
                   style: const TextStyle(
-                      fontSize: 26, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.15)),
+                      fontSize: 25,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.text,
+                      height: 1.1)),
               const SizedBox(height: 4),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: col.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(6),
+                  color: col.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(5),
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(chg >= 0 ? Icons.arrow_drop_up_rounded : Icons.arrow_drop_down_rounded,
-                      color: col, size: 18),
-                  Text('${chg >= 0 ? '+' : ''}${chg.toStringAsFixed(2)}% اليوم',
-                      style: TextStyle(color: col, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  Icon(
+                    chg >= 0
+                        ? Icons.arrow_drop_up_rounded
+                        : Icons.arrow_drop_down_rounded,
+                    color: col,
+                    size: 16,
+                  ),
+                  Text(
+                    '${chg >= 0 ? '+' : ''}${chg.toStringAsFixed(2)}%',
+                    style: TextStyle(
+                      color: col,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ]),
               ),
             ]),
           ]),
         ),
-        const SizedBox(height: 6),
-        Sparkline(closes, color: col, height: 84),
+        // شريط ملخص 3 مؤشرات رئيسية (KPI Strip)
         Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
-          child: TfTabs(current: st.tf, onPick: st.setTf, height: 38),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Row(children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border, width: 0.6),
+                ),
+                child: Column(children: [
+                  Text(trendLabel,
+                      style: TextStyle(
+                          color: trendCol,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 1),
+                  const Text('الاتجاه العام',
+                      style: TextStyle(color: AppColors.muted, fontSize: 10)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border, width: 0.6),
+                ),
+                child: Column(children: [
+                  Text('$activeTrades',
+                      style: const TextStyle(
+                          color: AppColors.gold,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 1),
+                  const Text('صفقات نشطة',
+                      style: TextStyle(color: AppColors.muted, fontSize: 10)),
+                ]),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.surface.withValues(alpha: 0.72),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: AppColors.border, width: 0.6),
+                ),
+                child: Column(children: [
+                  Text(
+                    sig == null ? '—' : '${sig.score.abs().round()}%',
+                    style: TextStyle(
+                        color: sig == null
+                            ? AppColors.muted
+                            : sig.direction == Direction.buy
+                                ? AppColors.up
+                                : sig.direction == Direction.sell
+                                    ? AppColors.down
+                                    : AppColors.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 1),
+                  const Text('قوة الإشارة',
+                      style: TextStyle(color: AppColors.muted, fontSize: 10)),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Sparkline(closes, color: col, height: 74),
+        Container(
+          decoration: const BoxDecoration(
+            border: Border(top: BorderSide(color: AppColors.border, width: 0.6)),
+          ),
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 2),
+          child: TfTabs(current: st.tf, onPick: st.setTf, height: 36),
         ),
         if (st.lastUpdate != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 8, top: 2),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
               Container(
                   width: 6,
                   height: 6,
-                  decoration: const BoxDecoration(color: AppColors.up, shape: BoxShape.circle)),
+                  decoration: const BoxDecoration(
+                      color: AppColors.up, shape: BoxShape.circle)),
               const SizedBox(width: 6),
-              Text('آخر تحديث ${DashboardScreen._hhmmss(st.lastUpdate!)}',
-                  style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+              Text('مباشر • ${DashboardScreen._hhmmss(st.lastUpdate!)}',
+                  style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
             ]),
           ),
       ]),

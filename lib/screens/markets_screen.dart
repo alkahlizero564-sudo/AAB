@@ -110,37 +110,39 @@ class _MarketsScreenState extends State<MarketsScreen> {
         const SizedBox(height: 10),
         // الفئات
         SizedBox(
-          height: 38,
+          height: 32,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
               for (final e in cats.entries)
                 Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 7),
+                  padding: const EdgeInsetsDirectional.only(end: 6),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(8),
                     onTap: () => setState(() => cat = e.key),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
-                        gradient: cat == e.key ? AppColors.goldGrad : null,
-                        color: cat == e.key ? null : AppColors.card,
-                        borderRadius: BorderRadius.circular(20),
-                        border: cat == e.key ? null : Border.all(color: AppColors.border, width: 0.8),
+                        color: cat == e.key ? AppColors.accent : AppColors.card,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: cat == e.key ? AppColors.accent : AppColors.border,
+                          width: 0.8,
+                        ),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(_catIcon[e.key], size: 15, color: cat == e.key ? AppColors.onAccent : AppColors.gold),
-                        const SizedBox(width: 5),
+                        Icon(_catIcon[e.key], size: 14, color: cat == e.key ? Colors.white : AppColors.gold),
+                        const SizedBox(width: 4),
                         Text(e.value,
                             style: TextStyle(
-                                fontSize: 12,
+                                fontSize: 11.5,
                                 fontWeight: FontWeight.w800,
-                                color: cat == e.key ? AppColors.onAccent : AppColors.text)),
-                        const SizedBox(width: 5),
+                                color: cat == e.key ? Colors.white : AppColors.text)),
+                        const SizedBox(width: 4),
                         Text(
                             '${e.key == 'all' ? allSymbols.length : e.key == 'fav' ? favs.length : allSymbols.where((s) => s.category == e.key).length}',
-                            style: TextStyle(fontSize: 10.5, color: cat == e.key ? AppColors.onAccent.withOpacity(0.7) : AppColors.muted)),
+                            style: TextStyle(fontSize: 10, color: cat == e.key ? Colors.white.withValues(alpha: 0.8) : AppColors.muted)),
                       ]),
                     ),
                   ),
@@ -153,7 +155,7 @@ class _MarketsScreenState extends State<MarketsScreen> {
           const SizedBox(height: 14),
           const _Head('المفضلة', Icons.star_rounded),
           SizedBox(
-            height: 74,
+            height: 70,
             child: ListView(
               scrollDirection: Axis.horizontal,
               children: [for (final s in favs) _FavCard(s: s, st: st, open: marketOpen(s, now))],
@@ -175,9 +177,10 @@ class _MarketsScreenState extends State<MarketsScreen> {
               Container(
                 decoration: BoxDecoration(
                   color: AppColors.card,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: AppColors.border, width: 0.8),
                 ),
+                clipBehavior: Clip.antiAlias,
                 child: Column(children: [
                   for (final (k, s) in list.where((s) => s.category == c).indexed)
                     _Row(s: s, st: st, open: marketOpen(s, now), first: k == 0),
@@ -196,13 +199,13 @@ class _Head extends StatelessWidget {
   const _Head(this.t, this.i, {this.trailing});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 7, right: 2, left: 2),
+        padding: const EdgeInsets.only(bottom: 6, right: 2, left: 2),
         child: Row(children: [
-          Icon(i, size: 17, color: AppColors.gold),
+          Icon(i, size: 16, color: AppColors.gold),
           const SizedBox(width: 6),
-          Text(t, style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 14)),
+          Text(t, style: const TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 13)),
           const Spacer(),
-          if (trailing != null) Text(trailing!, style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+          if (trailing != null) Text(trailing!, style: const TextStyle(color: AppColors.muted, fontSize: 10.5)),
         ]),
       );
 }
@@ -215,17 +218,17 @@ class _SessionsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final openCount = _sessions.where((s) => s.open(now)).length;
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: const LinearGradient(colors: [Color(0xFF1A1710), AppColors.card], begin: Alignment.topRight, end: Alignment.bottomLeft),
-        border: Border.all(color: AppColors.accent.withOpacity(0.35), width: 0.8),
+        borderRadius: BorderRadius.circular(12),
+        gradient: const LinearGradient(colors: [Color(0xFF182238), AppColors.card], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.35), width: 0.8),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.schedule_rounded, size: 17, color: AppColors.gold),
+          const Icon(Icons.schedule_rounded, size: 16, color: AppColors.gold),
           const SizedBox(width: 6),
-          const Text('جلسات التداول', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 13.5)),
+          const Text('جلسات التداول', style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800, fontSize: 13)),
           const Spacer(),
           Text(
               openCount == 0
